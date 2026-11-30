@@ -12,8 +12,10 @@ import {
 import './hr-preview.css';
 import './hr-redesign.css';
 import { exportLeaveA5 } from './exportLeaveExcel';
+import { validateEmployeeIdentity } from './domain/employeeIdentity';
 
 type Tab = 'overview' | 'employees' | 'schedules' | 'holidays' | 'leave' | 'reports';
+type DemoEmployee = Employee & { googleEmail: string };
 type DemoLeave = LeaveRequest & { id: string; reviewedAt?: string };
 const primaryTabs: Tab[] = ['overview', 'leave', 'schedules', 'reports'];
 const setupTabs: Tab[] = ['employees', 'holidays'];
@@ -61,6 +63,18 @@ export default function HRPreview() {
   }, []);
   const [tab, setTab] = useState<Tab>('overview');
   const [showEmployeeForm, setShowEmployeeForm] = useState(false);
+  const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null);
+  const [employeeError, setEmployeeError] = useState('');
+  const closeEmployeeForm = () => {
+    setShowEmployeeForm(false);
+    setEditingEmployeeId(null);
+    setEmployeeError('');
+  };
+  const openEmployeeForm = (id: string | null = null) => {
+    setEditingEmployeeId(id);
+    setEmployeeError('');
+    setShowEmployeeForm(true);
+  };
   const [employeeQuery, setEmployeeQuery] = useState('');
   const [openEmployeeId, setOpenEmployeeId] = useState<string | null>(null);
   const [showShiftForm, setShowShiftForm] = useState(false);
@@ -73,14 +87,14 @@ export default function HRPreview() {
   const navigate = (next: Tab) => {
     setTab(next);
     setNotice('');
-    setShowEmployeeForm(false);
+    closeEmployeeForm();
     setShowShiftForm(false);
     setShowHolidayForm(false);
     setShowLeaveForm(false);
     setShowPunchForm(false);
     window.scrollTo({ top: 0 });
   };
-  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [employees, setEmployees] = useState<DemoEmployee[]>([]);
   const [shifts, setShifts] = useState<{ employeeId: string; shift: DayShift }[]>([]);
   const [holidays, setHolidays] = useState<string[]>([]);
   const [leaves, setLeaves] = useState<DemoLeave[]>([]);
@@ -95,8 +109,9 @@ export default function HRPreview() {
   const holidaySet = useMemo(() => new Set(holidays), [holidays]);
   const selected = employees.find(employee => employee.id === selectedEmployee) ?? null;
   const focusedEmployee = employees.find(employee => employee.id === openEmployeeId) ?? null;
+  const editingEmployee = employees.find(employee => employee.id === editingEmployeeId) ?? null;
   const filteredEmployees = employees.filter(employee =>
-    [employee.firstName, employee.lastName, employee.nickname, employee.code, employee.department]
+    [employee.firstName, employee.lastName, employee.nickname, employee.code, employee.department, employee.googleEmail]
       .join(' ').toLocaleLowerCase('th').includes(employeeQuery.trim().toLocaleLowerCase('th')));
   const filteredLeaves = leaves.filter(request => leaveFilter === 'all' || request.status === 'pending')
     .sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
@@ -107,23 +122,28 @@ export default function HRPreview() {
   const filteredPunches = selected ? punches.filter(p => p.employeeId === selected.id) : [];
   const overrides = new Map(shifts.filter(s => s.employeeId === selected?.id).map(s => [s.shift.date, s.shift] as const));
   const overtime = sumOvertimeCycle(filteredPunches, year, month, holidaySet, selected?.workPattern, overrides);
-  const createEmployee = (event: FormEvent<HTMLFormElement>) => {
+  const saveEmployee = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = event.currentTarget, data = new FormData(form);
-    const code = formString(data, 'code');
-    if (employees.some(e => e.code === code)) { setNotice('รหัสพนักงานนี้มีอยู่แล้ว'); return; }
-    const employee: Employee = {
-      id: nextId(), code, firstName: formString(data, 'firstName'), lastName: formString(data, 'lastName'),
-      nickname: formString(data, 'nickname'), department: formString(data, 'department'),
-      position: formString(data, 'position'), startDate: formString(data, 'startDate'),
+    const data = new FormData(event.currentTarget);
+    const identity = validateEmployeeIdentity(formString(data, 'code'), formString(data, 'googleEmail'), employees, editingEmployeeId);
+    if (!identity.ok) { setEmployeeError(identity.error); return; }
+    const firstName = formString(data, 'firstName'), lastName = formString(data, 'lastName');
+    const department = formString(data, 'department'), position = formString(data, 'position');
+    const startDate = formString(data, 'startDate');
+    if (!firstName || !lastName || !department || !position || !startDate) {
+      setEmployeeError('กรุณากรอกข้อมูลที่จำเป็นให้ครบ'); return;
+    }
+    const employee: DemoEmployee = {
+      id: editingEmployee?.id ?? nextId(), code: identity.code, googleEmail: identity.email,
+      firstName, lastName, nickname: formString(data, 'nickname'), department, position, startDate,
       workPattern: formString(data, 'workPattern') === 'field' ? 'field' : 'office',
-      scheduleType: (formString(data, 'scheduleType') || 'byJob') as Employee['scheduleType'], active: true,
+      scheduleType: (formString(data, 'scheduleType') || 'byJob') as Employee['scheduleType'],
+      active: editingEmployee?.active ?? true,
     };
-    setEmployees(prev => [...prev, employee]);
+    setEmployees(prev => editingEmployee ? prev.map(e => e.id === employee.id ? employee : e) : [...prev, employee]);
     if (!selectedEmployee) setSelectedEmployee(employee.id);
-    setNotice('เพิ่มพนักงานในตัวอย่างแล้ว ไม่ได้บันทึกเข้าบริษัท');
-    form.reset();
-    setShowEmployeeForm(false);
+    setNotice(editingEmployee ? 'แก้ไขข้อมูลพนักงานในโหมดทดลองแล้ว' : 'เพิ่มพนักงานในโหมดทดลองแล้ว');
+    closeEmployeeForm();
     setEmployeeQuery('');
     setOpenEmployeeId(employee.id);
   };
@@ -338,22 +358,22 @@ export default function HRPreview() {
         {tab === 'employees' && <>
           {!showEmployeeForm && <section className="hr-card hr-list-card">
             <div className="hr-card-heading hr-card-heading--actions">
-              <div><h3>รายชื่อพนักงาน</h3><p>ค้นหาชื่อหรือแผนก แล้วเลือกคนที่ต้องการจัดการ</p></div>
-              <button type="button" className="hr-primary" onClick={() => setShowEmployeeForm(true)}>
+              <div><h3>รายชื่อพนักงาน</h3><p>ค้นหาชื่อ รหัส แผนก หรือบัญชี Google</p></div>
+              <button type="button" className="hr-primary" onClick={() => openEmployeeForm()}>
                 <Plus size={18} /> เพิ่มพนักงาน
               </button>
             </div>
             {employees.length > 0 && <label className="hr-list-search">
               <Search size={19} />
               <input type="search" aria-label="ค้นหาพนักงาน" value={employeeQuery}
-                placeholder="ค้นหาชื่อ ชื่อเล่น รหัส หรือแผนก"
+                placeholder="ค้นหาชื่อ รหัส แผนก หรืออีเมล"
                 onChange={event => setEmployeeQuery(event.target.value)} />
             </label>}
             {!employees.length ? <div className="hr-empty-state hr-empty-state--large">
               <Users size={30} />
               <strong>ยังไม่มีพนักงานในตัวอย่าง</strong>
               <p>เริ่มจากเพิ่มพนักงานคนแรก แล้วจึงกำหนดตารางงานให้ได้</p>
-              <button type="button" className="hr-secondary" onClick={() => setShowEmployeeForm(true)}>
+              <button type="button" className="hr-secondary" onClick={() => openEmployeeForm()}>
                 <Plus size={17} /> เพิ่มพนักงานคนแรก
               </button>
             </div> : !filteredEmployees.length ? <div className="hr-empty-state">
@@ -363,7 +383,7 @@ export default function HRPreview() {
               <table><thead><tr><th>พนักงาน</th><th>แผนก / ตำแหน่ง</th><th>เวลาทำงาน</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
                 <tbody>{filteredEmployees.map(employee => <tr key={employee.id}>
                   <td><strong className="hr-table-main">{employee.firstName} {employee.lastName}</strong>
-                    <small>{employee.code}{employee.nickname ? ' · ' + employee.nickname : ''}</small></td>
+                    <small>{employee.code}{employee.nickname ? ' · ' + employee.nickname : ''}</small><small className="hr-employee-email">{employee.googleEmail}</small></td>
                   <td>{employee.department}<small>{employee.position}</small></td>
                   <td>{employee.workPattern === 'office' ? 'สำนักงาน' : 'ภาคสนาม'}</td>
                   <td><span className={'hr-inline-status ' + (employee.active ? 'hr-inline-status--on' : 'hr-inline-status--off')}>
@@ -389,42 +409,48 @@ export default function HRPreview() {
               <div><span>วันเริ่มงาน</span><strong>{prettyDate(focusedEmployee.startDate)}</strong></div>
               <div><span>ลักษณะงาน</span><strong>{focusedEmployee.workPattern === 'office' ? 'สำนักงาน · จันทร์–ศุกร์' : 'ภาคสนาม · จันทร์–เสาร์'}</strong></div>
             </div>
+            <div className="hr-employee-account"><ShieldCheck size={20} aria-hidden="true"/><div><strong>บัญชี Google</strong><span>{focusedEmployee.googleEmail}</span><small>{focusedEmployee.active ? 'กำหนดบัญชีแล้ว · ยังไม่เปิดสิทธิ์จริง' : 'ระงับสิทธิ์ในโหมดทดลอง'}</small></div></div>
             <div className="hr-inline-actions">
+              <button type="button" className="hr-secondary" onClick={() => openEmployeeForm(focusedEmployee.id)}>แก้ไขข้อมูล</button>
               <button type="button" className="hr-primary" onClick={() => {
                 setSelectedEmployee(focusedEmployee.id); navigate('schedules');
               }}><CalendarDays size={18} /> จัดตารางงาน</button>
               <button type="button" className="hr-secondary" onClick={() => {
                 setEmployees(prev => prev.map(item => item.id === focusedEmployee.id
                   ? { ...item, active: !item.active } : item));
-              }}>{focusedEmployee.active ? 'ปิดใช้งานพนักงาน' : 'เปิดใช้งานพนักงาน'}</button>
+                setNotice(focusedEmployee.active ? 'ระงับสิทธิ์ในโหมดทดลองแล้ว' : 'เปิดใช้งานในโหมดทดลองแล้ว');
+              }}>{focusedEmployee.active ? 'ระงับสิทธิ์' : 'เปิดใช้งาน'}</button>
             </div>
           </section>}
           {showEmployeeForm && <section className="hr-card hr-edit-panel">
             <div className="hr-card-heading hr-card-heading--actions">
-              <div><h3>เพิ่มพนักงานใหม่</h3><p>กรอกเฉพาะข้อมูลที่จำเป็นสำหรับการจัดตารางงาน</p></div>
-              <button type="button" className="hr-icon-button" onClick={() => setShowEmployeeForm(false)} aria-label="ปิดฟอร์มเพิ่มพนักงาน">
+              <div><h3>{editingEmployee ? 'แก้ไขข้อมูลพนักงาน' : 'เพิ่มพนักงานใหม่'}</h3><p>กำหนดข้อมูลพนักงานและบัญชี Google สำหรับเข้าสู่ระบบ</p></div>
+              <button type="button" className="hr-icon-button" onClick={closeEmployeeForm} aria-label="ปิดฟอร์มพนักงาน">
                 <X size={20} /></button>
             </div>
-            <form className="hr-form" onSubmit={createEmployee}>
+            <form key={editingEmployeeId ?? 'new'} className="hr-form" onSubmit={saveEmployee}>
               <div className="hr-form-grid">
-                <label>รหัสพนักงาน<input name="code" required placeholder="เช่น EMP001" /></label>
-                <label>ชื่อ<input name="firstName" required /></label>
-                <label>นามสกุล<input name="lastName" required /></label>
-                <label>ชื่อเล่น<input name="nickname" /></label>
-                <label>แผนก<input name="department" required /></label>
-                <label>ตำแหน่ง<input name="position" required /></label>
-                <label>วันที่เริ่มงาน<input name="startDate" type="date" required defaultValue={today} /></label>
-                <label>ลักษณะงาน<select name="workPattern" defaultValue="office">
+                <label>รหัสพนักงาน<input name="code" defaultValue={editingEmployee?.code ?? ''} required placeholder="เช่น EMP001" /></label>
+                <label>บัญชี Google<input name="googleEmail" type="email" required autoComplete="off" spellCheck={false} defaultValue={editingEmployee?.googleEmail ?? ''} placeholder="name@gmail.com" /></label>
+                <label>ชื่อ<input name="firstName" defaultValue={editingEmployee?.firstName ?? ''} required /></label>
+                <label>นามสกุล<input name="lastName" defaultValue={editingEmployee?.lastName ?? ''} required /></label>
+                <label>ชื่อเล่น<input name="nickname" defaultValue={editingEmployee?.nickname ?? ''} /></label>
+                <label>แผนก<input name="department" defaultValue={editingEmployee?.department ?? ''} required /></label>
+                <label>ตำแหน่ง<input name="position" defaultValue={editingEmployee?.position ?? ''} required /></label>
+                <label>วันที่เริ่มงาน<input name="startDate" type="date" required defaultValue={editingEmployee?.startDate ?? today} /></label>
+                <label>ลักษณะงาน<select name="workPattern" defaultValue={editingEmployee?.workPattern ?? 'office'}>
                   <option value="office">สำนักงาน (จ.–ศ.)</option><option value="field">ช่าง / ภาคสนาม (จ.–ส.)</option>
                 </select></label>
-                <label>ตารางงาน<select name="scheduleType" defaultValue="byJob">
+                <label>ตารางงาน<select name="scheduleType" defaultValue={editingEmployee?.scheduleType ?? 'byJob'}>
                   <option value="morning">เช้า</option><option value="afternoon">บ่าย</option>
                   <option value="night">กลางคืน</option><option value="byJob">ตามงาน</option>
                 </select></label>
               </div>
+              <div className="hr-employee-note"><Info size={18} aria-hidden="true"/> อีเมลต้องตรงกับบัญชี Google ที่พนักงานใช้เข้าสู่ระบบ ขณะนี้ยังไม่เชื่อมสิทธิ์จริง</div>
+              {employeeError && <p className="hr-employee-error" role="alert">{employeeError}</p>}
               <div className="hr-inline-actions">
-                <button type="button" className="hr-secondary" onClick={() => setShowEmployeeForm(false)}>ยกเลิก</button>
-                <button className="hr-primary" type="submit"><Plus size={18} /> เพิ่มพนักงาน</button>
+                <button type="button" className="hr-secondary" onClick={closeEmployeeForm}>ยกเลิก</button>
+                <button className="hr-primary" type="submit">{editingEmployee ? <CheckCircle2 size={18} /> : <Plus size={18} />}{editingEmployee ? 'บันทึกข้อมูล' : 'เพิ่มพนักงาน'}</button>
               </div>
             </form>
           </section>}

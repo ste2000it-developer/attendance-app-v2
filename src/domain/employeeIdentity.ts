@@ -1,0 +1,12 @@
+/** Preview validation only. Real authorization must be enforced by the backend. */
+type ExistingIdentity = { id: string; code: string; googleEmail: string };
+export function validateEmployeeIdentity(codeInput: string, emailInput: string, employees: readonly ExistingIdentity[], editingId: string | null = null):
+  { ok: true; code: string; email: string } | { ok: false; error: string } {
+  const code = codeInput.trim();
+  const email = emailInput.trim().toLowerCase();
+  if (!code) return { ok: false, error: 'กรุณาระบุรหัสพนักงาน' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'กรุณาระบุอีเมล Google ให้ถูกต้อง' };
+  if (employees.some(e => e.id !== editingId && e.code.trim().toLowerCase() === code.toLowerCase())) return { ok: false, error: 'รหัสพนักงานนี้มีอยู่แล้ว' };
+  if (employees.some(e => e.id !== editingId && e.googleEmail.trim().toLowerCase() === email)) return { ok: false, error: 'บัญชี Google นี้ถูกกำหนดให้พนักงานคนอื่นแล้ว' };
+  return { ok: true, code, email };
+}
