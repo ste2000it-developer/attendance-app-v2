@@ -86,6 +86,7 @@ export default function HRPreview() {
   const [reportDay, setReportDay] = useState(today);
   const navigate = (next: Tab) => {
     setTab(next);
+    if (next === 'schedules' && selected && !selected.active) setSelectedEmployee('');
     setNotice('');
     closeEmployeeForm();
     setShowShiftForm(false);
@@ -116,7 +117,7 @@ export default function HRPreview() {
   const filteredLeaves = leaves.filter(request => leaveFilter === 'all' || request.status === 'pending')
     .sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
   const pendingCount = leaves.filter(request => request.status === 'pending').length;
-  const chosenShift = selected ? effectiveShift(workday, selected.workPattern, holidaySet,
+  const chosenShift = selected?.active ? effectiveShift(workday, selected.workPattern, holidaySet,
     shifts.find(item => item.employeeId === selected.id && item.shift.date === workday)?.shift) : null;
   const [year, month] = reportMonth.split('-').map(Number);
   const filteredPunches = selected ? punches.filter(p => p.employeeId === selected.id) : [];
@@ -149,7 +150,7 @@ export default function HRPreview() {
   };
   const createShift = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected?.active) { setNotice('กรุณาเลือกพนักงานที่ยังใช้งานอยู่'); return; }
     const data = new FormData(event.currentTarget), date = formString(data, 'date');
     const kind = formString(data, 'kind') as DayShift['kind'];
     const shift: DayShift = {
@@ -408,16 +409,18 @@ export default function HRPreview() {
               <div><span>ตำแหน่ง</span><strong>{focusedEmployee.position}</strong></div>
               <div><span>วันเริ่มงาน</span><strong>{prettyDate(focusedEmployee.startDate)}</strong></div>
               <div><span>ลักษณะงาน</span><strong>{focusedEmployee.workPattern === 'office' ? 'สำนักงาน · จันทร์–ศุกร์' : 'ภาคสนาม · จันทร์–เสาร์'}</strong></div>
+              <div><span>ตารางงาน</span><strong>{{ morning: 'เช้า', afternoon: 'บ่าย', night: 'กลางคืน', byJob: 'ตามงาน' }[focusedEmployee.scheduleType]}</strong></div>
             </div>
             <div className="hr-employee-account"><ShieldCheck size={20} aria-hidden="true"/><div><strong>บัญชี Google</strong><span>{focusedEmployee.googleEmail}</span><small>{focusedEmployee.active ? 'กำหนดบัญชีแล้ว · ยังไม่เปิดสิทธิ์จริง' : 'ระงับสิทธิ์ในโหมดทดลอง'}</small></div></div>
             <div className="hr-inline-actions">
               <button type="button" className="hr-secondary" onClick={() => openEmployeeForm(focusedEmployee.id)}>แก้ไขข้อมูล</button>
-              <button type="button" className="hr-primary" onClick={() => {
-                setSelectedEmployee(focusedEmployee.id); navigate('schedules');
+              <button type="button" className="hr-primary" disabled={!focusedEmployee.active} onClick={() => {
+                navigate('schedules'); setSelectedEmployee(focusedEmployee.id);
               }}><CalendarDays size={18} /> จัดตารางงาน</button>
               <button type="button" className="hr-secondary" onClick={() => {
                 setEmployees(prev => prev.map(item => item.id === focusedEmployee.id
                   ? { ...item, active: !item.active } : item));
+                if (focusedEmployee.active && selectedEmployee === focusedEmployee.id) setSelectedEmployee('');
                 setNotice(focusedEmployee.active ? 'ระงับสิทธิ์ในโหมดทดลองแล้ว' : 'เปิดใช้งานในโหมดทดลองแล้ว');
               }}>{focusedEmployee.active ? 'ระงับสิทธิ์' : 'เปิดใช้งาน'}</button>
             </div>
@@ -474,7 +477,7 @@ export default function HRPreview() {
                 <button type="button" className="hr-text-button" onClick={() => navigate('employees')}>ไปเพิ่มพนักงาน</button>
               </div>}
             <div className="hr-inline-actions">
-              <button type="button" className="hr-primary" disabled={!selected}
+              <button type="button" className="hr-primary" disabled={!selected?.active}
                 onClick={() => setShowShiftForm(true)}><Plus size={18} /> กำหนดตารางวันนี้</button>
             </div>
           </section>
@@ -498,7 +501,7 @@ export default function HRPreview() {
               </div>
               <div className="hr-inline-actions">
                 <button type="button" className="hr-secondary" onClick={() => setShowShiftForm(false)}>ยกเลิก</button>
-                <button type="submit" className="hr-primary" disabled={!selected}>บันทึกตาราง</button>
+                <button type="submit" className="hr-primary" disabled={!selected?.active}>บันทึกตาราง</button>
               </div>
             </form>
           </section>}
