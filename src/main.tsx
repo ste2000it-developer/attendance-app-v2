@@ -1,10 +1,13 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import LoginPage from './LoginPage';
 import './styles.css';
 
 const HRPreview = React.lazy(() => import('./HRPreview'));
-const showHRPreview = new URLSearchParams(window.location.search).get('hr-preview') === '1';
+const previewParams = new URLSearchParams(window.location.search);
+const showHRPreview = previewParams.get('hr-preview') === '1';
+const showEmployeePreview = previewParams.get('employee-preview') === '1';
 
 // Brief brand reveal, counted from the first splash frame rather than
 // adding a fixed delay after the application has loaded.
@@ -60,6 +63,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     {showHRPreview
       ? <React.Suspense fallback={null}><BootReady><HRPreview /></BootReady></React.Suspense>
-      : <BootReady><App /></BootReady>}
+      : <BootReady>{showEmployeePreview ? <App /> : <LoginPage />}</BootReady>}
   </React.StrictMode>,
 );

@@ -248,7 +248,7 @@ export default function HRPreview() {
         </nav>
         <div className="hr-sidebar__bottom">
           <div className="hr-sidebar__demo"><span /> โหมดทดลอง</div>
-          <a className="hr-back" href="./"><ArrowLeft size={16} /> กลับหน้าตอกบัตร</a>
+          <a className="hr-back" href="./?employee-preview=1"><ArrowLeft size={16} /> กลับหน้าตอกบัตร</a>
         </div>
       </aside>
       <div className="hr-workspace">
@@ -260,7 +260,7 @@ export default function HRPreview() {
           </div>
           <div className="hr-header__actions">
             <span className="hr-preview-pill"><span /> โหมดทดลอง</span>
-            <a className="hr-header__back" href="./"><ArrowLeft size={16} /> หน้าตอกบัตร</a>
+            <a className="hr-header__back" href="./?employee-preview=1"><ArrowLeft size={16} /> หน้าตอกบัตร</a>
           </div>
         </header>
         <div className="hr-demo-banner" role="status">
