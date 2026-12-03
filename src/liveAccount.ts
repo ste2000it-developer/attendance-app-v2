@@ -3,7 +3,7 @@ import { firebaseApp } from './firebase';
 
 export const db = getFirestore(firebaseApp);
 export type LiveAccount = {
-  role: 'admin' | 'employee';
+  role: 'admin' | 'employee' | 'dev';
   active: boolean;
   email?: string;
   code?: string;
