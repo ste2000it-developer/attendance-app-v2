@@ -21,17 +21,57 @@ function errorMessage(error: unknown) {
   return code.includes('permission-denied') ? 'Firestore ยังไม่อนุญาตให้เข้าถึงข้อมูล กรุณาติดต่อแอดมินเพื่อตรวจสอบ Rules'
     : error instanceof Error ? error.message : 'ดำเนินการไม่สำเร็จ กรุณาลองใหม่';
 }
-function ProfileFields({ account }: { account?: LiveAccount }) {
+const requiredProfileFields = [
+  ['firstName','ชื่อ'], ['lastName','นามสกุล'], ['department','แผนก'],
+  ['position','ตำแหน่ง'], ['startDate','วันที่เริ่มงาน'], ['workPattern','ลักษณะงาน'],
+] as const;
+type RequiredField = typeof requiredProfileFields[number][0];
+type ProfileErrors = Partial<Record<RequiredField,string>>;
+function validateProfile(form: HTMLFormElement, setErrors: (errors: ProfileErrors)=>void) {
+  const data=new FormData(form);
+  const errors:ProfileErrors={};
+  for(const [name,label] of requiredProfileFields) {
+    const value=field(data,name);
+    if(!value) errors[name]=(name==='startDate'||name==='workPattern'?'กรุณาเลือก':'กรุณากรอก')+label;
+  }
+  setErrors(errors);
+  const first=requiredProfileFields.find(([name])=>errors[name]);
+  if(first) {
+    const target=form.querySelector<HTMLElement>('[data-profile-field="'+first[0]+'"]');
+    requestAnimationFrame(()=>{
+      if(!target?.isConnected)return;
+      const control=target.querySelector<HTMLElement>('input:not([type="hidden"]), .attendance-picker-trigger');
+      control?.focus({preventScroll:true});
+      target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
+    });
+    return false;
+  }
+  return true;
+}
+function ProfileFields({account,errors,onClear}: {account?: LiveAccount;errors:ProfileErrors;onClear:(key:RequiredField)=>void}) {
+  const errorLabel=(key:RequiredField)=>errors[key] ? <small className="live-field-error" id={'profile-error-'+key}>{errors[key]}</small>:null;
+  const accessibility=(key:RequiredField)=>({'aria-invalid':!!errors[key],'aria-describedby':errors[key]?'profile-error-'+key:undefined});
   return <div className="live-fields">
-    <label>ชื่อ<input name="firstName" required maxLength={100} defaultValue={account?.firstName ?? ''}/></label>
-    <label>นามสกุล<input name="lastName" required maxLength={100} defaultValue={account?.lastName ?? ''}/></label>
-    <label>ชื่อเล่น<input name="nickname" maxLength={100} defaultValue={account?.nickname ?? ''}/></label>
-    <label>แผนก<input name="department" required maxLength={100} defaultValue={account?.department ?? ''}/></label>
-    <label>ตำแหน่ง<input name="position" required maxLength={100} defaultValue={account?.position ?? ''}/></label>
-    <label>วันที่เริ่มงาน<AttendanceDate name="startDate" required defaultValue={account?.startDate ?? ''} aria-label="วันที่เริ่มงาน"/></label>
-    <label>ลักษณะงาน<AttendanceSelect name="workPattern" defaultValue={account?.workPattern ?? 'office'}><option value="office">สำนักงาน</option><option value="field">ภาคสนาม</option></AttendanceSelect></label>
+    <label data-profile-field="firstName">ชื่อ<input name="firstName" required maxLength={100} defaultValue={account?.firstName??''} {...accessibility('firstName')} onChange={e=>{if(e.target.value.trim())onClear('firstName');}}/>{errorLabel('firstName')}</label>
+    <label data-profile-field="lastName">นามสกุล<input name="lastName" required maxLength={100} defaultValue={account?.lastName??''} {...accessibility('lastName')} onChange={e=>{if(e.target.value.trim())onClear('lastName');}}/>{errorLabel('lastName')}</label>
+    <label>ชื่อเล่น<input name="nickname" maxLength={100} defaultValue={account?.nickname??''}/></label>
+    <label data-profile-field="department">แผนก<input name="department" required maxLength={100} defaultValue={account?.department??''} {...accessibility('department')} onChange={e=>{if(e.target.value.trim())onClear('department');}}/>{errorLabel('department')}</label>
+    <label data-profile-field="position">ตำแหน่ง<input name="position" required maxLength={100} defaultValue={account?.position??''} {...accessibility('position')} onChange={e=>{if(e.target.value.trim())onClear('position');}}/>{errorLabel('position')}</label>
+    <label data-profile-field="startDate">วันที่เริ่มงาน<AttendanceDate name="startDate" required defaultValue={account?.startDate??''} aria-label="วันที่เริ่มงาน" {...accessibility('startDate')} onChange={e=>{if(e.target.value)onClear('startDate');}}/>{errorLabel('startDate')}</label>
+    <label data-profile-field="workPattern">ลักษณะงาน<AttendanceSelect name="workPattern" required defaultValue={account?.workPattern??'office'} aria-label="ลักษณะงาน" {...accessibility('workPattern')} onChange={e=>{if(e.target.value)onClear('workPattern');}}><option value="office">สำนักงาน</option><option value="field">ภาคสนาม</option></AttendanceSelect>{errorLabel('workPattern')}</label>
     <div className="live-fixed-hours"><strong>เวลาทำงาน</strong><span>08:00–17:00 น.</span></div>
   </div>;
+}
+function useProfileErrors() {
+  const [errors,setErrors]=useState<ProfileErrors>({});
+  const clear=(key:RequiredField)=>setErrors(old=>{
+    if(!old[key])return old;
+    const next={...old};delete next[key];return next;
+  });
+  return {errors,setErrors,clear};
+}
+function ProfileWarning({errors}:{errors:ProfileErrors}) {
+  return Object.keys(errors).length ? <p className="live-validation-warning" role="alert">กรุณากรอกข้อมูลให้ครบ ({Object.keys(errors).length} ช่อง)</p>:null;
 }
 function Admin({ user, onSignOut, authBusy }: Props) {
   const [rows,setRows] = useState<AccountRow[]>([]);
@@ -41,6 +81,7 @@ function Admin({ user, onSignOut, authBusy }: Props) {
   const [error,setError] = useState('');
   const [query,setQuery] = useState('');
   const [editing,setEditing] = useState<AccountRow|null>(null);
+  const validation=useProfileErrors();
   const [busy,setBusy] = useState(false);
   const [year,setYear] = useState(bangkokYear);
   const [published,setPublished] = useState<string[]|null>(null);
@@ -63,6 +104,7 @@ function Admin({ user, onSignOut, authBusy }: Props) {
   const save = (event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
     if(!editing || busy) return;
+    if(!validateProfile(event.currentTarget,validation.setErrors))return;
     const data=new FormData(event.currentTarget);
     const values=fields(data);
     void perform(async()=>{
@@ -79,11 +121,11 @@ function Admin({ user, onSignOut, authBusy }: Props) {
       {loadError ? <p role="alert">{loadError}</p> : !loaded ? <p>กำลังโหลดข้อมูล...</p> : !filtered.length ? <p>ยังไม่พบพนักงาน</p> :
         <div className="live-table"><table><thead><tr><th>ชื่อ / บัญชี</th><th>แผนก</th><th>เวลาทำงาน</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>
         {filtered.map(r=><tr key={r.uid}><td><strong>{r.firstName} {r.lastName}</strong><small>{r.code || 'ยังไม่มีรหัส'} · {r.email}</small></td><td>{r.department}</td><td>08:00–17:00</td><td>{r.active?'ใช้งาน':'ระงับ'}</td>
-          <td><button type="button" disabled={busy} onClick={()=>setEditing(r)}>แก้ไข</button> <button type="button" disabled={busy} onClick={()=>void perform(async()=>{await updateDoc(doc(db,'users',r.uid),{active:!r.active});setNotice('เปลี่ยนสถานะแล้ว');})}>{r.active?'ระงับ':'เปิดใช้'}</button></td></tr>)}
+          <td><button type="button" disabled={busy} onClick={()=>{validation.setErrors({});setEditing(r);}}>แก้ไข</button> <button type="button" disabled={busy} onClick={()=>void perform(async()=>{await updateDoc(doc(db,'users',r.uid),{active:!r.active});setNotice('เปลี่ยนสถานะแล้ว');})}>{r.active?'ระงับ':'เปิดใช้'}</button></td></tr>)}
         </tbody></table></div>}
     </section>
-    {editing && <section className="live-panel"><h2>แก้ไขข้อมูลพนักงาน</h2><p>{editing.email}</p><form key={editing.uid} onSubmit={save}>
-      <label>รหัสพนักงาน<input name="code" maxLength={50} defaultValue={editing.code ?? ''}/></label><ProfileFields account={editing}/>
+    {editing && <section className="live-panel"><h2>แก้ไขข้อมูลพนักงาน</h2><p>{editing.email}</p><form key={editing.uid} noValidate onSubmit={save}>
+      <label>รหัสพนักงาน<input name="code" maxLength={50} defaultValue={editing.code ?? ''}/></label><ProfileWarning errors={validation.errors}/><ProfileFields account={editing} errors={validation.errors} onClear={validation.clear}/>
       <div className="live-actions"><button type="button" onClick={()=>setEditing(null)} disabled={busy}>ยกเลิก</button><button className="live-primary" disabled={busy}>บันทึก</button></div>
     </form></section>}
     <section className="live-panel"><h2>ปฏิทินบริษัท</h2><p>อ่านเฉพาะวันที่ของกิจกรรมตลอดวันจาก Google Calendar ชื่อ “ปฏิทินบริษัท” ไม่ส่งชื่อกิจกรรมหรือข้อมูลส่วนตัวไปยังพนักงาน</p>
@@ -103,6 +145,7 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
   const [ready,setReady]=useState(false);
   const [error,setError]=useState('');
   const [saveError,setSaveError]=useState('');
+  const validation=useProfileErrors();
   const [saving,setSaving]=useState(false);
   const [retry,setRetry]=useState(0);
   useEffect(()=>{
@@ -117,8 +160,9 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
   const submit=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
     if(saving||!user.email||!user.emailVerified) return;
+    setSaveError('');
+    if(!validateProfile(event.currentTarget,validation.setErrors))return;
     const values=fields(new FormData(event.currentTarget));
-    if(!values.firstName||!values.lastName||!values.department||!values.position||!values.startDate){setSaveError('กรุณากรอกข้อมูลที่จำเป็น');return;}
     setSaving(true);setSaveError('');
     try{
       await runTransaction(db,async tx=>{
@@ -133,7 +177,7 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
     {!ready ? <p role="status">กำลังตรวจสอบข้อมูล...</p> : error ? <><p className="login-error" role="alert">{error}</p><button type="button" onClick={()=>setRetry(x=>x+1)}>ลองใหม่</button></> :
       account ? <p role="status">บัญชีนี้ถูกระงับหรือข้อมูลสิทธิ์ไม่ถูกต้อง กรุณาติดต่อแอดมิน</p> :
       !user.emailVerified ? <p>กรุณาใช้บัญชี Google ที่ยืนยันอีเมลแล้ว</p> :
-      <form onSubmit={submit}><h2>กรอกข้อมูลครั้งแรก</h2><p>กรอกข้อมูลแล้วเข้าใช้งานได้ทันที ไม่ต้องรออนุมัติ</p><ProfileFields/>{saveError&&<p className="login-error" role="alert">{saveError}</p>}<button type="submit" className="live-primary" disabled={saving}>{saving?'กำลังบันทึก...':'บันทึกและเข้าใช้งาน'}</button></form>}
+      <form noValidate onSubmit={submit}><h2>กรอกข้อมูลครั้งแรก</h2><p>กรอกข้อมูลแล้วเข้าใช้งานได้ทันที ไม่ต้องรออนุมัติ</p><ProfileWarning errors={validation.errors}/><ProfileFields errors={validation.errors} onClear={validation.clear}/>{saveError&&<p className="login-error" role="alert">{saveError}</p>}<button type="submit" className="live-primary" disabled={saving}>{saving?'กำลังบันทึก...':'บันทึกและเข้าใช้งาน'}</button></form>}
     <button type="button" onClick={onSignOut} disabled={authBusy||saving}>ออกจากระบบ / เปลี่ยนบัญชี</button>
   </section></main>;
 }
