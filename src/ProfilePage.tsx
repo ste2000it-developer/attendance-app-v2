@@ -5,7 +5,7 @@ import {
   ContactRound, Info, LogIn, LogOut, ShieldCheck, UserRound,
 } from 'lucide-react';
 import './profile.css';
-import { LiveSitesPanel } from './LiveAttendanceAdmin';
+import DevSitesSheet from './DevSitesSheet';
 import { useState } from 'react';
 import { MapPin } from 'lucide-react';
 
@@ -130,10 +130,10 @@ export default function ProfilePage({
             </span>
             <ChevronRight size={19} aria-hidden="true" />
           </button>
-          {account?.role==='dev'&&<button type="button" className="profile-shortcut" aria-expanded={showSites} onClick={()=>setShowSites(v=>!v)}><span className="profile-shortcut__icon"><MapPin size={21}/></span><span className="profile-shortcut__body"><strong>จัดการจุดตอกบัตร</strong><small>เพิ่มหรือลบพื้นที่ที่อนุญาต</small></span><ChevronRight size={19}/></button>}
+          {account?.role==='dev'&&<button type="button" className="profile-shortcut" aria-haspopup="dialog" aria-expanded={showSites} onClick={()=>setShowSites(true)}><span className="profile-shortcut__icon"><MapPin size={21}/></span><span className="profile-shortcut__body"><strong>จัดการจุดตอกบัตร</strong><small>เพิ่มหรือลบพื้นที่ที่อนุญาต</small></span><ChevronRight size={19}/></button>}
         </div>
       </section>
-      {account?.role==='dev'&&showSites&&<div className="profile-dev-sites"><LiveSitesPanel/></div>}
+      {account?.role==='dev'&&showSites&&<DevSitesSheet onDismiss={()=>setShowSites(false)}/>}
       <div className="profile-security">
         <ShieldCheck size={19} strokeWidth={1.8} aria-hidden="true" />
         <div>
