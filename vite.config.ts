@@ -1,10 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const buildId=process.env.GITHUB_SHA||'local';
 export default defineConfig({
-  // GitHub Pages serves this project beneath /attendance-app-v2/.
-  // Keep the root base for normal local development.
   base: process.env.GITHUB_ACTIONS === 'true' ? '/attendance-app-v2/' : '/',
-  define: {'import.meta.env.VITE_BUILD_ID':JSON.stringify(process.env.GITHUB_SHA||'local')},
-  plugins: [react(),{name:'attendance-version',generateBundle(){this.emitFile({type:'asset',fileName:'version.json',source:JSON.stringify({version:process.env.GITHUB_SHA||'local'})});}}],
+  define: {'import.meta.env.VITE_BUILD_ID':JSON.stringify(buildId)},
+  plugins: [react(),{
+    name:'attendance-version',
+    transformIndexHtml(){return [{tag:'meta',attrs:{name:'attendance-build',content:buildId},injectTo:'head'}];},
+    generateBundle(){this.emitFile({type:'asset',fileName:'version.json',source:JSON.stringify({version:buildId})});}
+  }],
 });
