@@ -4,7 +4,7 @@
   --page-bg: #ffffff;
   --body-text: #2b4651;
   --subtext: #607a87;
-  --accent: #205d73;
+  --accent: var(--employee-primary);
   --nav-bg: #ffffff;
   --line: #e0e9eb;
 }
@@ -12,7 +12,7 @@
   --page-bg: #0e233b;
   --body-text: #f0f6ff;
   --subtext: #b1c4d5;
-  --accent: #53cbbb;
+  --accent: #9bbdff;
   --nav-bg: #10263e;
   --line: #2d4259;
 }
@@ -22,17 +22,17 @@
   --history-muted: #607a87;
   --history-panel: #ffffff;
   --history-panel-line: #dce6e9;
-  --history-action: #e5f1f4;
+  --history-action: #eaf0fa;
   --history-card: #ffffff;
   --history-card-line: #cedfe4;
   --history-card-ink: #2b4651;
   --history-card-muted: #67828c;
   --history-rule: #e2eaed;
-  --history-accent: #205d73;
-  --history-title: #205d73;
-  --history-highlight: #e5f1f4;
-  --history-wash: #e9f2f5;
-  --history-punch: #205d73;
+  --history-accent: var(--employee-primary);
+  --history-title: var(--employee-primary);
+  --history-highlight: #eaf0fa;
+  --history-wash: #eaf0fa;
+  --history-punch: var(--employee-primary);
   --history-leave-fill: #526bc2;
   --history-holiday-fill: #7d8e9b;
   min-height: 100%;
@@ -52,8 +52,8 @@
   --history-card-ink: #ebf3fa;
   --history-card-muted: #b1c4d5;
   --history-rule: #405569;
-  --history-accent: #9fdae2;
-  --history-title: #8ecfd5;
+  --history-accent: #b0c9ff;
+  --history-title: #b0c9ff;
   --history-highlight: #29465b;
   --history-wash: #25455e;
   --history-punch: #55a6b3;
@@ -394,7 +394,7 @@
 .history-edit-preview__actions button {
   display:inline-flex; align-items:center; justify-content:center; gap:6px;
   min-height:42px; padding:9px 12px; border-radius:10px;
-  border:1px solid #99cec6; background:#e9f7f4; color:#086d68;
+  border:1px solid #99cec6; background:#e9f7f4; color:#1547b4;
   font:inherit; font-size:13px; font-weight:800;
 }
 .history-edit-preview__form {
@@ -412,9 +412,9 @@
 .history-edit-preview__form label.history-edit-preview__next {
   flex-direction:row; align-items:center; gap:8px; font-weight:650;
 }
-.history-edit-preview__next input { accent-color:#087d78; height:17px; width:17px; }
+.history-edit-preview__next input { accent-color:var(--employee-primary); height:17px; width:17px; }
 .history-edit-preview__form button {
-  min-height:43px; padding:8px 13px; background:#087d78; color:white;
+  min-height:43px; padding:8px 13px; background:var(--employee-primary); color:white;
   border:0; border-radius:10px; font:inherit; font-weight:800;
 }
 .history-edit-preview__form button:disabled { opacity:.5; }
