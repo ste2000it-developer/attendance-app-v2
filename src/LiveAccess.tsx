@@ -1,14 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
-import { collection, deleteField, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { db, bangkokYear, type LiveAccount } from './liveAccount';
+import { collection, deleteField, doc, onSnapshot, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { db, type LiveAccount } from './liveAccount';
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
-import { readCompanyHolidays } from './companyCalendar';
+import HRPreview, { type DemoEmployee } from './HRPreview';
 import App from './App';
 import './live-access.css';
 
 type Props = { user: User; onSignOut: () => void; authBusy: boolean };
-type AccountRow = LiveAccount & { uid: string };
 function field(data: FormData, key: string) { return String(data.get(key) ?? '').trim(); }
 const normalizeCode=(value:string)=>value.trim().toUpperCase();
 const validCode=(value:string)=>/^[A-Z0-9_-]{1,50}$/.test(value);
@@ -81,81 +80,32 @@ function useProfileErrors() {
 function ProfileWarning({errors}:{errors:ProfileErrors}) {
   return Object.keys(errors).length ? <p className="live-validation-warning" role="alert">กรุณากรอกข้อมูลให้ครบ ({Object.keys(errors).length} ช่อง)</p>:null;
 }
-function Admin({ user, onSignOut, authBusy }: Props) {
-  const [rows,setRows] = useState<AccountRow[]>([]);
-  const [loaded,setLoaded] = useState(false);
-  const [loadError,setLoadError] = useState('');
-  const [notice,setNotice] = useState('');
-  const [error,setError] = useState('');
-  const [query,setQuery] = useState('');
-  const [editing,setEditing] = useState<AccountRow|null>(null);
-  const validation=useProfileErrors();
-  const [busy,setBusy] = useState(false);
-  const [year,setYear] = useState(bangkokYear);
-  const [published,setPublished] = useState<string[]|null>(null);
-  const [draft,setDraft] = useState<{year:number;dates:string[]}|null>(null);
+function Admin({user,onSignOut,authBusy}:Props){
+  const [employees,setEmployees]=useState<DemoEmployee[]>([]);
+  const [loaded,setLoaded]=useState(false);
+  const [error,setError]=useState('');
   useEffect(()=>onSnapshot(collection(db,'users'),snapshot=>{
-    setRows(snapshot.docs.map(d=>({...d.data() as LiveAccount,uid:d.id})).filter(d=>d.role==='employee'));
-    setLoaded(true);setLoadError('');
-  },e=>{setLoadError(errorMessage(e));setLoaded(true);}),[]);
-  useEffect(()=>{
-    setPublished(null);
-    return onSnapshot(doc(db,'companyHolidays',String(year)),snapshot=>{
-      const data = snapshot.data();
-      setPublished(Array.isArray(data?.dates) ? data.dates : null);
-    },e=>setError(errorMessage(e)));
-  },[year]);
-  const perform = async (work:()=>Promise<void>)=>{
-    setBusy(true);setNotice('');setError('');
-    try { await work(); } catch(e) { setError(errorMessage(e)); } finally { setBusy(false); }
-  };
-  const save = (event:FormEvent<HTMLFormElement>)=>{
-    event.preventDefault();
-    if(!editing || busy) return;
-    if(!validateProfile(event.currentTarget,validation.setErrors))return;
-    const data=new FormData(event.currentTarget);
-    const values=fields(data);
-    void perform(async()=>{
-      await runTransaction(db,async tx=>{
-        const userRef=doc(db,'users',editing.uid);
-        const old=await tx.get(userRef);
-        if(!old.exists())throw new Error('ไม่พบบัญชีพนักงาน');
-        const codeRef=doc(db,'employeeCodes',values.code);
-        const claim=await tx.get(codeRef);
-        if(claim.exists()&&claim.data().uid!==editing.uid)throw new Error('รหัสพนักงานนี้ถูกใช้งานแล้ว');
-        if(!claim.exists())tx.set(codeRef,{uid:editing.uid});
-        tx.update(userRef,{...values,...('scheduleType' in old.data()?{scheduleType:deleteField()}: {})});
-      });
-      setEditing(null);setNotice('บันทึกข้อมูลพนักงานแล้ว');
+    setEmployees(snapshot.docs.flatMap(d=>{
+      const a=d.data() as LiveAccount;
+      if(a.role!=='employee')return [];
+      return [{id:d.id,code:a.code??'',firstName:a.firstName??'',lastName:a.lastName??'',nickname:a.nickname??'',department:a.department??'',position:a.position??'',startDate:a.startDate??'',workPattern:a.workPattern==='field'?'field' as const:'office' as const,active:a.active===true,googleEmail:a.email??''}];
+    }));setLoaded(true);setError('');
+  },e=>{setLoaded(true);setError(errorMessage(e));}),[]);
+  const save=async(employee:DemoEmployee)=>{
+    const code=normalizeCode(employee.code);
+    if(!validCode(code))throw new Error('รหัสพนักงานไม่ถูกต้อง');
+    await runTransaction(db,async tx=>{
+      const ref=doc(db,'users',employee.id);
+      const old=await tx.get(ref);
+      if(!old.exists()||old.data().role!=='employee')throw new Error('ไม่พบบัญชีพนักงาน');
+      const codeRef=doc(db,'employeeCodes',code);
+      const claim=await tx.get(codeRef);
+      if(claim.exists()&&claim.data().uid!==employee.id)throw new Error('รหัสพนักงานนี้ถูกใช้งานแล้ว');
+      if(!claim.exists())tx.set(codeRef,{uid:employee.id});
+      tx.update(ref,{code,firstName:employee.firstName,lastName:employee.lastName,nickname:employee.nickname??'',department:employee.department,position:employee.position,startDate:employee.startDate,workPattern:employee.workPattern,...('scheduleType' in old.data()?{scheduleType:deleteField()}: {})});
     });
   };
-  const filtered=rows.filter(r=>[r.firstName,r.lastName,r.nickname,r.email,r.code,r.department].join(' ').toLocaleLowerCase('th').includes(query.trim().toLocaleLowerCase('th')));
-  return <main className="live-access live-admin">
-    <header className="live-top"><div><h1>Attendance · Admin</h1><p>{user.email}</p></div><button type="button" onClick={onSignOut} disabled={authBusy}>ออกจากระบบ</button></header>
-    {error && <p className="login-error" role="alert">{error}</p>}{notice && <p className="live-notice" role="status">{notice}</p>}
-    <section className="live-panel"><h2>พนักงาน</h2><p>บัญชีที่สมัครเองผ่าน Google · ข้อมูลจริงจาก Firebase</p>
-      <input aria-label="ค้นหาพนักงาน" placeholder="ค้นหาพนักงาน" value={query} onChange={e=>setQuery(e.target.value)}/>
-      {loadError ? <p role="alert">{loadError}</p> : !loaded ? <p>กำลังโหลดข้อมูล...</p> : !filtered.length ? <p>ยังไม่พบพนักงาน</p> :
-        <div className="live-table"><table><thead><tr><th>ชื่อ / บัญชี</th><th>แผนก</th><th>เวลาทำงาน</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>
-        {filtered.map(r=><tr key={r.uid}><td><strong>{r.firstName} {r.lastName}</strong><small>{r.code || 'ยังไม่มีรหัส'} · {r.email}</small></td><td>{r.department}</td><td>08:00–17:00</td><td>{r.active?'ใช้งาน':'ระงับ'}</td>
-          <td><button type="button" disabled={busy} onClick={()=>{validation.setErrors({});setEditing(r);}}>แก้ไข</button> <button type="button" disabled={busy} onClick={()=>void perform(async()=>{await updateDoc(doc(db,'users',r.uid),{active:!r.active});setNotice('เปลี่ยนสถานะแล้ว');})}>{r.active?'ระงับ':'เปิดใช้'}</button></td></tr>)}
-        </tbody></table></div>}
-    </section>
-    {editing && <section className="live-panel"><h2>แก้ไขข้อมูลพนักงาน</h2><p>{editing.email}</p><form key={editing.uid} noValidate onSubmit={save}>
-      <ProfileWarning errors={validation.errors}/><ProfileFields account={editing} errors={validation.errors} onClear={validation.clear}/>
-      <div className="live-actions"><button type="button" onClick={()=>setEditing(null)} disabled={busy}>ยกเลิก</button><button className="live-primary" disabled={busy}>บันทึก</button></div>
-    </form></section>}
-    <section className="live-panel"><h2>ปฏิทินบริษัท</h2><p>อ่านเฉพาะวันที่ของกิจกรรมตลอดวันจาก Google Calendar ชื่อ “ปฏิทินบริษัท” ไม่ส่งชื่อกิจกรรมหรือข้อมูลส่วนตัวไปยังพนักงาน</p>
-      <label>ปี ค.ศ.<input type="number" min={2000} max={2100} value={year} disabled={busy} onChange={e=>{setYear(Number(e.target.value));setDraft(null);}}/></label>
-      <p>{published===null?'ยังไม่มีข้อมูลวันหยุดที่ซิงก์ในปีนี้':'วันหยุดที่บันทึกแล้ว '+published.length+' วัน'}</p>
-      <button className="live-primary" type="button" disabled={busy || !Number.isInteger(year) || year<2000 || year>2100} onClick={()=>{setDraft(null);void perform(async()=>{setDraft({year,dates:await readCompanyHolidays(user,year)});});}}>{busy?'กำลังดำเนินการ...':'ดึงข้อมูลจาก Google Calendar'}</button>
-      {draft && <div className="live-calendar-draft"><h3>ตรวจสอบก่อนบันทึก · {draft.year}</h3><p>{draft.dates.length} วัน (จะแทนข้อมูลเดิมทั้งปี)</p><div className="live-date-list">{draft.dates.map(d=><span key={d}>{d.split('-').reverse().join('/')}</span>)}</div>
-        <p>ตรวจสอบว่าทุกวันที่นำเข้าเป็นวันหยุดบริษัทจริงก่อนยืนยัน</p>
-        <div className="live-actions"><button type="button" disabled={busy} onClick={()=>setDraft(null)}>ยกเลิก</button><button className="live-primary" type="button" disabled={busy} onClick={()=>void perform(async()=>{await setDoc(doc(db,'companyHolidays',String(draft.year)),{dates:draft.dates,source:'google-calendar',updatedAt:serverTimestamp()});setDraft(null);setNotice('บันทึกวันหยุดบริษัทแล้ว');})}>ยืนยันบันทึก</button></div>
-      </div>}
-    </section>
-    <p className="live-muted">ระบบจัดตารางงาน ตอกบัตร ลา และรายงานยังเป็นโหมดสาธิต ไม่ใช่ข้อมูลจริง</p>
-  </main>;
+  return <HRPreview live={{employees,loaded,error,email:user.email??'',busy:authBusy,signOut:onSignOut,save,setActive:(uid,active)=>updateDoc(doc(db,'users',uid),{active})}}/>;
 }
 export default function LiveAccess({user,onSignOut,authBusy}:Props) {
   const [account,setAccount]=useState<LiveAccount|null>(null);
