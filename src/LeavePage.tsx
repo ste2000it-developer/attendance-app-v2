@@ -8,6 +8,8 @@ import {
   Baby, Stethoscope, Siren,
 } from 'lucide-react';
 import './leave.css';
+import { useLiveLeaves, submitLeave } from './liveLeave';
+import type { LeaveType as DomainLeaveType } from './domain/attendanceRules';
 
 type LeaveType =
   | 'ลาพักร้อนประจำปี'
@@ -106,10 +108,15 @@ function modalFocusables(root: HTMLElement | null) {
   )).filter((item) => item.getClientRects().length > 0);
 }
 
-export default function LeavePage({ now, onBack }: { now: Date; onBack: () => void }) {
+export default function LeavePage({ now, onBack, live=false, uid }: { now: Date; onBack: () => void; live?:boolean; uid?:string }) {
   const today = bangkokToday(now);
   // Preview only: no employee identity, Firebase writes or real approvals.
-  const [requests, setRequests] = useState<LeaveRequest[]>(demoRequests);
+  const [previewRequests, setRequests] = useState<LeaveRequest[]>(demoRequests);
+  const data=useLiveLeaves(live&&!!uid,uid);
+  const requests:LeaveRequest[]=live?data.rows.map(r=>({id:r.id,type:r.type==='อื่น ๆ'?'อื่นๆ':r.type,start:r.startDate,end:r.endDate,reason:r.reason??'',duration:r.portion,status:r.status})):previewRequests;
+  const [sending,setSending]=useState(false);
+  const sendingRef=useRef(false);
+  const [sendError,setSendError]=useState('');
   const [filter, setFilter] = useState<LeaveFilter>('all');
   const [modal, setModal] = useState<Modal>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -217,13 +224,14 @@ export default function LeavePage({ now, onBack }: { now: Date; onBack: () => vo
     setTypeOpen(false);
     setDatePickerOpen(false);
     setConfirmOpen(false);
+    setSendError('');
     clearError();
   };
   const closeDatePicker = () => {
     if (datePickerOpen && !datePickerExiting) setDatePickerExiting(true);
   };
   const closeModal = () => {
-    if (!modal || modalExiting) return;
+    if (!modal || modalExiting || sendingRef.current) return;
     setConfirmOpen(false);
     setTypeOpen(false);
     setDatePickerOpen(false);
@@ -289,7 +297,7 @@ export default function LeavePage({ now, onBack }: { now: Date; onBack: () => vo
   // Swipe down on the grabber or heading; scrollable content stays untouched.
   const beginSheetDrag = (event: ReactPointerEvent<HTMLElement>, kind: SlidingSheet) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
-    if (modalExiting || datePickerExiting) return;
+    if (modalExiting || datePickerExiting || sendingRef.current) return;
     if ((event.target as HTMLElement).closest('button, input, textarea, a, select')) return;
     const panel = kind === 'form' ? modalPanelRef.current : pickerPanelRef.current;
     if (!panel || panel.getAnimations().some((animation) => animation.playState === 'running')) return;
@@ -359,6 +367,7 @@ export default function LeavePage({ now, onBack }: { now: Date; onBack: () => vo
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        if(sendingRef.current)return;
         if (confirmOpen) setConfirmOpen(false);
         else if (datePickerOpen) closeDatePicker();
         else if (typeOpen) setTypeOpen(false);
@@ -391,13 +400,19 @@ export default function LeavePage({ now, onBack }: { now: Date; onBack: () => vo
 
   const submitPreview = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (validateLeaveRequest()) setConfirmOpen(true);
+    if (validateLeaveRequest()){setSendError('');setConfirmOpen(true);}
   };
 
-  const confirmPreview = () => {
+  const confirmPreview = async () => {
     const confirmedType = leaveType;
-    if (!confirmedType || !start || !end) return;
-    setRequests((current) => [{
+    if (!confirmedType || !start || !end || sendingRef.current) return;
+    if(live){
+      if(!uid||!data.ready||data.error){setSendError('ยังไม่พร้อมส่งคำขอ กรุณาตรวจสอบการเชื่อมต่อ');return;}
+      sendingRef.current=true;setSending(true);setSendError('');
+      try{await submitLeave(uid,{type:(confirmedType==='อื่นๆ'?'อื่น ๆ':confirmedType) as DomainLeaveType,startDate:start,endDate:end,portion:duration,reason:reason.trim()});}
+      catch(e){setSendError(e instanceof Error?e.message:'ส่งคำขอไม่สำเร็จ');return;}
+      finally{sendingRef.current=false;setSending(false);}
+    }else setRequests((current) => [{
       id: 'preview-' + Date.now(), type: confirmedType,
       start, end, reason: reason.trim(), duration, status: 'pending',
     }, ...current]);
@@ -427,40 +442,40 @@ export default function LeavePage({ now, onBack }: { now: Date; onBack: () => vo
           <h1>การลา</h1>
           <p>จัดการคำขอและติดตามสถานะ</p>
         </div>
-        <span className="leave-heading__preview">ตัวอย่าง</span>
+        {!live&&<span className="leave-heading__preview">ตัวอย่าง</span>}
       </header>
 
-      <button className="leave-new-request" type="button" onClick={() => openModal('form')}>
+      <button className="leave-new-request" type="button" disabled={live&&(!data.ready||!!data.error||!uid)} onClick={() => openModal('form')}>
         <Plus size={21} strokeWidth={2.2} aria-hidden="true" /> ยื่นคำขอลาใหม่
         <ArrowRight size={19} aria-hidden="true" />
       </button>
-      <section className="leave-overview" aria-label="สรุปจำนวนคำขอทดลอง ไม่ใช่ยอดวันลาคงเหลือ">
+      <section className="leave-overview" aria-label="สรุปจำนวนคำขอ ไม่ใช่ยอดวันลาคงเหลือ">
         <div className="leave-overview__item leave-overview__item--pending">
           <span className="leave-overview__mini"><Clock3 size={17} aria-hidden="true" /> รออนุมัติ</span>
-          <strong>{countPending}<small> รายการ</small></strong>
+          <strong>{live&&(!data.ready||data.error)?'—':countPending}<small> รายการ</small></strong>
         </div>
         <div className="leave-overview__item leave-overview__item--approved">
           <span className="leave-overview__mini"><Check size={17} aria-hidden="true" /> อนุมัติแล้ว</span>
-          <strong>{countApproved}<small> รายการ</small></strong>
+          <strong>{live&&(!data.ready||data.error)?'—':countApproved}<small> รายการ</small></strong>
         </div>
         <div className="leave-overview__item leave-overview__item--rejected">
           <span className="leave-overview__mini"><X size={17} aria-hidden="true" /> ไม่อนุมัติ</span>
-          <strong>{countRejected}<small> รายการ</small></strong>
+          <strong>{live&&(!data.ready||data.error)?'—':countRejected}<small> รายการ</small></strong>
         </div>
       </section>
 
       {feedback && (
         <div className="leave-feedback" role="status">
           <Check size={17} aria-hidden="true" />
-          <span>เพิ่มคำขอทดลองแล้ว (ยังไม่ได้ส่งจริง)</span>
+          <span>{live?'ส่งคำขอลาแล้ว':'เพิ่มคำขอทดลองแล้ว (ยังไม่ได้ส่งจริง)'}</span>
           <button type="button" onClick={() => setFeedback(false)} aria-label="ปิดข้อความ"><X size={16} /></button>
         </div>
       )}
 
       <section className="leave-records" aria-labelledby="leave-records-title">
         <div className="leave-section-heading">
-          <div><h2 id="leave-records-title">รายการคำขอ</h2><p>ข้อมูลจำลองสำหรับทดลองหน้าจอ</p></div>
-          <span className="leave-count">{requests.length} รายการ</span>
+          <div><h2 id="leave-records-title">รายการคำขอ</h2><p>{live?'ติดตามคำขอของคุณ':'ข้อมูลจำลองสำหรับทดลองหน้าจอ'}</p></div>
+          <span className="leave-count">{live&&(!data.ready||data.error)?'—':requests.length} รายการ</span>
         </div>
         <div className="leave-filters" role="group" aria-label="กรองสถานะคำขอ">
           {filterOptions.map((option) => (
@@ -472,7 +487,7 @@ export default function LeavePage({ now, onBack }: { now: Date; onBack: () => vo
           ))}
         </div>
         <div className="leave-list">
-          {visibleRequests.length ? visibleRequests.map((request) => (
+          {live&&data.error?<p role="alert">{data.error}</p>:live&&!data.ready?<p role="status">กำลังโหลดคำขอ...</p>:visibleRequests.length ? visibleRequests.map((request) => (
             <button className="leave-request" key={request.id} type="button"
               onClick={() => openModal('detail', request.id)}
               aria-label={request.type + ' ' + formatRange(request.start, request.end) + ' ' + statusLabels[request.status]}>
@@ -495,7 +510,7 @@ export default function LeavePage({ now, onBack }: { now: Date; onBack: () => vo
           )}
         </div>
       </section>
-      <p className="leave-footnote"><Info size={14} aria-hidden="true" /> ข้อมูลบนหน้านี้เป็นตัวอย่าง ยังไม่เชื่อมระบบจริง</p>
+      <p className="leave-footnote"><Info size={14} aria-hidden="true" /> {live?'จำนวนวันตามปฏิทินยังไม่หักวันหยุดบริษัท':'ข้อมูลบนหน้านี้เป็นตัวอย่าง ยังไม่เชื่อมระบบจริง'}</p>
 
       {modal && createPortal(
         <>
@@ -521,7 +536,7 @@ export default function LeavePage({ now, onBack }: { now: Date; onBack: () => vo
                 onPointerUp={endSheetDrag}
                 onPointerCancel={(event) => endSheetDrag(event, true)}>
                 <div>
-                  <span>แบบฟอร์มการลา <i>•</i> โหมดทดลอง</span>
+                  <span>แบบฟอร์มการลา{!live&&<> <i>•</i> โหมดทดลอง</>}</span>
                   <h2 id="leave-modal-title">{modal === 'form' ? 'ยื่นคำขอลา' : 'รายละเอียดคำขอ'}</h2>
                   <p>{modal === 'form' ? 'ประเภทการลา วันที่ และรายละเอียด' : 'ข้อมูลคำขอและสถานะปัจจุบัน'}</p>
                 </div>
@@ -612,7 +627,7 @@ export default function LeavePage({ now, onBack }: { now: Date; onBack: () => vo
                     {errorField === 'reason' && <p className="leave-guide-error" role="alert">{formError}</p>}
                   </section>
 
-                  <section id="leave-section-file" className="leave-simple-section" aria-labelledby="leave-simple-file">
+                  {!live&&<section id="leave-section-file" className="leave-simple-section" aria-labelledby="leave-simple-file">
                     <div className="leave-simple-label-row">
                       <h3 id="leave-simple-file">เอกสารประกอบ</h3>
                       <span className="leave-simple-optional">ไม่บังคับ</span>
@@ -648,7 +663,8 @@ export default function LeavePage({ now, onBack }: { now: Date; onBack: () => vo
                     </div>
                     <small className="leave-simple-file-hint">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 2 MB</small>
                     {errorField === 'file' && <p className="leave-guide-error" role="alert">{formError}</p>}
-                  </section>
+                  </section>}
+                  {live&&<p className="leave-form__hint">ยังไม่เปิดแนบเอกสารประกอบในระบบจริง</p>}
 
                   <footer className="leave-simple-footer">
                     {formError && <p className="leave-guide-bottom-error" role="alert">
@@ -660,7 +676,7 @@ export default function LeavePage({ now, onBack }: { now: Date; onBack: () => vo
                     <button type="submit" className="leave-modal__primary leave-simple-submit">
                       ตรวจสอบใบลา <ArrowRight size={19} aria-hidden="true" />
                     </button>
-                    <small>โหมดทดลอง ยังไม่ส่งคำขอจริง</small>
+                    <small>{live?'ตรวจสอบข้อมูลก่อนส่งให้ Admin':'โหมดทดลอง ยังไม่ส่งคำขอจริง'}</small>
                   </footer>
                 </form>
               ) : selectedRequest ? (
@@ -676,12 +692,12 @@ export default function LeavePage({ now, onBack }: { now: Date; onBack: () => vo
                   </div>
                   <div className="leave-detail__row">
                     <Clock3 size={19} aria-hidden="true" />
-                    <div><small>สถานะคำขอ</small><strong>{statusLabels[selectedRequest.status]} (ข้อมูลตัวอย่าง)</strong></div>
+                    <div><small>สถานะคำขอ</small><strong>{statusLabels[selectedRequest.status]}{!live?' (ข้อมูลตัวอย่าง)':''}</strong></div>
                   </div>
                   <div className="leave-detail__note">
                     <span>หมายเหตุ / เหตุผลการลา</span><p>{selectedRequest.reason || 'ไม่ได้ระบุหมายเหตุ'}</p>
                   </div>
-                  <p className="leave-form__hint"><Info size={14} aria-hidden="true" /> ยังไม่ใช่ข้อมูลการอนุมัติจริงจากบริษัท</p>
+                  <p className="leave-form__hint"><Info size={14} aria-hidden="true" /> {live?'สถานะอัปเดตตามการพิจารณาของ Admin':'ยังไม่ใช่ข้อมูลการอนุมัติจริงจากบริษัท'}</p>
                   <button className="leave-modal__primary" type="button" onClick={closeModal}>ปิดรายละเอียด</button>
                 </div>
               ) : null}
@@ -810,7 +826,7 @@ export default function LeavePage({ now, onBack }: { now: Date; onBack: () => vo
 
           {confirmOpen && (
             <div className="leave-confirm-overlay" onMouseDown={(event) => {
-              if (event.target === event.currentTarget) setConfirmOpen(false);
+              if (!sendingRef.current&&event.target === event.currentTarget) setConfirmOpen(false);
             }}>
               <section ref={confirmPanelRef} className="leave-confirm-sheet"
                 role="dialog" aria-modal="true" aria-labelledby="leave-confirm-title">
@@ -818,22 +834,23 @@ export default function LeavePage({ now, onBack }: { now: Date; onBack: () => vo
                 <header className="leave-picker__head">
                   <div><span>ตรวจความถูกต้องก่อนยืนยัน</span><h3 id="leave-confirm-title">ตรวจสอบคำขอลา</h3></div>
                   <button type="button" ref={confirmCloseRef} className="leave-picker__close"
-                    onClick={() => setConfirmOpen(false)} aria-label="ปิดหน้ายืนยัน"><X size={21} aria-hidden="true" /></button>
+                    disabled={sending} onClick={() => setConfirmOpen(false)} aria-label="ปิดหน้ายืนยัน"><X size={21} aria-hidden="true" /></button>
                 </header>
                 <div className="leave-confirm__summary">
                   <div><span>ประเภทการลา</span><strong>{leaveType}</strong></div>
                   <div><span>วันที่ลา</span><strong>{formatRange(start, end)}</strong></div>
                   <div><span>ระยะเวลา</span><strong>{leaveDurationSummary({ start, end, duration })} (ยังไม่หักวันหยุด)</strong></div>
                   <div><span>เหตุผลการลา</span><strong>{reason.trim() || 'ไม่ได้ระบุ'}</strong></div>
-                  <div><span>ไฟล์ที่เลือก (ยังไม่อัปโหลด)</span><strong>{attachmentName || 'ไม่ได้เลือกไฟล์'}</strong></div>
+                  {!live&&<div><span>ไฟล์ที่เลือก (ยังไม่อัปโหลด)</span><strong>{attachmentName || 'ไม่ได้เลือกไฟล์'}</strong></div>}
                 </div>
                 <p className="leave-form__hint leave-confirm__notice"><Info size={15} aria-hidden="true" />
-                  นี่เป็นโหมดทดลอง ยืนยันแล้วจะแสดงคำขอจำลองเท่านั้น ไม่ส่งถึงแอดมิน
+                  {live?'ยืนยันแล้วคำขอจะส่งถึง Admin':'นี่เป็นโหมดทดลอง ยืนยันแล้วจะแสดงคำขอจำลองเท่านั้น ไม่ส่งถึงแอดมิน'}
                 </p>
+                {sendError&&<p className="leave-guide-bottom-error" role="alert">{sendError}</p>}
                 <div className="leave-confirm__actions">
-                  <button type="button" className="leave-confirm__edit" onClick={() => setConfirmOpen(false)}>แก้ไขข้อมูล</button>
-                  <button type="button" className="leave-modal__primary" onClick={confirmPreview}>
-                    <Send size={18} aria-hidden="true" /> ยืนยัน (ทดลอง)
+                  <button type="button" className="leave-confirm__edit" disabled={sending} onClick={() => setConfirmOpen(false)}>แก้ไขข้อมูล</button>
+                  <button type="button" className="leave-modal__primary" disabled={sending} onClick={()=>void confirmPreview()}>
+                    <Send size={18} aria-hidden="true" /> {sending?'กำลังส่ง...':live?'ยืนยันส่งคำขอ':'ยืนยัน (ทดลอง)'}
                   </button>
                 </div>
               </section>
