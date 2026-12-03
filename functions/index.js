@@ -31,17 +31,22 @@ exports.disableEmployeeDevice=onCall({region},async request=>{
   await db.runTransaction(async tx=>{const row=await tx.get(ref);if(row.data()?.uid===uid)tx.delete(ref);});
   return {ok:true};
 });
-async function send(uid,title,body,tag){
+async function send(uid,title,body,tag,diagnostics=null){
   if(!validAccount((await db.doc("users/"+uid).get()).data()))return 0;
   const snap=await db.collection("employeePushDevices").where("uid","==",uid).get();
   const devices=snap.docs.filter(d=>d.data().active===true&&typeof d.data().fid==="string");
+  if(diagnostics)diagnostics.devices=devices.length;
   let success=0;
   for(let i=0;i<devices.length;i+=500){
     const group=devices.slice(i,i+500);
     const result=await getMessaging().sendEachForMulticast({fids:group.map(d=>d.data().fid),notification:{title,body},data:{tag,url:home},webpush:{headers:{Urgency:"high",TTL:"300"},notification:{tag},fcmOptions:{link:home}}});
     success+=result.successCount;
     await Promise.all(result.responses.map(async(r,j)=>{
-      if(r.success||!/(registration-token-not-registered|not-found|invalid-registration-token)/.test(r.error?.code||""))return;
+      if(r.success)return;
+      const code=r.error?.code||'messaging/unknown-error';
+      if(diagnostics&&!diagnostics.errors.includes(code))diagnostics.errors.push(code);
+      console.warn('FCM delivery rejected',code);
+      if(!/(registration-token-not-registered|invalid-registration-token)/.test(code))return;
       const row=group[j];
       await db.runTransaction(async tx=>{const fresh=await tx.get(row.ref);if(fresh.data()?.uid===uid&&fresh.data()?.fid===row.data().fid)tx.delete(row.ref);});
     }));
@@ -52,7 +57,9 @@ exports.testEmployeePush=onCall({region},async request=>{
   const uid=await employee(request);
   const ref=db.doc("employeePushTest/"+uid);
   await db.runTransaction(async tx=>{const row=await tx.get(ref);if(Date.now()-(row.data()?.at?.toMillis()||0)<60000)throw new HttpsError("resource-exhausted","ทดสอบได้หนึ่งครั้งต่อนาที");tx.set(ref,{at:FieldValue.serverTimestamp()});});
-  return {sent:await send(uid,"Attendance","ทดสอบการแจ้งเตือนสำเร็จ","test-"+Date.now())};
+  const diagnostics={devices:0,errors:[]};
+  const sent=await send(uid,"Attendance","ทดสอบการแจ้งเตือนสำเร็จ","test-"+Date.now(),diagnostics);
+  return {sent,...diagnostics};
 });
 // At-most-once claim prevents duplicate notifications when scheduler or event retries.
 async function once(uid,id,title,body){
