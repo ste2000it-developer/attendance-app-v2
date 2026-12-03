@@ -221,7 +221,7 @@ service cloud.firestore {
       allow delete: if false;
     }
     function leaveValid(d) {
-      return d.keys().hasOnly(['employeeId','type','startDate','endDate','portion','reason','status','startAt','endAt','createdAt'])
+      return d.keys().hasOnly(['employeeId','type','startDate','endDate','portion','reason','status','startAt','endAt','createdAt','attachmentName','attachmentType','attachmentSize'])
         && d.type in ['ลาพักร้อนประจำปี','ลาป่วย','ลาเพื่อฝึกอบรม/พัฒนาความรู้','ลารับราชการทหาร','ลาอุปสมบท','ลาคลอด','ลาเพื่อทำหมัน','ลากิจโดยไม่รับค่าจ้าง','ลาฉุกเฉิน','อื่น ๆ']
         && d.startAt is timestamp && d.endAt is timestamp
         && bangkokDateOf(d.startAt) == d.startDate && bangkokDateOf(d.endAt) == d.endDate
@@ -233,6 +233,10 @@ service cloud.firestore {
         && textField(d.reason,0,1000)
         && (!(d.type in ['ลาฉุกเฉิน','อื่น ๆ']) || d.reason.size() > 0)
         && (d.type in ['ลาป่วย','ลาฉุกเฉิน','อื่น ๆ'] || d.startAt > request.time && d.startDate != bangkokDate())
+        && (!d.keys().hasAny(['attachmentName','attachmentType','attachmentSize']) || (
+          textField(d.attachmentName,1,240)
+          && d.attachmentType in ['image/jpeg','image/png','application/pdf']
+          && d.attachmentSize is int && d.attachmentSize > 0 && d.attachmentSize <= 2 * 1024 * 1024))
         && d.status == 'pending' && d.createdAt == request.time;
     }
     match /leaveRequests/{id} {
