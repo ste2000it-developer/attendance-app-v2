@@ -50,7 +50,7 @@ export function useAttendance(uid:string|undefined){
     if(!uid)return;
     setState({date:result.date,open:result.open});setStateReady(true);
     try{
-      const snapshot=await getDocFromServer(doc(db,'attendance',uid,'days',result.date));
+      const snapshot=await Promise.race([getDocFromServer(doc(db,'attendance',uid,'days',result.date)),new Promise<never>((_,reject)=>window.setTimeout(()=>reject(new Error('sync timeout')),5000))]);
       if(snapshot.exists()){
         const record=decodeRecord(uid,result.date,snapshot.data() as PunchData);
         if(record)setRecords(prev=>[...prev.filter(r=>r.date!==record.date),record]);
@@ -65,7 +65,7 @@ export function readLocation():Promise<GeoReading>{
     navigator.geolocation.getCurrentPosition(p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracyMeters:p.coords.accuracy}),e=>reject(new Error(e.code===1?'กรุณาอนุญาตตำแหน่งในเบราว์เซอร์':'ตรวจตำแหน่งไม่สำเร็จ กรุณาลองใหม่')),{enableHighAccuracy:true,maximumAge:0,timeout:18000});
   });
 }
-export async function punch(uid:string,checkout:boolean,sites:LiveSite[],fieldWorker:boolean){
+export async function punch(uid:string,checkout:boolean,sites:LiveSite[],fieldWorker:boolean,onProgress:(message:string)=>void=()=>{}){
   const eligible=sites.filter(s=>s.enabled&&(!checkout||!fieldWorker||s.kind==='site'));
   if(!eligible.length)throw new Error('ยังไม่มีพื้นที่ตอกบัตรที่เปิดใช้งาน กรุณาติดต่อแอดมิน');
   const geo=await readLocation();
@@ -74,6 +74,7 @@ export async function punch(uid:string,checkout:boolean,sites:LiveSite[],fieldWo
   const siteId=decision.site.id;
   const point=new GeoPoint(geo.latitude,geo.longitude);
   const today=toThaiDate(new Date());
+  onProgress('กำลังบันทึกเวลา');
   const result=await runTransaction(db,async tx=>{
     const stateRef=doc(db,'attendanceState',uid);
     const current=await tx.get(stateRef);
