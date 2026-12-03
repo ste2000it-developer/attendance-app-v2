@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGoogleAuth } from './useGoogleAuth';
 import type { LiveAccount } from './liveAccount';
 import { useAttendance, useSites, punch } from './liveAttendance';
+import { useAssignments } from './liveAssignments';
 import { toThaiDate } from './domain/attendanceRules';
 import {
   CalendarDays,
@@ -114,6 +115,8 @@ function App({ account }: { account?: LiveAccount } = {}) {
 
   const period = previewTheme ?? getBangkokPeriod(now);
   const today=toThaiDate(now);
+  const assignments=useAssignments(!!account&&!!authUser?.uid,authUser?.uid);
+  const todaysWork=assignments.rows.filter(r=>r.date===today&&r.status==='assigned');
   const shownRecord=live.records.find(r=>r.date===(live.state?.open?live.state.date:today));
   const state: AttendanceDisplayState = account ? (live.state?.open?'working':shownRecord?.checkOut?'finished':'before') : previewAttendance??'before';
   const isPreviewingAttendance = !account && previewAttendance !== null;
@@ -389,7 +392,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
             <button
               className="work-today-card"
               type="button"
-              onClick={() => openInfo('งานวันนี้', 'ตารางงานจะเชื่อมกับข้อมูลจริงในขั้นตอนต่อไป')}
+              onClick={() => account?(setCalendarClosing(false),setCalendarOpen(true)):openInfo('งานวันนี้','กำหนดการตัวอย่าง')}
               aria-label="งานวันนี้ ดูรายละเอียดและกำหนดการทั้งหมด"
             >
               <span className="work-today-card__icon" aria-hidden="true">
@@ -399,7 +402,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
                 <strong id="work-title">งานวันนี้</strong>
                 <span>{isPreviewingAttendance
                   ? 'งานปกติ · 08:30 – 17:30 (ตัวอย่าง)'
-                  : account?'เวลางานปกติ · 08:00–17:00':'ยังไม่มีข้อมูลตารางงาน'}</span>
+                  : account?(assignments.error?'โหลดงานไม่สำเร็จ':!assignments.ready?'กำลังโหลดงาน...':todaysWork.length===0?'ยังไม่มีงานที่ได้รับมอบหมาย':todaysWork.length===1?todaysWork[0].title:todaysWork.length+' งาน · '+todaysWork[0].title):'ยังไม่มีข้อมูลตารางงาน'}</span>
               </span>
               <ChevronRight className="work-today-card__arrow" size={22} strokeWidth={1.9} aria-hidden="true" />
             </button>
@@ -473,7 +476,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
             }}
           >
             <div className="calendar-popup__handle" data-sheet-drag aria-hidden="true" />
-            <CalendarPage now={now} onClose={closeCalendar} live={!!account} />
+            <CalendarPage now={now} onClose={closeCalendar} live={!!account} assignments={assignments.rows} assignmentReady={assignments.ready} assignmentError={assignments.error} />
           </section>
         </div>
       )}
