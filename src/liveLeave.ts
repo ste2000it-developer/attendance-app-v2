@@ -1,9 +1,26 @@
 import { useEffect, useState } from 'react';
-import { addDoc, collection, doc, getDoc, onSnapshot, query, runTransaction, serverTimestamp, Timestamp, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocFromServer, onSnapshot, query, runTransaction, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
 import { db } from './liveAccount';
+import { firebaseApp } from './firebase';
+import { deleteObject, getBlob, getStorage, ref, uploadBytes } from 'firebase/storage';
 import { bangkokInstant, leaveDays, type LeaveRequest, type EmployeeWorkPattern } from './domain/attendanceRules';
 
-export type StoredLeave=LeaveRequest & {id:string; reviewedAt?:string};
+export type StoredLeave=LeaveRequest & {id:string; reviewedAt?:string; attachmentName?:string};
+const storage=getStorage(firebaseApp);
+const attachmentRef=(uid:string,id:string)=>ref(storage,'leaveAttachments/'+uid+'/'+id+'/document');
+export const attachmentLimit=2*1024*1024;
+export function attachmentType(file:File){
+  const ext=file.name.split('.').pop()?.toLowerCase();
+  const type=ext==='pdf'?'application/pdf':ext==='png'?'image/png':ext==='jpg'||ext==='jpeg'?'image/jpeg':'';
+  if(!type||(file.type&&file.type!==type))throw new Error('รองรับเฉพาะ JPG, PNG หรือ PDF');
+  if(file.size<1||file.size>attachmentLimit)throw new Error('ไฟล์ต้องมีขนาดไม่เกิน 2 MB และไม่เป็นไฟล์ว่าง');
+  if(file.name.length>240)throw new Error('ชื่อไฟล์ยาวเกินไป');
+  return type;
+}
+export async function downloadLeaveAttachment(uid:string,id:string,name:string){
+  const blob=await getBlob(attachmentRef(uid,id),attachmentLimit);
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name.replace(/[\\/]/g,'_');document.body.append(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
 export function useLiveLeaves(enabled:boolean,uid?:string){
   const [rows,setRows]=useState<StoredLeave[]>([]);
   const [ready,setReady]=useState(false);
@@ -20,10 +37,23 @@ export function useLiveLeaves(enabled:boolean,uid?:string){
   },[enabled,uid]);
   return {rows,ready,error};
 }
-export async function submitLeave(uid:string,request:Omit<LeaveRequest,'employeeId'|'status'>){
+export async function submitLeave(uid:string,request:Omit<LeaveRequest,'employeeId'|'status'>,file?:File|null){
   const start=bangkokInstant(request.startDate,'00:00'),end=bangkokInstant(request.endDate,'00:00');
   if(end<start|| (request.portion!=='full'&&start!==end))throw new Error('ช่วงวันที่ลาไม่ถูกต้อง');
-  await addDoc(collection(db,'leaveRequests'),{...request,reason:request.reason??'',employeeId:uid,status:'pending',startAt:Timestamp.fromMillis(start),endAt:Timestamp.fromMillis(end),createdAt:serverTimestamp()});
+  const row=doc(collection(db,'leaveRequests'));
+  const object=attachmentRef(uid,row.id);
+  const attachment=file?{attachmentName:file.name,attachmentType:attachmentType(file),attachmentSize:file.size}:{};
+  let uploaded=false;
+  try{
+    if(file){await uploadBytes(object,file,{contentType:attachmentType(file),contentDisposition:'attachment'});uploaded=true;}
+    await setDoc(row,{...request,...attachment,reason:request.reason??'',employeeId:uid,status:'pending',startAt:Timestamp.fromMillis(start),endAt:Timestamp.fromMillis(end),createdAt:serverTimestamp()});
+  }catch(e){
+    if(uploaded){
+      // Never delete an attachment after an ambiguous successful submission.
+      try{const confirmed=await getDocFromServer(row);if(confirmed.exists())return;await deleteObject(object);}catch{/* orphan cleanup requires administrator */}
+    }
+    throw e;
+  }
 }
 export async function reviewLeave(id:string,uid:string,status:'approved'|'rejected'){
   await runTransaction(db,async tx=>{
