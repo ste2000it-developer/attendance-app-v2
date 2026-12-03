@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import './calendar.css';
 import { useSheetSwipe } from './useSheetSwipe';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from './liveAccount';
 
 type WorkEvent = {
   id: string;
@@ -63,7 +65,7 @@ function bangkokParts(date: Date) {
   return { year: part('year'), month: part('month') - 1, day: part('day') };
 }
 
-export default function CalendarPage({ now, onClose }: { now: Date; onClose: () => void }) {
+export default function CalendarPage({ now, onClose, live = false }: { now: Date; onClose: () => void; live?: boolean }) {
   const today = bangkokParts(now);
   const [monthDate, setMonthDate] = useState(() => new Date(Date.UTC(today.year, today.month, 1)));
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
@@ -86,8 +88,18 @@ export default function CalendarPage({ now, onClose }: { now: Date; onClose: () 
 
   const year = monthDate.getUTCFullYear();
   const month = monthDate.getUTCMonth();
-  const isSampleMonth = year === 2026 && month === 9;
-  const schedules = isSampleMonth ? sampleSchedules : {};
+  const [holidayData, setHolidayData] = useState<{year:number; dates:string[]; status:string}|null>(null);
+  useEffect(() => {
+    if (!live) return;
+    setHolidayData(null);
+    return onSnapshot(doc(db, 'companyHolidays', String(year)), snap => {
+      const data = snap.data();
+      setHolidayData({year, dates: Array.isArray(data?.dates) ? data.dates.filter((d: unknown): d is string => typeof d === 'string') : [], status: snap.exists() ? 'วันหยุดบริษัทจาก Google Calendar' : 'ปีนี้ยังไม่ได้ซิงก์วันหยุดบริษัท'});
+    }, () => setHolidayData({year,dates:[],status:'ไม่สามารถโหลดวันหยุดบริษัทได้'}));
+  }, [live, year]);
+  const holidays = holidayData?.year === year ? holidayData.dates : [];
+  const monthPrefix = String(year) + '-' + String(month + 1).padStart(2, '0') + '-';
+  const schedules: Record<number, WorkEvent[]> = live ? Object.fromEntries(holidays.filter(d => d.startsWith(monthPrefix)).map(d => [Number(d.slice(8)), [{id:d,title:'วันหยุดบริษัท',time:'ตลอดวัน'}]])) : year === 2026 && month === 9 ? sampleSchedules : {};
   const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const cells: (number | null)[] = [
@@ -172,7 +184,7 @@ export default function CalendarPage({ now, onClose }: { now: Date; onClose: () 
 
       <div className="calendar-demo-notice" role="status">
         <Info size={17} aria-hidden="true" />
-        <span>กำหนดการตัวอย่าง · ยังไม่เชื่อมข้อมูลงานจริง</span>
+        <span>{live ? (holidayData?.year === year ? holidayData.status : 'กำลังโหลดวันหยุดบริษัท...') : 'กำหนดการตัวอย่าง · ยังไม่เชื่อมข้อมูลงานจริง'}</span>
       </div>
 
       <section className="calendar-month-card" aria-label="ปฏิทินกำหนดการรายเดือน">
@@ -208,7 +220,7 @@ export default function CalendarPage({ now, onClose }: { now: Date; onClose: () 
                   + (isToday ? ' calendar-day--today' : '')
                   + (selected ? ' calendar-day--selected' : '')}
                 aria-pressed={selected}
-                aria-label={dateFormatter.format(date) + (hasSchedule ? ' · มีกำหนดการ ' + events.length + ' รายการ (ตัวอย่าง)' : ' · ไม่มีกำหนดการตัวอย่าง')}
+                aria-label={dateFormatter.format(date) + (live ? (hasSchedule ? ' · วันหยุดบริษัท' : ' · ไม่มีวันหยุดที่บันทึก') : (hasSchedule ? ' · มีกำหนดการ ' + events.length + ' รายการ (ตัวอย่าง)' : ' · ไม่มีกำหนดการตัวอย่าง'))}
                 onClick={(event) => openDay(day, event.currentTarget)}
               >
                 <span className="calendar-day__number">{day}</span>
@@ -220,12 +232,12 @@ export default function CalendarPage({ now, onClose }: { now: Date; onClose: () 
       </section>
 
       <div className="calendar-legend" aria-label="คำอธิบายปฏิทิน">
-        <span><i className="calendar-legend__dot calendar-legend__dot--scheduled" />มีกำหนดการงาน</span>
+        <span><i className="calendar-legend__dot calendar-legend__dot--scheduled" />{live ? 'วันหยุดบริษัท' : 'มีกำหนดการงาน'}</span>
         <span><i className="calendar-legend__today" />วันนี้</span>
       </div>
 
       <section className="calendar-agenda" aria-label="กำหนดการที่กำลังจะถึง">
-        <h2>กำหนดการที่กำลังจะถึง <small>(ตัวอย่าง)</small></h2>
+        <h2>{live ? 'วันหยุดที่กำลังจะถึง' : <>กำหนดการที่กำลังจะถึง <small>(ตัวอย่าง)</small></>}</h2>
         {previewAgenda.length > 0 ? (
           <div className="calendar-agenda__list">
             {previewAgenda.map(({ day, event }) => (
@@ -242,11 +254,11 @@ export default function CalendarPage({ now, onClose }: { now: Date; onClose: () 
             ))}
           </div>
         ) : (
-          <div className="calendar-agenda__empty">ไม่มีกำหนดการตัวอย่างที่กำลังจะถึงในเดือนนี้</div>
+          <div className="calendar-agenda__empty">{live ? 'ไม่มีวันหยุดที่บันทึกไว้ในช่วงที่เหลือของเดือน' : 'ไม่มีกำหนดการตัวอย่างที่กำลังจะถึงในเดือนนี้'}</div>
         )}
       </section>
 
-      <p className="calendar-footer-note">งานและเวลาทั้งหมดเป็นข้อมูลตัวอย่าง ไม่ใช่กำหนดการมอบหมายงานจริง</p>
+      <p className="calendar-footer-note">{live ? 'วันหยุดจากข้อมูลที่แอดมินซิงก์ล่าสุด · ยังไม่เชื่อมกำหนดการงานรายบุคคล' : 'งานและเวลาทั้งหมดเป็นข้อมูลตัวอย่าง ไม่ใช่กำหนดการมอบหมายงานจริง'}</p>
 
       {selectedDay !== null && selectedDate && createPortal(
         <div
@@ -273,7 +285,7 @@ export default function CalendarPage({ now, onClose }: { now: Date; onClose: () 
             <div className="calendar-day-popup__handle" data-sheet-drag aria-hidden="true" />
             <div className="calendar-day-popup__heading" data-sheet-drag>
               <div>
-                <span>กำหนดการประจำวัน · ข้อมูลตัวอย่าง</span>
+                <span>{live ? 'ปฏิทินบริษัท' : 'กำหนดการประจำวัน · ข้อมูลตัวอย่าง'}</span>
                 <h2 id="calendar-day-popup-title">{dateFormatter.format(selectedDate)}</h2>
               </div>
               <button
@@ -304,7 +316,7 @@ export default function CalendarPage({ now, onClose }: { now: Date; onClose: () 
                 ))}
               </div>
             ) : (
-              <p className="calendar-detail__empty">ไม่มีกำหนดการงานตัวอย่างสำหรับวันนี้</p>
+              <p className="calendar-detail__empty">{live ? 'ไม่มีวันหยุดบริษัทที่บันทึกไว้สำหรับวันนี้' : 'ไม่มีกำหนดการงานตัวอย่างสำหรับวันนี้'}</p>
             )}
 
             <button className="calendar-day-popup__done" type="button" onClick={closeDay}>
