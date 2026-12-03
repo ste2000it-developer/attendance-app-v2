@@ -1,11 +1,11 @@
-import { collection, doc, GeoPoint, onSnapshot, runTransaction, serverTimestamp, type Timestamp } from 'firebase/firestore';
+import { collection, doc, GeoPoint, onSnapshot, runTransaction, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { db } from './liveAccount';
-import { toThaiDate, validateCheckIn, type GeoReading, type Worksite, type AttendanceRecord } from './domain/attendanceRules';
+import { bangkokInstant, toThaiDate, validateCheckIn, type BackfillField, type GeoReading, type Worksite, type AttendanceRecord } from './domain/attendanceRules';
 
 export type LiveSite=Worksite & {kind:'office'|'site'};
 type SiteData={name:string;point:GeoPoint;radiusMeters:number;enabled:boolean;kind:'office'|'site'};
-type PunchData={checkIn:Timestamp;checkOut:Timestamp|null;inSiteId:string;outSiteId?:string};
+type PunchData={checkIn:Timestamp|null;checkOut:Timestamp|null;inSiteId?:string;outSiteId?:string;manualIn?:boolean;manualOut?:boolean;hrReviewed?:boolean};
 type State={date:string;open:boolean};
 export function useSites(enabled:boolean){
   const [sites,setSites]=useState<LiveSite[]>([]);
@@ -31,7 +31,7 @@ export function useAttendance(uid:string|undefined){
     if(!uid)return;
     const fail=()=>setError('ไม่สามารถโหลดข้อมูลเวลาได้ กรุณาตรวจสอบการเชื่อมต่อและสิทธิ์');
     const stop=onSnapshot(collection(db,'attendance',uid,'days'),snap=>{
-      setRecords(snap.docs.filter(d=>!d.metadata.hasPendingWrites).flatMap(d=>{const v=d.data() as PunchData;if(!v.checkIn?.toDate)return [];return [{id:d.id,employeeId:uid,date:d.id,checkIn:v.checkIn.toDate().toISOString(),checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId}];}));
+      setRecords(snap.docs.filter(d=>!d.metadata.hasPendingWrites).flatMap(d=>{const v=d.data() as PunchData;if(!v.checkIn?.toDate&&!v.checkOut?.toDate)return [];return [{id:d.id,employeeId:uid,date:d.id,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId,manualIn:v.manualIn===true,manualOut:v.manualOut===true,hrReviewed:v.hrReviewed===true}];}));
       setRecordsReady(true);
     },fail);
     const stopState=onSnapshot(doc(db,'attendanceState',uid),snap=>{setState(snap.exists()?snap.data() as State:null);setStateReady(true);},fail);
@@ -75,4 +75,30 @@ export async function punch(uid:string,checkout:boolean,sites:LiveSite[],fieldWo
     }
   });
   return siteId;
+}
+
+/** Only an empty timestamp may be filled; never impersonate a GPS punch. */
+export async function saveBackfill(uid:string,date:string,field:BackfillField,clock:string,nextDay=false){
+  const instant=bangkokInstant(date,clock,field==='checkOut'&&nextDay);
+  if(instant>Date.now())throw new Error('ไม่สามารถกรอกเวลาในอนาคต');
+  const value=Timestamp.fromMillis(instant);
+  const today=toThaiDate(new Date());
+  await runTransaction(db,async tx=>{
+    const ref=doc(db,'attendance',uid,'days',date);
+    const stateRef=doc(db,'attendanceState',uid);
+    const row=await tx.get(ref);
+    const current=await tx.get(stateRef);
+    const old=row.data() as PunchData|undefined;
+    const state=current.data() as State|undefined;
+    if(old?.[field])throw new Error('ช่องเวลานี้มีข้อมูลแล้ว ไม่สามารถแก้ไขได้');
+    const other=field==='checkIn'?old?.checkOut:old?.checkIn;
+    if(other&&(field==='checkIn'?instant>other.toMillis():instant<other.toMillis()))throw new Error('เวลาออกงานต้องไม่ก่อนเวลาเข้างาน');
+    const opensToday=field==='checkIn'&&date===today&&!old?.checkOut;
+    if(opensToday&&state?.open)throw new Error('กรุณาบันทึกเวลาออกของรายการเดิมก่อน');
+    const patch=field==='checkIn'?{checkIn:value,manualIn:true,manualInAt:serverTimestamp()}:{checkOut:value,manualOut:true,manualOutAt:serverTimestamp()};
+    if(row.exists())tx.update(ref,patch);
+    else tx.set(ref,{checkIn:null,checkOut:null,...patch});
+    if(opensToday)tx.set(stateRef,{date,open:true});
+    if(field==='checkOut'&&state?.open&&state.date===date)tx.set(stateRef,{date,open:false});
+  });
 }
