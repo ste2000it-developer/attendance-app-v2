@@ -14,6 +14,7 @@ import './calendar.css';
 import { useSheetSwipe } from './useSheetSwipe';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from './liveAccount';
+import type { Assignment } from './liveAssignments';
 
 type WorkEvent = {
   id: string;
@@ -63,7 +64,7 @@ function bangkokParts(date: Date) {
   return { year: part('year'), month: part('month') - 1, day: part('day') };
 }
 
-export default function CalendarPage({ now, onClose, live = false }: { now: Date; onClose: () => void; live?: boolean }) {
+export default function CalendarPage({ now, onClose, live = false, assignments=[], assignmentReady=false, assignmentError='' }: { now: Date; onClose: () => void; live?: boolean; assignments?:Assignment[]; assignmentReady?:boolean; assignmentError?:string }) {
   const today = bangkokParts(now);
   const [monthDate, setMonthDate] = useState(() => new Date(Date.UTC(today.year, today.month, 1)));
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
@@ -98,6 +99,7 @@ export default function CalendarPage({ now, onClose, live = false }: { now: Date
   const holidays = holidayData?.year === year ? holidayData.dates : [];
   const monthPrefix = String(year) + '-' + String(month + 1).padStart(2, '0') + '-';
   const schedules: Record<number, WorkEvent[]> = live ? Object.fromEntries(holidays.filter(d => d.startsWith(monthPrefix)).map(d => [Number(d.slice(8)), [{id:d,title:'วันหยุดบริษัท',time:'ตลอดวัน'}]])) : year === 2026 && month === 9 ? sampleSchedules : {};
+  if(live){for(const row of assignments){if(row.status!=='assigned'||!row.date.startsWith(monthPrefix))continue;const day=Number(row.date.slice(8));(schedules[day]??=[]).push({id:row.id,title:row.title,time:'งานประจำวัน',note:row.details});}}
   const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const cells: (number | null)[] = [
@@ -182,7 +184,7 @@ export default function CalendarPage({ now, onClose, live = false }: { now: Date
 
       <div className="calendar-demo-notice" role="status">
         <Info size={17} aria-hidden="true" />
-        <span>{live ? (holidayData?.year === year ? holidayData.status : 'กำลังโหลดวันหยุดบริษัท...') : 'กำหนดการตัวอย่าง · ยังไม่เชื่อมข้อมูลงานจริง'}</span>
+        <span>{live ? (assignmentError||(!assignmentReady?'กำลังโหลดงาน...':holidayData?.year === year ? holidayData.status : 'กำลังโหลดวันหยุดบริษัท...')) : 'กำหนดการตัวอย่าง · ยังไม่เชื่อมข้อมูลงานจริง'}</span>
       </div>
 
       <section className="calendar-month-card" aria-label="ปฏิทินกำหนดการรายเดือน">
@@ -218,7 +220,7 @@ export default function CalendarPage({ now, onClose, live = false }: { now: Date
                   + (isToday ? ' calendar-day--today' : '')
                   + (selected ? ' calendar-day--selected' : '')}
                 aria-pressed={selected}
-                aria-label={dateFormatter.format(date) + (live ? (hasSchedule ? ' · วันหยุดบริษัท' : ' · ไม่มีวันหยุดที่บันทึก') : (hasSchedule ? ' · มีกำหนดการ ' + events.length + ' รายการ (ตัวอย่าง)' : ' · ไม่มีกำหนดการตัวอย่าง'))}
+                aria-label={dateFormatter.format(date) + (live ? (hasSchedule ? ' · มีกำหนดการ '+events.length+' รายการ' : ' · ไม่มีกำหนดการ') : (hasSchedule ? ' · มีกำหนดการ ' + events.length + ' รายการ (ตัวอย่าง)' : ' · ไม่มีกำหนดการตัวอย่าง'))}
                 onClick={(event) => openDay(day, event.currentTarget)}
               >
                 <span className="calendar-day__number">{day}</span>
@@ -230,12 +232,12 @@ export default function CalendarPage({ now, onClose, live = false }: { now: Date
       </section>
 
       <div className="calendar-legend" aria-label="คำอธิบายปฏิทิน">
-        <span><i className="calendar-legend__dot calendar-legend__dot--scheduled" />{live ? 'วันหยุดบริษัท' : 'มีกำหนดการงาน'}</span>
+        <span><i className="calendar-legend__dot calendar-legend__dot--scheduled" />{live ? 'มีกำหนดการ / วันหยุด' : 'มีกำหนดการงาน'}</span>
         <span><i className="calendar-legend__today" />วันนี้</span>
       </div>
 
       <section className="calendar-agenda" aria-label="กำหนดการที่กำลังจะถึง">
-        <h2>{live ? 'วันหยุดที่กำลังจะถึง' : <>กำหนดการที่กำลังจะถึง <small>(ตัวอย่าง)</small></>}</h2>
+        <h2>{live ? 'กำหนดการที่กำลังจะถึง' : <>กำหนดการที่กำลังจะถึง <small>(ตัวอย่าง)</small></>}</h2>
         {previewAgenda.length > 0 ? (
           <div className="calendar-agenda__list">
             {previewAgenda.map(({ day, event }) => (
@@ -252,11 +254,11 @@ export default function CalendarPage({ now, onClose, live = false }: { now: Date
             ))}
           </div>
         ) : (
-          <div className="calendar-agenda__empty">{live ? 'ไม่มีวันหยุดที่บันทึกไว้ในช่วงที่เหลือของเดือน' : 'ไม่มีกำหนดการตัวอย่างที่กำลังจะถึงในเดือนนี้'}</div>
+          <div className="calendar-agenda__empty">{live ? 'ไม่มีกำหนดการที่บันทึกไว้ในช่วงที่เหลือของเดือน' : 'ไม่มีกำหนดการตัวอย่างที่กำลังจะถึงในเดือนนี้'}</div>
         )}
       </section>
 
-      <p className="calendar-footer-note">{live ? 'วันหยุดจากข้อมูลที่แอดมินซิงก์ล่าสุด · ยังไม่เชื่อมกำหนดการงานรายบุคคล' : 'งานและเวลาทั้งหมดเป็นข้อมูลตัวอย่าง ไม่ใช่กำหนดการมอบหมายงานจริง'}</p>
+      <p className="calendar-footer-note">{live ? 'งานที่ได้รับมอบหมายและวันหยุดบริษัท · ดูข้อมูลได้อย่างเดียว' : 'งานและเวลาทั้งหมดเป็นข้อมูลตัวอย่าง ไม่ใช่กำหนดการมอบหมายงานจริง'}</p>
 
       {selectedDay !== null && selectedDate && createPortal(
         <div
@@ -283,7 +285,7 @@ export default function CalendarPage({ now, onClose, live = false }: { now: Date
             <div className="calendar-day-popup__handle" data-sheet-drag aria-hidden="true" />
             <div className="calendar-day-popup__heading" data-sheet-drag>
               <div>
-                <span>{live ? 'ปฏิทินบริษัท' : 'กำหนดการประจำวัน · ข้อมูลตัวอย่าง'}</span>
+                <span>{live ? 'กำหนดการประจำวัน' : 'กำหนดการประจำวัน · ข้อมูลตัวอย่าง'}</span>
                 <h2 id="calendar-day-popup-title">{dateFormatter.format(selectedDate)}</h2>
               </div>
               <button
