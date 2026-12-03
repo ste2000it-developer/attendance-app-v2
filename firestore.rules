@@ -28,6 +28,26 @@ service cloud.firestore {
         && d.workPattern in ['office', 'field']
         && d.scheduleType in ['morning', 'afternoon', 'night', 'byJob'];
     }
+    function validCode(code) {
+      return code is string && code.matches('[A-Z0-9_-]{1,50}');
+    }
+    function codeOwnedAfter(uid, code) {
+      return validCode(code)
+        && getAfter(/databases/$(database)/documents/employeeCodes/$(code)).data.uid == uid;
+    }
+    match /employeeCodes/{code} {
+      // Only reveal an unclaimed code or the caller's own reservation.
+      allow get: if googleUser() && (!exists(/databases/$(database)/documents/employeeCodes/$(code))
+        || resource.data.uid == request.auth.uid || isAdmin());
+      allow list: if false;
+      allow create: if googleUser() && validCode(code)
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid is string
+        && (request.resource.data.uid == request.auth.uid || isAdmin())
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.role == 'employee'
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.code == code;
+      allow update, delete: if false;
+    }
     match /users/{uid} {
       allow get: if own(uid) || isAdmin();
       allow list: if isAdmin();
@@ -36,13 +56,21 @@ service cloud.firestore {
         && request.resource.data.role == 'employee'
         && request.resource.data.active == true
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.code == ''
+        && codeOwnedAfter(uid, request.resource.data.code)
         && request.resource.data.createdAt == request.time
         && profileValid(request.resource.data);
-      allow update: if isAdmin() && resource.data.role == 'employee'
+      allow update: if (
+        isAdmin() && resource.data.role == 'employee'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','code','firstName','lastName','nickname','department','position','startDate','workPattern','scheduleType'])
         && request.resource.data.active is bool
-        && profileValid(request.resource.data);
+        && profileValid(request.resource.data)
+        && (request.resource.data.code == resource.data.code || codeOwnedAfter(uid, request.resource.data.code))
+      ) || (
+        own(uid) && resource.data.role == 'employee' && resource.data.active == true
+        && resource.data.get('code', '') == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['code'])
+        && codeOwnedAfter(uid, request.resource.data.code)
+      );
       allow delete: if false;
     }
     match /companyHolidays/{year} {
