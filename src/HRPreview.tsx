@@ -139,7 +139,6 @@ export default function HRPreview() {
       id: editingEmployee?.id ?? nextId(), code: identity.code, googleEmail: identity.email,
       firstName, lastName, nickname: formString(data, 'nickname'), department, position, startDate,
       workPattern: formString(data, 'workPattern') === 'field' ? 'field' : 'office',
-      scheduleType: 'byJob',
       active: editingEmployee?.active ?? true,
     };
     setEmployees(prev => editingEmployee ? prev.map(e => e.id === employee.id ? employee : e) : [...prev, employee]);
