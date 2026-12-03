@@ -12,7 +12,31 @@ const showEmployeePreview = previewParams.get('employee-preview') === '1';
 // Brief brand reveal, counted from the first splash frame rather than
 // adding a fixed delay after the application has loaded.
 const MIN_SPLASH_MS = 1800;
+function installPressFeedback(){
+  const selector='.app-shell button,.login-screen button,.live-register button,.app-update-sheet button,.dev-sites-sheet button';
+  const pressed=new Map<number,{el:HTMLElement;at:number}>();
+  const timers=new Map<HTMLElement,number>();
+  const down=(event:PointerEvent)=>{
+    if(event.button!==0||!(event.target instanceof Element))return;
+    const el=event.target.closest<HTMLElement>(selector);
+    if(!el||el.matches(':disabled,[aria-disabled="true"]'))return;
+    window.clearTimeout(timers.get(el));timers.delete(el);
+    el.classList.add('employee-pressed');
+    pressed.set(event.pointerId,{el,at:performance.now()});
+  };
+  const release=(event:PointerEvent)=>{
+    const entry=pressed.get(event.pointerId);if(!entry)return;
+    pressed.delete(event.pointerId);
+    const delay=event.type==='pointercancel'?0:Math.max(0,100-(performance.now()-entry.at));
+    const timer=window.setTimeout(()=>{entry.el.classList.remove('employee-pressed');timers.delete(entry.el);},delay);
+    timers.set(entry.el,timer);
+  };
+  const clear=()=>{for(const {el} of pressed.values())el.classList.remove('employee-pressed');pressed.clear();for(const [el,timer] of timers){window.clearTimeout(timer);el.classList.remove('employee-pressed');}timers.clear();};
+  document.addEventListener('pointerdown',down,true);document.addEventListener('pointerup',release,true);document.addEventListener('pointercancel',release,true);window.addEventListener('blur',clear);
+  return()=>{clear();document.removeEventListener('pointerdown',down,true);document.removeEventListener('pointerup',release,true);document.removeEventListener('pointercancel',release,true);window.removeEventListener('blur',clear);};
+}
 function BootReady({ children }: { children: React.ReactNode }) {
+  React.useEffect(()=>installPressFeedback(),[]);
   React.useLayoutEffect(() => {
     const splash = document.getElementById('startup-splash');
     if (!splash) return;
