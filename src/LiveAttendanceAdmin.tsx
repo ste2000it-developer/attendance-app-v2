@@ -1,0 +1,44 @@
+import { useState, type FormEvent } from 'react';
+import { addDoc, collection, doc, GeoPoint, updateDoc } from 'firebase/firestore';
+import { db } from './liveAccount';
+import { readLocation, useSites, useAttendance } from './liveAttendance';
+import { AttendanceSelect } from './AttendanceControls';
+import { type DemoEmployee } from './HRPreview';
+
+export function LiveSitesPanel(){
+  const {sites,ready,error}=useSites(true);
+  const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState('');
+  const [lat,setLat]=useState('');
+  const [lng,setLng]=useState('');
+  const run=async(work:()=>Promise<void>)=>{setBusy(true);setNotice('');try{await work();}catch(e){setNotice(e instanceof Error?e.message:'ดำเนินการไม่สำเร็จ');}finally{setBusy(false);}};
+  const submit=(event:FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();
+    const form=event.currentTarget;const data=new FormData(form);
+    const name=String(data.get('name')??'').trim(),kind=String(data.get('kind')??'');
+    const latitude=Number(lat),longitude=Number(lng),radiusMeters=Number(data.get('radius'));
+    if(!name||!lat.trim()||!lng.trim()||!Number.isFinite(latitude)||Math.abs(latitude)>90||!Number.isFinite(longitude)||Math.abs(longitude)>180||!Number.isFinite(radiusMeters)||radiusMeters<20||radiusMeters>5000||!['office','site'].includes(kind)){setNotice('กรุณาตรวจสอบชื่อ พิกัด ประเภท และรัศมี 20–5,000 เมตร');return;}
+    void run(async()=>{await addDoc(collection(db,'workSites'),{name,kind,point:new GeoPoint(latitude,longitude),radiusMeters,enabled:true});form.reset();setLat('');setLng('');setNotice('บันทึกพื้นที่ตอกบัตรแล้ว');});
+  };
+  return <section className="hr-card"><div className="hr-card-heading"><div><h3>พื้นที่ตอกบัตร</h3><p>กำหนดพิกัดสำนักงานและไซต์งาน · พนักงานภาคสนามตอกออกได้เฉพาะไซต์งาน</p></div></div>
+    {error?<p role="alert">{error}</p>:!ready?<p>กำลังโหลดพื้นที่...</p>:sites.length?<div className="hr-site-list">{sites.map(s=><div className="hr-employee-account" key={s.id}><div style={{flex:1}}><strong>{s.name}</strong><span>{s.kind==='office'?'สำนักงาน':'ไซต์งาน'} · {s.radiusMeters} เมตร</span><small>{s.enabled?'เปิดใช้งาน':'ปิดใช้งาน'}</small></div><button className="hr-secondary" type="button" disabled={busy} onClick={()=>void run(()=>updateDoc(doc(db,'workSites',s.id),{enabled:!s.enabled}))}>{s.enabled?'ปิด':'เปิด'}</button></div>)}</div>:<p>ยังไม่มีพื้นที่ที่กำหนด พนักงานจะยังตอกบัตรไม่ได้</p>}
+    <form className="hr-form" onSubmit={submit}><div className="hr-form-grid">
+      <label>ชื่อพื้นที่<input name="name" maxLength={150} required/></label>
+      <label>ประเภทพื้นที่<AttendanceSelect name="kind" defaultValue="site"><option value="site">ไซต์งาน</option><option value="office">สำนักงาน</option></AttendanceSelect></label>
+      <label>ละติจูด<input inputMode="decimal" value={lat} onChange={e=>setLat(e.target.value)} required/></label>
+      <label>ลองจิจูด<input inputMode="decimal" value={lng} onChange={e=>setLng(e.target.value)} required/></label>
+      <label>รัศมี (เมตร)<input name="radius" type="number" min={20} max={5000} defaultValue={100} required/></label>
+    </div><div className="hr-inline-actions"><button type="button" className="hr-secondary" disabled={busy} onClick={()=>void run(async()=>{const p=await readLocation();setLat(String(p.latitude));setLng(String(p.longitude));setNotice('ดึงตำแหน่งแล้ว กรุณาตรวจสอบก่อนบันทึก');})}>ใช้ตำแหน่งปัจจุบัน</button><button className="hr-primary" disabled={busy}>เพิ่มพื้นที่</button></div></form>
+    {notice&&<p className="hr-message" role="status">{notice}</p>}
+  </section>;
+}
+export function LivePunchReport({employees}:{employees:DemoEmployee[]}){
+  const [uid,setUid]=useState('');
+  const attendance=useAttendance(uid||undefined);
+  const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const time=(value:string|null)=>value?fmt.format(new Date(value)):'—';
+  return <section className="hr-card"><h3>ประวัติตอกบัตรจริง</h3><p>เลือกพนักงานเพื่อดูเวลาเข้า–ออกจาก Firebase · ยังไม่สรุป OT จนกว่าจะเชื่อมวันหยุดบริษัท</p>
+    <label>พนักงาน<AttendanceSelect value={uid} onChange={e=>setUid(e.target.value)}><option value="">เลือกพนักงาน</option>{employees.map(e=><option value={e.id} key={e.id}>{e.code} — {e.firstName} {e.lastName}</option>)}</AttendanceSelect></label>
+    {!uid?<p>กรุณาเลือกพนักงาน</p>:attendance.error?<p role="alert">{attendance.error}</p>:!attendance.ready?<p>กำลังโหลด...</p>:!attendance.records.length?<p>ยังไม่มีรายการ</p>:<div className="hr-table-wrap"><table><thead><tr><th>วันที่</th><th>เข้า</th><th>ออก</th></tr></thead><tbody>{[...attendance.records].sort((a,b)=>b.date.localeCompare(a.date)).map(r=><tr key={r.id}><td>{r.date.split('-').reverse().join('/')}</td><td>{time(r.checkIn)}</td><td>{time(r.checkOut)}</td></tr>)}</tbody></table></div>}
+  </section>;
+}
