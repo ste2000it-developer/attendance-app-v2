@@ -5,7 +5,7 @@ import { bangkokInstant, toThaiDate, validateCheckIn, type BackfillField, type G
 
 export type LiveSite=Worksite & {kind:'office'|'site'};
 type SiteData={name:string;point:GeoPoint;radiusMeters:number;enabled:boolean;kind:'office'|'site'};
-type PunchData={checkIn:Timestamp|null;checkOut:Timestamp|null;inSiteId?:string;outSiteId?:string;manualIn?:boolean;manualOut?:boolean;hrReviewed?:boolean};
+type PunchData={checkIn:Timestamp|null;checkOut:Timestamp|null;inSiteId?:string;outSiteId?:string;manualIn?:boolean;manualOut?:boolean;hrReviewed?:boolean;lateExemptionReason?:string};
 type State={date:string;open:boolean};
 export function useSites(enabled:boolean){
   const [sites,setSites]=useState<LiveSite[]>([]);
@@ -31,7 +31,7 @@ export function useAttendance(uid:string|undefined){
     if(!uid)return;
     const fail=()=>setError('ไม่สามารถโหลดข้อมูลเวลาได้ กรุณาตรวจสอบการเชื่อมต่อและสิทธิ์');
     const stop=onSnapshot(collection(db,'attendance',uid,'days'),{includeMetadataChanges:true},snap=>{
-      setRecords(snap.docs.filter(d=>!d.metadata.hasPendingWrites).flatMap(d=>{const v=d.data() as PunchData;if(!v.checkIn?.toDate&&!v.checkOut?.toDate)return [];return [{id:d.id,employeeId:uid,date:d.id,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId,manualIn:v.manualIn===true,manualOut:v.manualOut===true,hrReviewed:v.hrReviewed===true}];}));
+      setRecords(snap.docs.filter(d=>!d.metadata.hasPendingWrites).flatMap(d=>{const v=d.data() as PunchData;if(!v.checkIn?.toDate&&!v.checkOut?.toDate)return [];return [{id:d.id,employeeId:uid,date:d.id,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId,manualIn:v.manualIn===true,manualOut:v.manualOut===true,hrReviewed:v.hrReviewed===true,lateExemptionReason:v.lateExemptionReason}];}));
       setRecordsReady(true);
     },fail);
     const stopState=onSnapshot(doc(db,'attendanceState',uid),snap=>{setState(snap.exists()?snap.data() as State:null);setStateReady(true);},fail);
