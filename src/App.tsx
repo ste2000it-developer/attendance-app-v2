@@ -5,6 +5,7 @@ import { useAttendance, useSites, punch } from './liveAttendance';
 import { useAssignments } from './liveAssignments';
 import { listenEmployeePush } from './employeePush';
 import { useAppUpdate } from './useAppUpdate';
+import AppUpdateSheet from './AppUpdateSheet';
 import { toThaiDate } from './domain/attendanceRules';
 import {
   CalendarDays,
@@ -97,6 +98,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const live=useAttendance(account?authUser?.uid:undefined);
   const sites=useSites(!!account);
   const updateAvailable=useAppUpdate(!!account);
+  const [dismissedVersion,setDismissedVersion]=useState<string|null>(null);
   useEffect(()=>{if(!account)return;let disposed=false;let stop=()=>{};void listenEmployeePush((title,description)=>{if(!disposed)setDialog({title,description});}).then(unsub=>{if(disposed)unsub();else stop=unsub;}).catch(()=>{});return()=>{disposed=true;stop();};},[!!account]);
   const [punchBusy,setPunchBusy]=useState(false);
   const punchLock=useRef(false);
@@ -122,7 +124,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const assignments=useAssignments(!!account&&!!authUser?.uid,authUser?.uid);
   const todaysWork=assignments.rows.filter(r=>r.date===today&&r.status==='assigned');
   const shownRecord=live.records.find(r=>r.date===(live.state?.open?live.state.date:today));
-  const state: AttendanceDisplayState = account ? (live.state?.open?'working':shownRecord?.checkOut?'finished':'before') : previewAttendance??'before';
+  const state: AttendanceDisplayState = account ? (live.state?.open?'working':(live.state?.date===today&&live.state.open===false)||shownRecord?.checkOut?'finished':'before') : previewAttendance??'before';
   const isPreviewingAttendance = !account && previewAttendance !== null;
   const isDemo = !account && (previewTheme !== null || isPreviewingAttendance);
   const active = state === 'working';
@@ -287,8 +289,10 @@ function App({ account }: { account?: LiveAccount } = {}) {
     if(finished){openInfo('ออกงานแล้ว','วันนี้บันทึกเวลาเรียบร้อยแล้ว');return;}
     punchLock.current=true;setPunchBusy(true);
     try{
-      const id=await punch(authUser.uid,active,sites.sites,account.workPattern==='field');
-      openInfo(active?'บันทึกเวลาออกสำเร็จ':'บันทึกเวลาเข้าสำเร็จ',sites.sites.find(s=>s.id===id)?.name??'บันทึกแล้ว');
+      const result=await punch(authUser.uid,active,sites.sites,account.workPattern==='field');
+      void live.confirmPunch(result);
+      setNow(new Date());
+      openInfo(result.open?'บันทึกเวลาเข้าสำเร็จ':'บันทึกเวลาออกสำเร็จ',sites.sites.find(s=>s.id===result.siteId)?.name??'บันทึกแล้ว');
     }catch(e){openInfo('ไม่สามารถบันทึกเวลาได้',e instanceof Error?e.message:'กรุณาลองใหม่');}
     finally{punchLock.current=false;setPunchBusy(false);}
   };
@@ -487,7 +491,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
         </div>
       )}
 
-      {account&&updateAvailable&&activeTab==='home'&&dialog===null&&!calendarOpen&&<div className="employee-update-banner" role="status"><span>มีแอปเวอร์ชันใหม่</span><button type="button" onClick={()=>window.location.reload()}>อัปเดต</button></div>}
+      {account&&updateAvailable&&updateAvailable!==dismissedVersion&&activeTab==='home'&&dialog===null&&!calendarOpen&&!punchBusy&&!loadingPunch&&<AppUpdateSheet key={updateAvailable} version={updateAvailable} onDismiss={()=>setDismissedVersion(updateAvailable)}/>}
       {dialog !== null && (
         <div className="dialog-backdrop" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setDialog(null);
