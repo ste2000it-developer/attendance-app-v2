@@ -218,6 +218,10 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hrReviewed','hrReviewedAt','hrReviewedBy'])
         && request.resource.data.hrReviewed == true && request.resource.data.hrReviewedAt == request.time
         && request.resource.data.hrReviewedBy == request.auth.uid;
+      allow update: if isAdmin() && resource.data.checkIn is timestamp
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lateExemptionReason','lateExemptedAt','lateExemptedBy'])
+        && textField(request.resource.data.lateExemptionReason,1,500)
+        && request.resource.data.lateExemptedAt == request.time && request.resource.data.lateExemptedBy == request.auth.uid;
       allow delete: if false;
     }
     function leaveValid(d) {
