@@ -13,6 +13,7 @@ import './hr-preview.css';
 import './hr-redesign.css';
 import { exportLeaveA5 } from './exportLeaveExcel';
 import { validateEmployeeIdentity } from './domain/employeeIdentity';
+import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
 
 type Tab = 'overview' | 'employees' | 'schedules' | 'holidays' | 'leave' | 'reports';
 type DemoEmployee = Employee & { googleEmail: string };
@@ -138,7 +139,7 @@ export default function HRPreview() {
       id: editingEmployee?.id ?? nextId(), code: identity.code, googleEmail: identity.email,
       firstName, lastName, nickname: formString(data, 'nickname'), department, position, startDate,
       workPattern: formString(data, 'workPattern') === 'field' ? 'field' : 'office',
-      scheduleType: (formString(data, 'scheduleType') || 'byJob') as Employee['scheduleType'],
+      scheduleType: 'byJob',
       active: editingEmployee?.active ?? true,
     };
     setEmployees(prev => editingEmployee ? prev.map(e => e.id === employee.id ? employee : e) : [...prev, employee]);
@@ -154,11 +155,10 @@ export default function HRPreview() {
     const data = new FormData(event.currentTarget), date = formString(data, 'date');
     const kind = formString(data, 'kind') as DayShift['kind'];
     const shift: DayShift = {
-      date, kind, startTime: kind === 'work' ? formString(data, 'startTime') : undefined,
-      endTime: kind === 'work' ? formString(data, 'endTime') : undefined,
+      date, kind, startTime: kind === 'work' ? '08:00' : undefined,
+      endTime: kind === 'work' ? '17:00' : undefined,
       title: formString(data, 'title'),
     };
-    if (kind === 'work' && (!shift.startTime || !shift.endTime)) { setNotice('กรุณาระบุเวลาเข้า–ออกของงาน'); return; }
     setShifts(prev => [...prev.filter(x => x.employeeId !== selected.id || x.shift.date !== date),
       { employeeId: selected.id, shift }]);
     setNotice('บันทึกตารางงานในโหมดทดลองแล้ว');
@@ -409,7 +409,7 @@ export default function HRPreview() {
               <div><span>ตำแหน่ง</span><strong>{focusedEmployee.position}</strong></div>
               <div><span>วันเริ่มงาน</span><strong>{prettyDate(focusedEmployee.startDate)}</strong></div>
               <div><span>ลักษณะงาน</span><strong>{focusedEmployee.workPattern === 'office' ? 'สำนักงาน · จันทร์–ศุกร์' : 'ภาคสนาม · จันทร์–เสาร์'}</strong></div>
-              <div><span>ตารางงาน</span><strong>{{ morning: 'เช้า', afternoon: 'บ่าย', night: 'กลางคืน', byJob: 'ตามงาน' }[focusedEmployee.scheduleType]}</strong></div>
+              <div><span>เวลาทำงาน</span><strong>08:00–17:00 น.</strong></div>
             </div>
             <div className="hr-employee-account"><ShieldCheck size={20} aria-hidden="true"/><div><strong>บัญชี Google</strong><span>{focusedEmployee.googleEmail}</span><small>{focusedEmployee.active ? 'กำหนดบัญชีแล้ว · ยังไม่เปิดสิทธิ์จริง' : 'ระงับสิทธิ์ในโหมดทดลอง'}</small></div></div>
             <div className="hr-inline-actions">
@@ -440,14 +440,11 @@ export default function HRPreview() {
                 <label>ชื่อเล่น<input name="nickname" defaultValue={editingEmployee?.nickname ?? ''} /></label>
                 <label>แผนก<input name="department" defaultValue={editingEmployee?.department ?? ''} required /></label>
                 <label>ตำแหน่ง<input name="position" defaultValue={editingEmployee?.position ?? ''} required /></label>
-                <label>วันที่เริ่มงาน<input name="startDate" type="date" required defaultValue={editingEmployee?.startDate ?? today} /></label>
-                <label>ลักษณะงาน<select name="workPattern" defaultValue={editingEmployee?.workPattern ?? 'office'}>
+                <label>วันที่เริ่มงาน<AttendanceDate name="startDate"  required defaultValue={editingEmployee?.startDate ?? today} /></label>
+                <label>ลักษณะงาน<AttendanceSelect name="workPattern" defaultValue={editingEmployee?.workPattern ?? 'office'}>
                   <option value="office">สำนักงาน (จ.–ศ.)</option><option value="field">ช่าง / ภาคสนาม (จ.–ส.)</option>
-                </select></label>
-                <label>ตารางงาน<select name="scheduleType" defaultValue={editingEmployee?.scheduleType ?? 'byJob'}>
-                  <option value="morning">เช้า</option><option value="afternoon">บ่าย</option>
-                  <option value="night">กลางคืน</option><option value="byJob">ตามงาน</option>
-                </select></label>
+                </AttendanceSelect></label>
+                <div><strong>เวลาทำงาน</strong><p>08:00–17:00 น.</p></div>
               </div>
               <div className="hr-employee-note"><Info size={18} aria-hidden="true"/> อีเมลต้องตรงกับบัญชี Google ที่พนักงานใช้เข้าสู่ระบบ ขณะนี้ยังไม่เชื่อมสิทธิ์จริง</div>
               {employeeError && <p className="hr-employee-error" role="alert">{employeeError}</p>}
@@ -465,11 +462,11 @@ export default function HRPreview() {
                 <p>เลือกพนักงานก่อน แล้วดูตารางที่ใช้ในวันนั้นได้ทันที</p></div>
             </div>
             <div className="hr-form-grid hr-form-grid--two">
-              <label>พนักงาน<select value={selectedEmployee} onChange={event => setSelectedEmployee(event.target.value)}>
+              <label>พนักงาน<AttendanceSelect value={selectedEmployee} onChange={event => setSelectedEmployee(event.target.value)}>
                 <option value="">เลือกพนักงาน</option>
                 {employees.filter(e => e.active).map(e => <option key={e.id} value={e.id}>{e.code} — {e.firstName}</option>)}
-              </select></label>
-              <label>วันที่<input type="date" value={workday} onChange={event => setWorkday(event.target.value)} /></label>
+              </AttendanceSelect></label>
+              <label>วันที่<AttendanceDate  value={workday} onChange={event => setWorkday(event.target.value)} /></label>
             </div>
             {chosenShift ? <div className="hr-status-info"><CalendarDays size={19} />
               ตารางปัจจุบัน: <strong>{showShift(chosenShift)}</strong></div> :
@@ -489,14 +486,13 @@ export default function HRPreview() {
             </div>
             <form className="hr-form" onSubmit={createShift}>
               <div className="hr-form-grid">
-                <label>วันที่<input type="date" name="date" required value={workday}
+                <label>วันที่<AttendanceDate  name="date" required value={workday}
                   onChange={event => setWorkday(event.target.value)} /></label>
-                <label>ประเภทวัน<select name="kind" defaultValue="work">
+                <label>ประเภทวัน<AttendanceSelect name="kind" defaultValue="work">
                   <option value="work">วันทำงาน</option><option value="off">วันหยุดตามตาราง</option>
                   <option value="holiday">วันหยุดบริษัท</option>
-                </select></label>
-                <label>เวลาเข้า<input name="startTime" type="time" defaultValue="08:00" /></label>
-                <label>เวลาออก<input name="endTime" type="time" defaultValue="17:00" /></label>
+                </AttendanceSelect></label>
+                <div><strong>เวลาทำงานปกติ</strong><p>08:00–17:00 น. · พัก 17:00–19:00 น.</p></div>
                 <label>งานที่ได้รับ<input name="title" placeholder="เช่น ติดตั้งอุปกรณ์" /></label>
               </div>
               <div className="hr-inline-actions">
@@ -549,7 +545,7 @@ export default function HRPreview() {
             </div>
             <form className="hr-form" onSubmit={addHoliday}>
               <div className="hr-form-grid hr-form-grid--two">
-                <label>วันที่<input type="date" name="holiday" defaultValue={today} required /></label>
+                <label>วันที่<AttendanceDate  name="holiday" defaultValue={today} required /></label>
               </div>
               <div className="hr-inline-actions">
                 <button type="button" className="hr-secondary" onClick={() => setShowHolidayForm(false)}>ยกเลิก</button>
@@ -624,20 +620,20 @@ export default function HRPreview() {
             </div>
             <form className="hr-form" onSubmit={createLeave}>
               <div className="hr-form-grid">
-                <label>พนักงาน<select name="employeeId" required>
+                <label>พนักงาน<AttendanceSelect name="employeeId" required>
                   <option value="">เลือกพนักงาน</option>
                   {employees.map(employee => <option key={employee.id} value={employee.id}>
                     {employee.code} — {employee.firstName}</option>)}
-                </select></label>
-                <label>ประเภทการลา<select name="type">
+                </AttendanceSelect></label>
+                <label>ประเภทการลา<AttendanceSelect name="type">
                   {sampleLeaveTypes.map(type => <option key={type}>{type}</option>)}
-                </select></label>
-                <label>เริ่มลา<input name="startDate" type="date" defaultValue={today} required /></label>
-                <label>สิ้นสุด<input name="endDate" type="date" defaultValue={today} required /></label>
-                <label>ระยะเวลา<select name="portion">
+                </AttendanceSelect></label>
+                <label>เริ่มลา<AttendanceDate name="startDate"  defaultValue={today} required /></label>
+                <label>สิ้นสุด<AttendanceDate name="endDate"  defaultValue={today} required /></label>
+                <label>ระยะเวลา<AttendanceSelect name="portion">
                   <option value="full">เต็มวัน</option><option value="morning">ครึ่งวันเช้า</option>
                   <option value="afternoon">ครึ่งวันบ่าย</option>
-                </select></label>
+                </AttendanceSelect></label>
                 <label>หมายเหตุ<input name="reason" /></label>
               </div>
               <div className="hr-inline-actions">
@@ -654,14 +650,14 @@ export default function HRPreview() {
               <div><h3>รายงานเวลาเข้า–ออก</h3><p>เลือกพนักงาน แล้วดูจากรายปีไปยังรายเดือนและรายวัน</p></div>
             </div>
             <div className="hr-form-grid hr-form-grid--two">
-              <label>พนักงาน<select value={selectedEmployee} onChange={event => {
+              <label>พนักงาน<AttendanceSelect value={selectedEmployee} onChange={event => {
                 setSelectedEmployee(event.target.value);
                 setReportLevel('year');
               }}>
                 <option value="">เลือกพนักงาน</option>
                 {employees.map(employee => <option key={employee.id} value={employee.id}>
                   {employee.code} — {employee.firstName}</option>)}
-              </select></label>
+              </AttendanceSelect></label>
             </div>
             <div className="hr-report-breadcrumb" aria-label="ระดับรายงาน">
               <button type="button" aria-current={reportLevel === 'year' ? 'step' : undefined}
@@ -714,7 +710,7 @@ export default function HRPreview() {
               <div className="hr-card-heading hr-card-heading--actions">
                 <div><h3>รายงานประจำเดือน</h3><p>รอบ OT {prettyDate(overtimeCycleBounds(year, month).from)} – {prettyDate(overtime.through)}</p></div>
                 <label className="hr-month-field">เดือน
-                  <input type="month" value={reportMonth} onChange={event => {
+                  <AttendanceDate mode="month" value={reportMonth} onChange={event => {
                     if (event.target.value) setReportMonth(event.target.value);
                   }} />
                 </label>
@@ -791,9 +787,9 @@ export default function HRPreview() {
               </div>
               <form className="hr-form" onSubmit={addPunch}>
                 <div className="hr-form-grid">
-                  <label>วันทำงาน<input name="date" type="date" defaultValue={today} required /></label>
-                  <label>เวลาเข้า<input name="inTime" type="time" /></label>
-                  <label>เวลาออก<input name="outTime" type="time" /></label>
+                  <label>วันทำงาน<AttendanceDate name="date"  defaultValue={today} required /></label>
+                  <label>เวลาเข้า<input name="inTime" type="text" inputMode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:mm" /></label>
+                  <label>เวลาออก<input name="outTime" type="text" inputMode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:mm" /></label>
                   <label className="hr-check"><input name="nextDay" type="checkbox" /> เวลาออกเป็นวันถัดไป</label>
                   <label className="hr-check"><input name="manual" type="checkbox" /> พนักงานกรอกย้อนหลัง (รอ HR ตรวจ)</label>
                 </div>
