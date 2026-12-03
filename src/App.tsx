@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGoogleAuth } from './useGoogleAuth';
 import type { LiveAccount } from './liveAccount';
+import { useAttendance, useSites, punch } from './liveAttendance';
+import { toThaiDate } from './domain/attendanceRules';
 import {
   CalendarDays,
   Check,
@@ -89,6 +91,10 @@ function App({ account }: { account?: LiveAccount } = {}) {
   }, []);
   const [activeTab, setActiveTab] = useState<'home' | 'history' | 'leave' | 'profile'>('home');
   const { authUser, authReady, authBusy, authError, handleGoogleSignIn, handleGoogleSignOut } = useGoogleAuth();
+  const live=useAttendance(account?authUser?.uid:undefined);
+  const sites=useSites(!!account);
+  const [punchBusy,setPunchBusy]=useState(false);
+  const punchLock=useRef(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarClosing, setCalendarClosing] = useState(false);
   const calendarDialogRef = useRef<HTMLElement>(null);
@@ -107,22 +113,20 @@ function App({ account }: { account?: LiveAccount } = {}) {
   }, [calendarClosing]);
 
   const period = previewTheme ?? getBangkokPeriod(now);
-  // Firebase attendance is not connected. Do not invent check-in/out records.
-  const state: AttendanceDisplayState = previewAttendance ?? 'before';
-  const isPreviewingAttendance = previewAttendance !== null;
-  const isDemo = previewTheme !== null || isPreviewingAttendance;
+  const today=toThaiDate(now);
+  const shownRecord=live.records.find(r=>r.date===(live.state?.open?live.state.date:today));
+  const state: AttendanceDisplayState = account ? (live.state?.open?'working':shownRecord?.checkOut?'finished':'before') : previewAttendance??'before';
+  const isPreviewingAttendance = !account && previewAttendance !== null;
+  const isDemo = !account && (previewTheme !== null || isPreviewingAttendance);
   const active = state === 'working';
   const finished = state === 'finished';
-  const checkIn = state === 'before' ? '--:--' : '08:32';
-  const checkOut = finished ? '17:45' : '--:--';
-  const workHours = finished ? '9 ชม. 13 นาที' : active ? 'ตัวอย่าง' : '--';
-  const cardTitle = finished ? 'ออกงานแล้ว' : active ? 'เข้างานแล้ว' : 'เข้างาน';
-  const cardSubtitle = finished ? 'เมื่อ 17:45 น.' : active ? 'เมื่อ 08:32 น.' : 'แตะเพื่อบันทึกเวลา';
-  const statusLabel = finished
-    ? 'สิ้นสุดการทำงานวันนี้ (สาธิต)'
-    : active
-      ? 'กำลังทำงาน (สาธิต)'
-      : 'ยังไม่ได้เชื่อมข้อมูลการลงเวลา';
+  const checkIn=account?(shownRecord?.checkIn?timeFormatter.format(new Date(shownRecord.checkIn)):'--:--'):state==='before'?'--:--':'08:32';
+  const checkOut=account?(shownRecord?.checkOut?timeFormatter.format(new Date(shownRecord.checkOut)):'--:--'):finished?'17:45':'--:--';
+  const elapsed=shownRecord?.checkIn&&shownRecord.checkOut?Math.max(0,Math.floor((Date.parse(shownRecord.checkOut)-Date.parse(shownRecord.checkIn))/60000)):null;
+  const workHours=account?(elapsed===null?'--':Math.floor(elapsed/60)+' ชม. '+elapsed%60+' นาที'):finished?'9 ชม. 13 นาที':active?'ตัวอย่าง':'--';
+  const cardTitle=punchBusy?'กำลังตรวจตำแหน่ง':finished?'ออกงานแล้ว':active?(account?'ออกงาน':'เข้างานแล้ว'):'เข้างาน';
+  const cardSubtitle=punchBusy?'กรุณาเปิด GPS':finished?'เมื่อ '+checkOut+' น.':active?(account?'แตะเพื่อบันทึกเวลาออก':'เมื่อ 08:32 น.'):'แตะเพื่อบันทึกเวลา';
+  const statusLabel=account?(live.error||sites.error||(!live.ready||!sites.ready?'กำลังโหลดข้อมูล':finished?'สิ้นสุดการทำงานวันนี้':active?'กำลังทำงาน':'ยังไม่ได้เข้างาน')):finished?'สิ้นสุดการทำงานวันนี้ (สาธิต)':active?'กำลังทำงาน (สาธิต)':'ยังไม่ได้เชื่อมข้อมูลการลงเวลา';
   const clockText = timeFormatter.format(now);
   const [clockHours, clockMinutes] = clockText.split(':');
 
@@ -268,10 +272,18 @@ function App({ account }: { account?: LiveAccount } = {}) {
   }, [calendarOpen]);
 
   const openInfo = (title: string, description: string) => setDialog({ title, description });
-  const openClockInfo = () => openInfo(
-    'ระบบตอกบัตรยังไม่เปิดใช้งาน',
-    'นี่คือหน้าออกแบบสำหรับทดลองใช้งาน ระบบยังไม่ได้เชื่อม Firebase จึงไม่มีการบันทึกเวลาเข้างานหรือออกงานจริง',
-  );
+  const openClockInfo=async()=>{
+    if(!account){openInfo('ระบบตอกบัตรยังไม่เปิดใช้งาน','นี่คือหน้าออกแบบสำหรับทดลองใช้งาน');return;}
+    if(punchLock.current)return;
+    if(live.error||sites.error||!live.ready||!sites.ready||!authUser){openInfo('ยังไม่พร้อมตอกบัตร',live.error||sites.error||'กรุณารอโหลดข้อมูล');return;}
+    if(finished){openInfo('ออกงานแล้ว','วันนี้บันทึกเวลาเรียบร้อยแล้ว');return;}
+    punchLock.current=true;setPunchBusy(true);
+    try{
+      const id=await punch(authUser.uid,active,sites.sites,account.workPattern==='field');
+      openInfo(active?'บันทึกเวลาออกสำเร็จ':'บันทึกเวลาเข้าสำเร็จ',sites.sites.find(s=>s.id===id)?.name??'บันทึกแล้ว');
+    }catch(e){openInfo('ไม่สามารถบันทึกเวลาได้',e instanceof Error?e.message:'กรุณาลองใหม่');}
+    finally{punchLock.current=false;setPunchBusy(false);}
+  };
 
   return (
     <>
@@ -287,7 +299,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
 
           <header className="app-header">
             <div className="header-actions">
-              <button
+              {!account&&<button
                 className="header-icon header-icon--preview"
                 type="button"
                 onClick={() => setDialog('preview')}
@@ -295,7 +307,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
                 title="ทดลองดูธีม"
               >
                 <Palette size={22} strokeWidth={1.9} />
-              </button>
+              </button>}
               <button
                 className="header-icon header-icon--history"
                 type="button"
@@ -330,8 +342,9 @@ function App({ account }: { account?: LiveAccount } = {}) {
           <button
             type="button"
             className={'attendance-card attendance-card--' + state}
-            onClick={openClockInfo}
-            aria-label={cardTitle + ' — ดูสถานะการเชื่อมต่อระบบ'}
+            onClick={()=>void openClockInfo()}
+            disabled={punchBusy}
+            aria-label={cardTitle}
           >
             <span className="attendance-card__symbol" aria-hidden="true">
               {state === 'before'
@@ -347,7 +360,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
           <button
             className="status-strip"
             type="button"
-            onClick={() => openInfo('สถานะวันนี้', 'ขณะนี้หน้า Home ยังไม่ได้เชื่อมข้อมูลการลงเวลา การแสดงเวลาเข้างานและออกงานในโหมดสาธิตไม่ใช่ข้อมูลจริง')}
+            onClick={() => openInfo('สถานะวันนี้',statusLabel)}
           >
             <span className={'status-strip__indicator status-strip__indicator--' + state} aria-hidden="true" />
             <span>{statusLabel}</span>
@@ -386,19 +399,19 @@ function App({ account }: { account?: LiveAccount } = {}) {
                 <strong id="work-title">งานวันนี้</strong>
                 <span>{isPreviewingAttendance
                   ? 'งานปกติ · 08:30 – 17:30 (ตัวอย่าง)'
-                  : 'ยังไม่มีข้อมูลตารางงาน'}</span>
+                  : account?'เวลางานปกติ · 08:00–17:00':'ยังไม่มีข้อมูลตารางงาน'}</span>
               </span>
               <ChevronRight className="work-today-card__arrow" size={22} strokeWidth={1.9} aria-hidden="true" />
             </button>
           </section>
 
           <p className="preview-notice" role="status">
-            {isDemo ? 'กำลังแสดงธีม/สถานะตัวอย่าง · ไม่มีการบันทึกข้อมูลจริง' : 'เวอร์ชันทดลองดีไซน์ · ยังไม่เชื่อมระบบบันทึกเวลา'}
+            {account?'บันทึกเวลาเซิร์ฟเวอร์ · ตรวจตำแหน่งไซต์งาน':isDemo ? 'กำลังแสดงธีม/สถานะตัวอย่าง · ไม่มีการบันทึกข้อมูลจริง' : 'เวอร์ชันทดลองดีไซน์ · ยังไม่เชื่อมระบบบันทึกเวลา'}
           </p>
         </main>
           </>
         ) : activeTab === 'history' ? (
-          <HistoryPage onBack={() => setActiveTab('home')} />
+          <HistoryPage onBack={() => setActiveTab('home')} account={account} records={live.records} loading={!!account&&!live.ready} error={live.error}/>
         ) : activeTab === 'leave' ? (
           <LeavePage now={now} onBack={() => setActiveTab('home')} />
         ) : (
