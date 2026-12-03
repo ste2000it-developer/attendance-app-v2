@@ -8,9 +8,18 @@
 .attendance-picker-sheet button[aria-pressed=true],.attendance-picker-sheet button.is-selected{background:#e8f7f2;color:#006f62;border-color:#8ccbbb;font-weight:700}
 .attendance-picker-sheet .attendance-picker-done{display:block;width:100%;background:#078a78;color:white;border-color:#078a78;margin-top:14px;font-weight:700}
 .attendance-picker-options{display:grid;gap:7px;max-height:49dvh;overflow:auto}.attendance-picker-sheet .attendance-picker-option{display:flex;align-items:center;justify-content:space-between;text-align:left;padding:10px 12px}
-.attendance-picker-nav,.attendance-picker-years{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.attendance-picker-nav button{width:43px;display:grid;place-items:center}.attendance-picker-years button{min-height:33px;padding:4px 10px;flex:1;font-size:13px}
-.attendance-picker-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;align-items:center}.attendance-picker-days>span{font-size:12px;color:#536d77}.attendance-picker-days button{min-height:38px;padding:0}.attendance-picker-days button.is-today{border-color:#078a78}
-.attendance-picker-months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.attendance-picker-months button{padding:5px;font-size:13px}
 @keyframes attendance-picker-in{from{transform:translateY(100%)}to{transform:translateY(0)}}@keyframes attendance-picker-out{from{transform:translateY(var(--calendar-drag-start,0px))}to{transform:translateY(100%)}}
 @media(min-width:700px){.attendance-picker-sheet{inset:auto 0 24px;border-radius:20px}}
 @media(prefers-reduced-motion:reduce){.attendance-picker-sheet,.attendance-picker-sheet.is-closing{animation:none}}
+
+.attendance-date-parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:6px 0 12px}
+.attendance-date-parts.is-month{grid-template-columns:repeat(2,minmax(0,1fr))}
+.attendance-date-part{display:flex;flex-direction:column;gap:6px;min-width:0}
+.attendance-date-part>span{font-size:13px;font-weight:600;color:#536d77}
+.attendance-picker-sheet .attendance-date-dropdown{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:9px 10px;min-height:48px;border:1px solid #bdcdd4;font-size:17px}
+.attendance-date-dropdown svg{flex:none;color:#078a78}
+.attendance-picker-sheet .attendance-date-dropdown[aria-expanded=true]{border-color:#078a78;background:#e8f7f2}
+.attendance-date-options{position:relative;display:grid;gap:5px;max-height:clamp(120px,34dvh,250px);overflow-y:auto;overscroll-behavior:contain;border:1px solid #dce5e9;border-radius:12px;padding:6px}
+.attendance-date-options button{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;text-align:left;min-height:42px}
+.attendance-date-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.attendance-picker-sheet .attendance-date-actions button{min-height:46px;width:100%;margin:0;font-weight:700}
