@@ -21,10 +21,12 @@ test('default office and field schedules honour weekday and company holidays', (
   assert.equal(isScheduledWorkday('2026-11-29', 'field', holidays), false);
   assert.equal(isScheduledWorkday('2026-11-25', 'office', holidays), false);
   assert.deepEqual(effectiveShift('2026-11-23', 'office', holidays).startTime, '08:00');
-  assert.equal(effectiveShift('2026-11-23', 'field', holidays).startTime, undefined);
+  assert.equal(effectiveShift('2026-11-23', 'field', holidays).startTime, '08:00');
+  assert.equal(effectiveShift('2026-11-23', 'field', holidays).endTime, '17:00');
   assert.equal(effectiveShift('2026-11-28', 'field', holidays, {
     date: '2026-11-28', kind: 'work', startTime: '20:00', endTime: '04:00',
-  }).kind, 'work');
+  }).startTime, '08:00');
+  assert.equal(effectiveShift('2026-11-28', 'field', holidays, {date:'2026-11-28',kind:'work',startTime:'20:00',endTime:'04:00'}).endTime,'17:00');
   const overnight = shiftInstants({ date: '2026-11-28', kind: 'work', startTime: '20:00', endTime: '04:00' });
   assert.equal((overnight.end - overnight.start) / 3600000, 8);
 });
@@ -52,6 +54,8 @@ test('zero-minute grace, explicit HR exemption', () => {
 
 test('OT starts at 19:00 and continues after midnight past 06:00', () => {
   assert.equal(overtimeMinutes(rec, false), 735);
+  assert.equal(overtimeMinutes({...rec, checkIn:'2026-11-23T01:00:00Z',checkOut:'2026-11-23T12:00:00Z'},false),0); // 19:00 BKK
+  assert.equal(overtimeMinutes({...rec, checkIn:'2026-11-23T01:00:00Z',checkOut:'2026-11-23T13:00:00Z'},false),60); // 20:00 BKK
   assert.equal(overtimeMinutes({ ...rec, checkOut: null }, false), null);
   assert.equal(overtimeMinutes({ ...rec, manualOut: true }, false), null);
   assert.equal(overtimeMinutes({ ...rec, manualOut: true, hrReviewed: true }, false), 735);
