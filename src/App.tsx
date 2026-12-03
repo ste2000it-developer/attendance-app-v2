@@ -9,10 +9,10 @@ import AppUpdateSheet from './AppUpdateSheet';
 import { toThaiDate } from './domain/attendanceRules';
 import {
   CalendarDays,
-  Check,
   ChevronRight,
   Clock3,
-  Fingerprint,
+  CircleCheck,
+  LoaderCircle,
   History,
   House,
   FilePenLine,
@@ -101,6 +101,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const [dismissedVersion,setDismissedVersion]=useState<string|null>(null);
   useEffect(()=>{if(!account)return;let disposed=false;let stop=()=>{};void listenEmployeePush((title,description)=>{if(!disposed)setDialog({title,description});}).then(unsub=>{if(disposed)unsub();else stop=unsub;}).catch(()=>{});return()=>{disposed=true;stop();};},[!!account]);
   const [punchBusy,setPunchBusy]=useState(false);
+  const [punchStage,setPunchStage]=useState('');
   const punchLock=useRef(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarClosing, setCalendarClosing] = useState(false);
@@ -134,8 +135,8 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const elapsed=shownRecord?.checkIn&&shownRecord.checkOut?Math.max(0,Math.floor((Date.parse(shownRecord.checkOut)-Date.parse(shownRecord.checkIn))/60000)):null;
   const workHours=account?(elapsed===null?'--':Math.floor(elapsed/60)+' ชม. '+elapsed%60+' นาที'):finished?'9 ชม. 13 นาที':active?'ตัวอย่าง':'--';
   const loadingPunch=!!account&&(!live.ready||!sites.ready)&&!live.error&&!sites.error;
-  const cardTitle=loadingPunch?'กำลังโหลดข้อมูล':punchBusy?'กำลังบันทึกเวลา':finished?'ออกงานแล้ว':active?(account?'ออกงาน':'เข้างานแล้ว'):'เข้างาน';
-  const cardSubtitle=loadingPunch?'กำลังตรวจสอบสถานะตอกบัตร':punchBusy?'กำลังตรวจ GPS และบันทึกข้อมูล':finished?'เมื่อ '+checkOut+' น.':active?(account?'แตะเพื่อบันทึกเวลาออก':'เมื่อ 08:32 น.'):'แตะเพื่อบันทึกเวลา';
+  const cardTitle=punchBusy?(punchStage||'กำลังบันทึกเวลา'):loadingPunch?'กำลังโหลดข้อมูล':finished?'เลิกงานแล้ว':active?'เลิกงาน':'เข้างาน';
+  const cardSubtitle=punchBusy?'กรุณาอย่าปิดแอป':loadingPunch?'กำลังตรวจสอบสถานะตอกบัตร':finished?'บันทึกเวลาเรียบร้อยแล้ว':active?'แตะเพื่อบันทึกเวลาเลิกงาน':'แตะเพื่อบันทึกเวลาเข้างาน';
   const statusLabel=account?(live.error||sites.error||(!live.ready||!sites.ready?'กำลังโหลดข้อมูล':finished?'สิ้นสุดการทำงานวันนี้':active?'กำลังทำงาน':'ยังไม่ได้เข้างาน')):finished?'สิ้นสุดการทำงานวันนี้ (สาธิต)':active?'กำลังทำงาน (สาธิต)':'ยังไม่ได้เชื่อมข้อมูลการลงเวลา';
   const clockText = timeFormatter.format(now);
   const [clockHours, clockMinutes] = clockText.split(':');
@@ -286,15 +287,16 @@ function App({ account }: { account?: LiveAccount } = {}) {
     if(!account){openInfo('ระบบตอกบัตรยังไม่เปิดใช้งาน','นี่คือหน้าออกแบบสำหรับทดลองใช้งาน');return;}
     if(punchLock.current)return;
     if(live.error||sites.error||!live.ready||!sites.ready||!authUser){openInfo('ยังไม่พร้อมตอกบัตร',live.error||sites.error||'กรุณารอโหลดข้อมูล');return;}
-    if(finished){openInfo('ออกงานแล้ว','วันนี้บันทึกเวลาเรียบร้อยแล้ว');return;}
-    punchLock.current=true;setPunchBusy(true);
+    if(finished){openInfo('เลิกงานแล้ว','วันนี้บันทึกเวลาเรียบร้อยแล้ว');return;}
+    punchLock.current=true;setPunchBusy(true);setPunchStage('กำลังตรวจตำแหน่ง');
     try{
-      const result=await punch(authUser.uid,active,sites.sites,account.workPattern==='field');
-      void live.confirmPunch(result);
+      const result=await punch(authUser.uid,active,sites.sites,account.workPattern==='field',setPunchStage);
+      setPunchStage('กำลังอัปเดตข้อมูล');
+      await live.confirmPunch(result);
       setNow(new Date());
-      openInfo(result.open?'บันทึกเวลาเข้าสำเร็จ':'บันทึกเวลาออกสำเร็จ',sites.sites.find(s=>s.id===result.siteId)?.name??'บันทึกแล้ว');
+      openInfo(result.open?'บันทึกเวลาเข้าสำเร็จ':'บันทึกเวลาเลิกงานสำเร็จ',sites.sites.find(s=>s.id===result.siteId)?.name??'บันทึกแล้ว');
     }catch(e){openInfo('ไม่สามารถบันทึกเวลาได้',e instanceof Error?e.message:'กรุณาลองใหม่');}
-    finally{punchLock.current=false;setPunchBusy(false);}
+    finally{punchLock.current=false;setPunchBusy(false);setPunchStage('');}
   };
 
   return (
@@ -353,18 +355,18 @@ function App({ account }: { account?: LiveAccount } = {}) {
         <main className="home-content">
           <button
             type="button"
-            className={'attendance-card attendance-card--' + state}
+            className={'attendance-card attendance-card--' + state + (punchBusy||loadingPunch?' attendance-card--loading':'')}
             onClick={()=>void openClockInfo()}
             disabled={punchBusy||loadingPunch}
             aria-busy={punchBusy||loadingPunch}
             aria-label={cardTitle}
           >
             <span className="attendance-card__symbol" aria-hidden="true">
-              {state === 'before'
-                ? <Fingerprint size={53} strokeWidth={1.75} />
+              {punchBusy||loadingPunch
+                ? <LoaderCircle className="attendance-card__spinner" size={52} strokeWidth={2} />
                 : finished
-                  ? <LogOut size={50} strokeWidth={1.8} />
-                  : <Check size={56} strokeWidth={2.4} />}
+                  ? <CircleCheck size={52} strokeWidth={1.9} />
+                  : active ? <LogOut size={52} strokeWidth={1.9} /> : <LogIn size={52} strokeWidth={1.9} />}
             </span>
             <strong>{cardTitle}</strong>
             <span className="attendance-card__subtitle">{cardSubtitle}</span>
@@ -388,7 +390,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
             </div>
             <div className="summary-card__item">
               <LogOut size={25} strokeWidth={1.8} aria-hidden="true" />
-              <span>ออกงาน</span>
+              <span>เลิกงาน</span>
               <strong>{checkOut}</strong>
             </div>
             <div className="summary-card__item">
@@ -518,7 +520,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
                 <div className="state-options">
                   <button type="button" aria-pressed={previewAttendance === null} className={previewAttendance === null ? 'is-selected' : ''} onClick={() => setPreviewAttendance(null)}>ยังไม่มีข้อมูล</button>
                   <button type="button" aria-pressed={previewAttendance === 'working'} className={previewAttendance === 'working' ? 'is-selected' : ''} onClick={() => setPreviewAttendance('working')}>เข้างานแล้ว</button>
-                  <button type="button" aria-pressed={previewAttendance === 'finished'} className={previewAttendance === 'finished' ? 'is-selected' : ''} onClick={() => setPreviewAttendance('finished')}>ออกงานแล้ว</button>
+                  <button type="button" aria-pressed={previewAttendance === 'finished'} className={previewAttendance === 'finished' ? 'is-selected' : ''} onClick={() => setPreviewAttendance('finished')}>เลิกงานแล้ว</button>
                 </div>
                 <p className="preview-explanation">เวลาที่แสดงบนหน้าจอยังคงเป็นเวลาประเทศไทยจริง ส่วนเวลาตอกบัตรในโหมดสาธิตเป็นเพียงตัวอย่าง</p>
                 <button className="dialog-primary" type="button" onClick={() => setDialog(null)}>ดูตัวอย่างหน้าจอ</button>
