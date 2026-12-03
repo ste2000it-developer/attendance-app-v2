@@ -3,7 +3,7 @@
   --page-bg: #ffffff;
   --body-text: #2b4651;
   --subtext: #607a87;
-  --accent: #205d73;
+  --accent: var(--employee-primary);
   --nav-bg: #ffffff;
   --line: #e0e9eb;
 }
@@ -11,7 +11,7 @@
   --page-bg: #0e233b;
   --body-text: #f0f6ff;
   --subtext: #b1c4d5;
-  --accent: #53cbbb;
+  --accent: #9bbdff;
   --nav-bg: #10263e;
   --line: #2d4259;
 }
@@ -21,9 +21,9 @@
   --cal-muted: #637d89;
   --cal-panel: #ffffff;
   --cal-panel-line: #dae6ea;
-  --cal-soft: #e8f2f5;
-  --cal-accent: #205d73;
-  --cal-selected: #dceff0;
+  --cal-soft: #eaf0fa;
+  --cal-accent: var(--employee-primary);
+  --cal-selected: #dce8fd;
   --cal-work: #eab308;
     min-height: 100%;
   padding: calc(21px + env(safe-area-inset-top, 0px)) 17px 34px;
@@ -37,7 +37,7 @@
   --cal-panel: #1b3046;
   --cal-panel-line: #3c5267;
   --cal-soft: #243e57;
-  --cal-accent: #9fdae2;
+  --cal-accent: #b0c9ff;
   --cal-selected: #254e5b;
   --cal-work: #facc15;
   }
@@ -257,8 +257,8 @@
   border-radius: 24px 24px 0 0;
   background: #ffffff;
   color: #203b43;
-  --cal-soft: #e8f2f5;
-  --cal-accent: #205d73;
+  --cal-soft: #eaf0fa;
+  --cal-accent: var(--employee-primary);
   --cal-muted: #637d89;
   box-shadow: 0 -10px 40px rgba(11, 37, 44, .13);
 }
@@ -286,7 +286,7 @@
 }
 .calendar-day-popup__heading h2 {
   margin: 4px 0 0;
-  color: #205d73;
+  color: var(--employee-primary);
   font-size: 18px;
   font-weight: 800;
   line-height: 1.45;
@@ -327,14 +327,14 @@
   margin-top: 19px;
   border: 0;
   border-radius: 13px;
-  background: #205d73;
+  background: var(--employee-primary);
   color: #ffffff;
   font-size: 15px;
   font-weight: 800;
 }
 .app-shell[data-period="night"] .calendar-day-popup {
   --cal-soft: #243e57;
-  --cal-accent: #9fdae2;
+  --cal-accent: #b0c9ff;
   --cal-muted: #b1c4d5;
   background: #182e47;
   color: #f0f6ff;
@@ -344,7 +344,7 @@
 }
 .app-shell[data-period="night"] .calendar-day-popup__handle { background: #557087; }
 .app-shell[data-period="night"] .calendar-day-popup__heading span { color: #b1c4d5; }
-.app-shell[data-period="night"] .calendar-day-popup__heading h2 { color: #8ecfd5; }
+.app-shell[data-period="night"] .calendar-day-popup__heading h2 { color: #b0c9ff; }
 .app-shell[data-period="night"] .calendar-day-popup__close { background: #29455f; color: #e8f2fa; }
 .app-shell[data-period="night"] .calendar-day-popup__done { background: #21ab91; color: #071f2d; }
 .app-shell[data-period="night"] .calendar-day-popup .calendar-detail__times > div {
