@@ -1,4 +1,4 @@
-import { collection, doc, GeoPoint, onSnapshot, runTransaction, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { collection, doc, GeoPoint, getDocFromServer, onSnapshot, runTransaction, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { db } from './liveAccount';
 import { bangkokInstant, toThaiDate, validateCheckIn, type BackfillField, type GeoReading, type Worksite, type AttendanceRecord } from './domain/attendanceRules';
@@ -7,6 +7,11 @@ export type LiveSite=Worksite & {kind:'office'|'site'};
 type SiteData={name:string;point:GeoPoint;radiusMeters:number;enabled:boolean;kind:'office'|'site'};
 type PunchData={checkIn:Timestamp|null;checkOut:Timestamp|null;inSiteId?:string;outSiteId?:string;manualIn?:boolean;manualOut?:boolean;hrReviewed?:boolean;lateExemptionReason?:string};
 type State={date:string;open:boolean};
+export type CommittedPunch={siteId:string;date:string;open:boolean};
+function decodeRecord(uid:string,date:string,v:PunchData):AttendanceRecord|null{
+  if(!v.checkIn?.toDate&&!v.checkOut?.toDate)return null;
+  return {id:date,employeeId:uid,date,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId,manualIn:v.manualIn===true,manualOut:v.manualOut===true,hrReviewed:v.hrReviewed===true,lateExemptionReason:v.lateExemptionReason};
+}
 export function useSites(enabled:boolean){
   const [sites,setSites]=useState<LiveSite[]>([]);
   const [ready,setReady]=useState(false);
@@ -31,13 +36,28 @@ export function useAttendance(uid:string|undefined){
     if(!uid)return;
     const fail=()=>setError('ไม่สามารถโหลดข้อมูลเวลาได้ กรุณาตรวจสอบการเชื่อมต่อและสิทธิ์');
     const stop=onSnapshot(collection(db,'attendance',uid,'days'),{includeMetadataChanges:true},snap=>{
-      setRecords(snap.docs.filter(d=>!d.metadata.hasPendingWrites).flatMap(d=>{const v=d.data() as PunchData;if(!v.checkIn?.toDate&&!v.checkOut?.toDate)return [];return [{id:d.id,employeeId:uid,date:d.id,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId,manualIn:v.manualIn===true,manualOut:v.manualOut===true,hrReviewed:v.hrReviewed===true,lateExemptionReason:v.lateExemptionReason}];}));
+      // Keep the last confirmed snapshot while a local write is pending.
+      if(snap.metadata.hasPendingWrites||snap.metadata.fromCache)return;
+      setRecords(snap.docs.flatMap(d=>{const row=decodeRecord(uid,d.id,d.data() as PunchData);return row?[row]:[];}));
       setRecordsReady(true);
     },fail);
-    const stopState=onSnapshot(doc(db,'attendanceState',uid),snap=>{setState(snap.exists()?snap.data() as State:null);setStateReady(true);},fail);
+    const stopState=onSnapshot(doc(db,'attendanceState',uid),{includeMetadataChanges:true},snap=>{if(snap.metadata.hasPendingWrites||snap.metadata.fromCache)return;setState(snap.exists()?snap.data() as State:null);setStateReady(true);},fail);
     return ()=>{stop();stopState();};
   },[uid]);
-  return {records,state,ready:recordsReady&&stateReady,error};
+  // Update the action immediately after the transaction is acknowledged.
+  // Exact timestamp values still come from Firestore, never from the device clock.
+  const confirmPunch=async(result:CommittedPunch)=>{
+    if(!uid)return;
+    setState({date:result.date,open:result.open});setStateReady(true);
+    try{
+      const snapshot=await getDocFromServer(doc(db,'attendance',uid,'days',result.date));
+      if(snapshot.exists()){
+        const record=decodeRecord(uid,result.date,snapshot.data() as PunchData);
+        if(record)setRecords(prev=>[...prev.filter(r=>r.date!==record.date),record]);
+      }
+    }catch{/* Confirmed write is not a failed punch. The listener will sync the timestamp. */}
+  };
+  return {records,state,ready:recordsReady&&stateReady,error,confirmPunch};
 }
 export function readLocation():Promise<GeoReading>{
   return new Promise((resolve,reject)=>{
@@ -54,7 +74,7 @@ export async function punch(uid:string,checkout:boolean,sites:LiveSite[],fieldWo
   const siteId=decision.site.id;
   const point=new GeoPoint(geo.latitude,geo.longitude);
   const today=toThaiDate(new Date());
-  await runTransaction(db,async tx=>{
+  const result=await runTransaction(db,async tx=>{
     const stateRef=doc(db,'attendanceState',uid);
     const current=await tx.get(stateRef);
     const state=current.data() as State|undefined;
@@ -65,6 +85,7 @@ export async function punch(uid:string,checkout:boolean,sites:LiveSite[],fieldWo
       if(!old.exists()||old.data().checkOut!==null)throw new Error('รายการนี้ตอกออกแล้ว');
       tx.update(recordRef,{checkOut:serverTimestamp(),outPoint:point,outAccuracy:geo.accuracyMeters,outSiteId:siteId});
       tx.set(stateRef,{date:state.date,open:false});
+      return {siteId,date:state.date,open:false};
     }else{
       if(state?.open)throw new Error('กรุณาตอกออกจากรายการเดิมก่อน');
       const recordRef=doc(db,'attendance',uid,'days',today);
@@ -72,9 +93,10 @@ export async function punch(uid:string,checkout:boolean,sites:LiveSite[],fieldWo
       if(old.exists())throw new Error('วันนี้มีรายการตอกบัตรแล้ว');
       tx.set(recordRef,{checkIn:serverTimestamp(),checkOut:null,inPoint:point,inAccuracy:geo.accuracyMeters,inSiteId:siteId});
       tx.set(stateRef,{date:today,open:true});
+      return {siteId,date:today,open:true};
     }
   });
-  return siteId;
+  return result;
 }
 
 /** Only an empty timestamp may be filled; never impersonate a GPS punch. */
