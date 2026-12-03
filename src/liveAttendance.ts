@@ -14,7 +14,7 @@ export function useSites(enabled:boolean){
   useEffect(()=>{
     if(!enabled)return;
     return onSnapshot(collection(db,'workSites'),snap=>{
-      setSites(snap.docs.map(d=>{const v=d.data() as SiteData;return {id:d.id,name:v.name,latitude:v.point.latitude,longitude:v.point.longitude,radiusMeters:v.radiusMeters,enabled:v.enabled,kind:v.kind};}));
+      setSites(snap.docs.filter(d=>d.data().archived!==true).map(d=>{const v=d.data() as SiteData;return {id:d.id,name:v.name,latitude:v.point.latitude,longitude:v.point.longitude,radiusMeters:v.radiusMeters,enabled:v.enabled,kind:v.kind};}));
       setReady(true);setError('');
     },()=>{setError('ไม่สามารถโหลดพื้นที่ตอกบัตรได้');setReady(true);});
   },[enabled]);
