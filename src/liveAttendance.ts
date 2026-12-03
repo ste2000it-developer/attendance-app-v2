@@ -59,6 +59,34 @@ export function useAttendance(uid:string|undefined){
   };
   return {records,state,ready:recordsReady&&stateReady,error,confirmPunch};
 }
+// Position is held in memory only while the employee app is visible.
+// A fresh accurate fix can be reused for the actual punch, never logged continuously.
+let foregroundFix:{reading:GeoReading;at:number}|null=null;
+export function useForegroundLocation(enabled:boolean){
+  useEffect(()=>{
+    if(!enabled||!navigator.geolocation)return;
+    let watch:number|null=null,disposed=false,requested=false,generation=0;
+    const stop=()=>{generation++;if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;foregroundFix=null;};
+    const start=async()=>{
+      if(disposed||document.visibilityState!=='visible'||watch!==null)return;
+      const ticket=++generation;
+      let permission:PermissionState|undefined;
+      try{permission=(await navigator.permissions?.query({name:'geolocation'})).state;}catch{/* Safari may not expose permissions. */}
+      if(disposed||ticket!==generation||document.visibilityState!=='visible'||watch!==null||permission==='denied')return;
+      if(requested&&permission==='prompt')return;
+      requested=true;
+      watch=navigator.geolocation.watchPosition(p=>{
+        if(disposed||document.visibilityState!=='visible'||ticket!==generation)return;
+        foregroundFix={reading:{latitude:p.coords.latitude,longitude:p.coords.longitude,accuracyMeters:p.coords.accuracy},at:p.timestamp};
+      },()=>{foregroundFix=null;},{enableHighAccuracy:true,maximumAge:0,timeout:18000});
+    };
+    const visibility=()=>{if(document.visibilityState==='visible')void start();else stop();};
+    document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pagehide',stop);window.addEventListener('pageshow',visibility);
+    void start();
+    return()=>{disposed=true;stop();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',stop);window.removeEventListener('pageshow',visibility);};
+  },[enabled]);
+}
 export function readLocation():Promise<GeoReading>{
   return new Promise((resolve,reject)=>{
     if(!navigator.geolocation){reject(new Error('อุปกรณ์นี้ไม่รองรับ GPS'));return;}
@@ -68,7 +96,10 @@ export function readLocation():Promise<GeoReading>{
 export async function punch(uid:string,checkout:boolean,sites:LiveSite[],fieldWorker:boolean,onProgress:(message:string)=>void=()=>{}){
   const eligible=sites.filter(s=>s.enabled&&(!checkout||!fieldWorker||s.kind==='site'));
   if(!eligible.length)throw new Error('ยังไม่มีพื้นที่ตอกบัตรที่เปิดใช้งาน กรุณาติดต่อแอดมิน');
-  const geo=await readLocation();
+  const cached=foregroundFix;
+  const age=cached?Date.now()-cached.at:Infinity;
+  const usable=cached&&document.visibilityState==='visible'&&age>=0&&age<=5000&&validateCheckIn(cached.reading,eligible).status==='allowed';
+  const geo=usable?cached.reading:await readLocation();
   const decision=validateCheckIn(geo,eligible);
   if(decision.status!=='allowed'||!decision.site)throw new Error(decision.note);
   const siteId=decision.site.id;
