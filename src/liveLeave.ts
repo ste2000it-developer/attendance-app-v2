@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, getDoc, getDocFromServer, onSnapshot, query, runTransaction, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
+import { collection, doc, getDoc, onSnapshot, query, runTransaction, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
 import { db } from './liveAccount';
 import { firebaseApp } from './firebase';
 import { deleteObject, getBlob, getStorage, ref, uploadBytes } from 'firebase/storage';
@@ -50,7 +50,7 @@ export async function submitLeave(uid:string,request:Omit<LeaveRequest,'employee
   }catch(e){
     if(uploaded){
       // Never delete an attachment after an ambiguous successful submission.
-      try{const confirmed=await getDocFromServer(row);if(confirmed.exists())return;await deleteObject(object);}catch{/* orphan cleanup requires administrator */}
+      try{await deleteObject(object);}catch{/* Rules refuse deletion of linked files; orphan cleanup may require administrator. */}
     }
     throw e;
   }
