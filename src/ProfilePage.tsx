@@ -54,37 +54,21 @@ export default function ProfilePage({
 
       <section className="profile-hero" aria-label="บัญชีผู้ใช้งาน">
         <div className="profile-hero__top">
-          <span className="profile-hero__eyebrow">EMPLOYEE PROFILE</span>
-          <span className="profile-hero__hint">Google Authentication</span>
+          <strong>S.TUNTIVIVAT ENGINEERING 2000</strong>
+          <span>EMPLOYEE PROFILE</span>
         </div>
         <div className="profile-hero__body">
-          <span className="profile-hero__avatar" aria-hidden="true">
-            <UserRound size={39} strokeWidth={1.55} />
-          </span>
+          <span className="profile-hero__avatar" aria-hidden="true"><UserRound size={42} strokeWidth={1.6}/></span>
           <div className="profile-hero__identity">
             <h2>{account ? [account.firstName, account.lastName].filter(Boolean).join(' ') : authUser?.displayName || 'ข้อมูลพนักงาน'}</h2>
-            <p>{authUser?.email || 'เข้าสู่ระบบด้วย Google เพื่อยืนยันตัวตน'}</p>
+            <p>{account?.code ? 'รหัสพนักงาน '+account.code : 'บัญชีพนักงาน'}</p>
+            <p className="profile-hero__email">{authUser?.email || 'ยังไม่ได้เข้าสู่ระบบ'}</p>
           </div>
         </div>
-        <div className="profile-hero__status">
-          <span className="profile-hero__status-dot" aria-hidden="true" />
-          {!authReady ? 'กำลังตรวจสอบบัญชี Google'
-            : authUser ? (account ? 'บัญชีพนักงานเชื่อมแล้ว' : 'ยืนยันตัวตนแล้ว · ยังไม่ได้ผูกสิทธิ์พนักงาน')
-              : 'ยังไม่ได้เข้าสู่ระบบ'}
+        <div className="profile-hero__status" role="status">
+          <span className={'profile-hero__status-dot'+(account&&authUser?' is-connected':'')} aria-hidden="true"/>
+          {!authReady?'กำลังตรวจสอบบัญชี':authUser?(account?'บัญชีพร้อมใช้งาน':'ยืนยันบัญชี Google แล้ว'):'ยังไม่ได้เข้าสู่ระบบ'}
         </div>
-      </section>
-
-      <section className="profile-google-auth" aria-label="เชื่อมบัญชี Google">
-        <button type="button" className="profile-google-auth__button"
-          onClick={authUser ? onGoogleSignOut : onGoogleSignIn}
-          disabled={!authReady || authBusy}>
-          {authUser ? <LogOut size={19} aria-hidden="true" /> : <LogIn size={19} aria-hidden="true" />}
-          {authBusy ? 'กำลังดำเนินการ...' : authUser ? 'ออกจากระบบ Google' : 'เข้าสู่ระบบด้วย Google'}
-        </button>
-        <p>{authUser
-          ? (account ? 'ข้อมูลพนักงานเชื่อมกับ Firebase แล้ว' : 'เชื่อม Google สำเร็จแล้ว แต่ยังไม่เปิดสิทธิ์เข้าถึงข้อมูลพนักงานจริง')
-          : 'ทดสอบ Google Login ได้ โดยยังไม่มีการตอกบัตรหรือบันทึกข้อมูลจริง'}</p>
-        {authError && <p className="profile-google-auth__error" role="alert">{authError}</p>}
       </section>
 
       <section className="profile-section" aria-labelledby="profile-personal-title">
@@ -123,7 +107,7 @@ export default function ProfilePage({
             <span className="profile-shortcut__icon"><CalendarDays size={21} strokeWidth={1.8} aria-hidden="true" /></span>
             <span className="profile-shortcut__body">
               <strong>ประวัติการทำงาน</strong>
-              <small>ดูข้อมูลการเข้างานและออกงาน</small>
+              <small>ดูเวลาเข้างานและเลิกงาน</small>
             </span>
             <ChevronRight size={19} aria-hidden="true" />
           </button>
@@ -140,6 +124,19 @@ export default function ProfilePage({
       </section>
       {account?.role==='dev'&&showSites&&<DevSitesSheet onDismiss={()=>setShowSites(false)}/>}
       {account&&authUser&&<section className="profile-section" aria-label="การแจ้งเตือน"><div className="profile-section__heading"><div className="profile-section__title"><Bell size={19}/><h2>การแจ้งเตือน</h2></div></div><div className="profile-details"><div className="profile-details__row"><span>Push Notification</span><strong>{pushOn?'เปิดบนอุปกรณ์นี้':'ปิด'}</strong></div><button type="button" className="profile-google-auth__button" disabled={pushBusy} onClick={()=>void changePush()}>{pushBusy?'กำลังดำเนินการ...':pushOn?'ปิดการแจ้งเตือน':'เปิดการแจ้งเตือน'}</button>{pushOn&&<button type="button" className="profile-google-auth__button" style={{marginTop:8}} disabled={pushBusy} onClick={()=>void changePush(true)}>ทดสอบการแจ้งเตือน</button>}<p style={{fontSize:12,lineHeight:1.5}} role="status">{pushNote||'แจ้งเตือนตอกบัตรและงานที่ได้รับมอบหมาย · iPhone/iPad ให้เพิ่มแอปบนหน้าจอโฮมก่อน'}</p></div></section>}
+      <section className="profile-google-auth" aria-label="เชื่อมบัญชี Google">
+        <button type="button" className="profile-google-auth__button"
+          onClick={authUser ? onGoogleSignOut : onGoogleSignIn}
+          disabled={!authReady || authBusy}>
+          {authUser ? <LogOut size={19} aria-hidden="true" /> : <LogIn size={19} aria-hidden="true" />}
+          {authBusy ? 'กำลังดำเนินการ...' : authUser ? 'ออกจากระบบ' : 'เข้าสู่ระบบด้วย Google'}
+        </button>
+        <p>{authUser
+          ? (account ? 'เข้าสู่ระบบด้วยบัญชี Google' : 'เชื่อม Google สำเร็จแล้ว แต่ยังไม่เปิดสิทธิ์เข้าถึงข้อมูลพนักงานจริง')
+          : 'ทดสอบ Google Login ได้ โดยยังไม่มีการตอกบัตรหรือบันทึกข้อมูลจริง'}</p>
+        {authError && <p className="profile-google-auth__error" role="alert">{authError}</p>}
+      </section>
+
       <div className="profile-security">
         <ShieldCheck size={19} strokeWidth={1.8} aria-hidden="true" />
         <div>
