@@ -413,7 +413,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
         ) : activeTab === 'history' ? (
           <HistoryPage onBack={() => setActiveTab('home')} account={account} uid={authUser?.uid} records={live.records} loading={!!account&&!live.ready} error={live.error}/>
         ) : activeTab === 'leave' ? (
-          <LeavePage now={now} onBack={() => setActiveTab('home')} />
+          <LeavePage now={now} onBack={() => setActiveTab('home')} live={!!account} uid={authUser?.uid}/>
         ) : (
           <ProfilePage
             onBack={() => setActiveTab('home')}
