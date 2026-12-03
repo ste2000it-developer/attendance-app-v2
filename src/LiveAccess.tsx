@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import { collection, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { db, bangkokYear, scheduleNames, type LiveAccount } from './liveAccount';
+import { db, bangkokYear, type LiveAccount } from './liveAccount';
+import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
 import { readCompanyHolidays } from './companyCalendar';
 import App from './App';
 import './live-access.css';
@@ -13,7 +14,7 @@ function fields(data: FormData) {
   return { firstName: field(data, 'firstName'), lastName: field(data, 'lastName'),
     nickname: field(data, 'nickname'), department: field(data, 'department'),
     position: field(data, 'position'), startDate: field(data, 'startDate'),
-    workPattern: field(data, 'workPattern'), scheduleType: field(data, 'scheduleType') };
+    workPattern: field(data, 'workPattern'), scheduleType: 'byJob' };
 }
 function errorMessage(error: unknown) {
   const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
@@ -27,9 +28,9 @@ function ProfileFields({ account }: { account?: LiveAccount }) {
     <label>ชื่อเล่น<input name="nickname" maxLength={100} defaultValue={account?.nickname ?? ''}/></label>
     <label>แผนก<input name="department" required maxLength={100} defaultValue={account?.department ?? ''}/></label>
     <label>ตำแหน่ง<input name="position" required maxLength={100} defaultValue={account?.position ?? ''}/></label>
-    <label>วันที่เริ่มงาน<input name="startDate" required type="date" defaultValue={account?.startDate ?? ''}/></label>
-    <label>ลักษณะงาน<select name="workPattern" defaultValue={account?.workPattern ?? 'office'}><option value="office">สำนักงาน</option><option value="field">ภาคสนาม</option></select></label>
-    <label>ตารางงาน<select name="scheduleType" defaultValue={account?.scheduleType ?? 'byJob'}>{Object.entries(scheduleNames).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+    <label>วันที่เริ่มงาน<AttendanceDate name="startDate" required defaultValue={account?.startDate ?? ''} aria-label="วันที่เริ่มงาน"/></label>
+    <label>ลักษณะงาน<AttendanceSelect name="workPattern" defaultValue={account?.workPattern ?? 'office'}><option value="office">สำนักงาน</option><option value="field">ภาคสนาม</option></AttendanceSelect></label>
+    <div className="live-fixed-hours"><strong>เวลาทำงาน</strong><span>08:00–17:00 น.</span></div>
   </div>;
 }
 function Admin({ user, onSignOut, authBusy }: Props) {
@@ -76,8 +77,8 @@ function Admin({ user, onSignOut, authBusy }: Props) {
     <section className="live-panel"><h2>พนักงาน</h2><p>บัญชีที่สมัครเองผ่าน Google · ข้อมูลจริงจาก Firebase</p>
       <input aria-label="ค้นหาพนักงาน" placeholder="ค้นหาพนักงาน" value={query} onChange={e=>setQuery(e.target.value)}/>
       {loadError ? <p role="alert">{loadError}</p> : !loaded ? <p>กำลังโหลดข้อมูล...</p> : !filtered.length ? <p>ยังไม่พบพนักงาน</p> :
-        <div className="live-table"><table><thead><tr><th>ชื่อ / บัญชี</th><th>แผนก</th><th>ตารางงาน</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>
-        {filtered.map(r=><tr key={r.uid}><td><strong>{r.firstName} {r.lastName}</strong><small>{r.code || 'ยังไม่มีรหัส'} · {r.email}</small></td><td>{r.department}</td><td>{r.scheduleType ? scheduleNames[r.scheduleType] : '—'}</td><td>{r.active?'ใช้งาน':'ระงับ'}</td>
+        <div className="live-table"><table><thead><tr><th>ชื่อ / บัญชี</th><th>แผนก</th><th>เวลาทำงาน</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>
+        {filtered.map(r=><tr key={r.uid}><td><strong>{r.firstName} {r.lastName}</strong><small>{r.code || 'ยังไม่มีรหัส'} · {r.email}</small></td><td>{r.department}</td><td>08:00–17:00</td><td>{r.active?'ใช้งาน':'ระงับ'}</td>
           <td><button type="button" disabled={busy} onClick={()=>setEditing(r)}>แก้ไข</button> <button type="button" disabled={busy} onClick={()=>void perform(async()=>{await updateDoc(doc(db,'users',r.uid),{active:!r.active});setNotice('เปลี่ยนสถานะแล้ว');})}>{r.active?'ระงับ':'เปิดใช้'}</button></td></tr>)}
         </tbody></table></div>}
     </section>
