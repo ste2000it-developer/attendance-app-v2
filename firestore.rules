@@ -220,6 +220,31 @@ service cloud.firestore {
         && request.resource.data.hrReviewedBy == request.auth.uid;
       allow delete: if false;
     }
+    function leaveValid(d) {
+      return d.keys().hasOnly(['employeeId','type','startDate','endDate','portion','reason','status','startAt','endAt','createdAt'])
+        && d.type in ['ลาพักร้อนประจำปี','ลาป่วย','ลาเพื่อฝึกอบรม/พัฒนาความรู้','ลารับราชการทหาร','ลาอุปสมบท','ลาคลอด','ลาเพื่อทำหมัน','ลากิจโดยไม่รับค่าจ้าง','ลาฉุกเฉิน','อื่น ๆ']
+        && d.startAt is timestamp && d.endAt is timestamp
+        && bangkokDateOf(d.startAt) == d.startDate && bangkokDateOf(d.endAt) == d.endDate
+        && d.startAt <= d.endAt
+        && (d.startAt + duration.value(7,'h')).hours() == 0 && (d.startAt + duration.value(7,'h')).minutes() == 0
+        && (d.endAt + duration.value(7,'h')).hours() == 0 && (d.endAt + duration.value(7,'h')).minutes() == 0
+        && d.portion in ['full','morning','afternoon']
+        && (d.portion == 'full' || d.startDate == d.endDate)
+        && textField(d.reason,0,1000)
+        && (!(d.type in ['ลาฉุกเฉิน','อื่น ๆ']) || d.reason.size() > 0)
+        && (d.type in ['ลาป่วย','ลาฉุกเฉิน','อื่น ๆ'] || d.startAt > request.time && d.startDate != bangkokDate())
+        && d.status == 'pending' && d.createdAt == request.time;
+    }
+    match /leaveRequests/{id} {
+      allow read: if isAdmin() || (employeeOwner(request.auth.uid) && resource.data.employeeId == request.auth.uid);
+      allow create: if employeeOwner(request.auth.uid)
+        && request.resource.data.employeeId == request.auth.uid && leaveValid(request.resource.data);
+      allow update: if isAdmin() && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy'])
+        && request.resource.data.status in ['approved','rejected']
+        && request.resource.data.reviewedAt == request.time && request.resource.data.reviewedBy == request.auth.uid;
+      allow delete: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
