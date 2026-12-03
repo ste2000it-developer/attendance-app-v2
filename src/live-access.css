@@ -13,3 +13,5 @@
 .live-date-list{display:flex;gap:6px;flex-wrap:wrap;max-height:180px;overflow:auto}.live-date-list span{background:#eef3f5;padding:5px 9px;border-radius:6px}.live-calendar-draft{margin-top:14px;border-top:1px solid #dce5e9;padding-top:14px}
 .live-notice{color:#076859}.live-muted{color:#526c78;max-width:1100px;margin:auto!important}
 @media(max-width:520px){.live-access{padding:12px}.live-panel{padding:14px}.live-fields{grid-template-columns:1fr}.live-top{align-items:flex-start}.live-top h1{font-size:21px}}
+
+.live-fixed-hours{display:flex;flex-direction:column;gap:5px;font-size:15px;min-width:0}.live-fixed-hours span{display:flex;align-items:center;min-height:44px;padding:8px 12px;border-radius:10px;background:#edf6f3;color:#006f62;font-weight:700;box-sizing:border-box}
