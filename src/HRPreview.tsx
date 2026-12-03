@@ -12,6 +12,8 @@ import {
 import './hr-preview.css';
 import './hr-redesign.css';
 import { exportLeaveA5 } from './exportLeaveExcel';
+import { getAuth } from 'firebase/auth';
+import { countLeaveForExport, reviewLeave, useLiveLeaves } from './liveLeave';
 import { validateEmployeeIdentity } from './domain/employeeIdentity';
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
 import { LiveSitesPanel, LivePunchReport } from './LiveAttendanceAdmin';
@@ -94,6 +96,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
     setTab(next);
     if (next === 'schedules' && selected && !selected.active) setSelectedEmployee('');
     setNotice('');
+    setLeaveConfirm(null);
     closeEmployeeForm();
     setShowShiftForm(false);
     setShowHolidayForm(false);
@@ -107,7 +110,20 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   const [employeeMissing,setEmployeeMissing]=useState<string[]>([]);
   const [shifts, setShifts] = useState<{ employeeId: string; shift: DayShift }[]>([]);
   const [holidays, setHolidays] = useState<string[]>([]);
-  const [leaves, setLeaves] = useState<DemoLeave[]>([]);
+  const [demoLeaves, setLeaves] = useState<DemoLeave[]>([]);
+  const liveLeaves=useLiveLeaves(!!live);
+  const leaves=live?liveLeaves.rows:demoLeaves;
+  const [leaveBusy,setLeaveBusy]=useState(false);
+  const [leaveConfirm,setLeaveConfirm]=useState<{id:string;status:'approved'|'rejected'}|null>(null);
+  const applyLeaveReview=async()=>{
+    if(!leaveConfirm||leaveBusy)return;
+    const current=getAuth().currentUser;
+    if(!current){setNotice('กรุณาเข้าสู่ระบบใหม่');return;}
+    setLeaveBusy(true);
+    try{await reviewLeave(leaveConfirm.id,current.uid,leaveConfirm.status);setLeaveConfirm(null);setNotice('บันทึกผลการพิจารณาแล้ว');}
+    catch(e){setNotice(e instanceof Error?e.message:'ไม่สามารถบันทึกผลการพิจารณา');}
+    finally{setLeaveBusy(false);}
+  };
   const [punches, setPunches] = useState<AttendanceRecord[]>([]);
   const [lateExemptions, setLateExemptions] = useState<Record<string, string>>({});
   const [editingExemptionId, setEditingExemptionId] = useState<string | null>(null);
@@ -242,10 +258,15 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
     const employee = employees.find(x => x.id === request.employeeId);
     if (!employee) { setNotice('ไม่พบพนักงานสำหรับใบลานี้'); return; }
     try {
-      const count = leaveDays(request, employee.workPattern, holidaySet,
-        new Map(shifts.filter(s => s.employeeId === employee.id).map(s => [s.shift.date, s.shift])));
-      await exportLeaveA5(request, employee.firstName + ' ' + employee.lastName, employee.code, count);
-      setNotice('สร้างไฟล์ Excel ใบลา A5 จากข้อมูลทดลองเรียบร้อยแล้ว');
+      if(live){
+        const result=await countLeaveForExport(request,employee.workPattern);
+        await exportLeaveA5(request,employee.firstName+' '+employee.lastName,employee.code,result.days,result.complete);
+        setNotice(result.complete?'ส่งออกใบลา Excel A5 แล้ว':'ส่งออก Excel A5 แล้ว · จำนวนวันลาเบื้องต้น ยังไม่หักวันหยุดบริษัทครบ');
+      }else{
+        const count=leaveDays(request,employee.workPattern,holidaySet,new Map(shifts.filter(s=>s.employeeId===employee.id).map(s=>[s.shift.date,s.shift])));
+        await exportLeaveA5(request,employee.firstName+' '+employee.lastName,employee.code,count);
+        setNotice('สร้างไฟล์ Excel ใบลา A5 จากข้อมูลทดลองเรียบร้อยแล้ว');
+      }
     } catch (error) {
       setNotice(error instanceof Error ? 'ส่งออก Excel ไม่สำเร็จ: ' + error.message : 'ส่งออก Excel ไม่สำเร็จ');
     }
@@ -309,7 +330,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         </header>
         <div className="hr-demo-banner" role="status">
           <Info size={19} />
-          <span>{live?'ข้อมูลพนักงานและตอกบัตรเชื่อม Firebase · การลา สรุป OT และปฏิทินยังไม่เปิดใช้งานจริง':'พื้นที่ทดลองเท่านั้น — ข้อมูลที่กรอกจะหายเมื่อรีเฟรช ไม่มีการบันทึกเข้าระบบบริษัท'}</span>
+          <span>{live?'ข้อมูลพนักงาน ตอกบัตร และการลาเชื่อม Firebase · สรุป OT และปฏิทินยังไม่เปิดใช้งานจริง':'พื้นที่ทดลองเท่านั้น — ข้อมูลที่กรอกจะหายเมื่อรีเฟรช ไม่มีการบันทึกเข้าระบบบริษัท'}</span>
         </div>
         <nav className="hr-mobile-tabs" aria-label="เมนูจัดการ">
           {[...primaryTabs, ...setupTabs].map(key => {
@@ -348,7 +369,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               <button type="button" onClick={() => { setLeaveFilter('pending'); navigate('leave'); }}>
                 <span className="hr-task-icon hr-task-icon--warm"><ClipboardList size={22} /></span>
                 <span><strong>ตรวจคำขอลา</strong>
-                  <small>{live?'ยังไม่เชื่อมข้อมูล':pendingCount > 0 ? pendingCount + ' คำขอรออนุมัติ' : 'ยังไม่มีคำขอรออนุมัติ'}</small></span>
+                  <small>{live&&(!liveLeaves.ready||liveLeaves.error)?'ยังไม่พร้อมโหลดข้อมูล':pendingCount > 0 ? pendingCount + ' คำขอรออนุมัติ' : 'ยังไม่มีคำขอรออนุมัติ'}</small></span>
                 <ChevronRight size={19} />
               </button>
               <button type="button" onClick={() => navigate('schedules')}>
@@ -369,7 +390,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
           <div className="hr-stats">
             <article><Users /><strong>{live&&(!live.loaded||live.error)?'—':employees.length}</strong><span>พนักงาน</span></article>
             
-            <article><ClipboardList /><strong>{live?'—':pendingCount}</strong><span>คำขอลารอตรวจ</span></article>
+            <article><ClipboardList /><strong>{live&&(!liveLeaves.ready||liveLeaves.error)?'—':pendingCount}</strong><span>คำขอลารอตรวจ</span></article>
             <article><Clock3 /><strong>{live?'—':punches.length}</strong><span>{live?'ดูเวลาในรายงาน':'รายการเวลา'}</span></article>
           </div>
           {!live&&<details className="hr-card hr-system-details">
@@ -475,7 +496,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         {live&&tab==='schedules'&&<section className="hr-card"><h3>เวลาทำงานประจำ</h3><div className="hr-detail-grid"><div><span>สำนักงาน</span><strong>จันทร์–ศุกร์</strong></div><div><span>ภาคสนาม</span><strong>จันทร์–เสาร์</strong></div><div><span>เวลางาน</span><strong>08:00–17:00</strong></div><div><span>เวลาเริ่ม OT</span><strong>19:00 น.</strong></div></div><p>วันหยุดบริษัทจะอัปเดตเมื่อเชื่อมปฏิทินแล้ว</p></section>}
         {live&&tab==='schedules'&&<LiveSitesPanel readOnly/>}
         {live&&tab==='reports'&&<LivePunchReport employees={employees}/>}
-        {live&&['holidays','leave'].includes(tab)&&<section className="hr-card hr-empty-state"><Info size={25}/><strong>{tab==='holidays'?'รอเชื่อมปฏิทินบริษัท':'ยังไม่เชื่อมข้อมูลจริง'}</strong><p>{tab==='holidays'?'พักการเชื่อม Google Calendar ไว้ก่อน':'ยังไม่เปิดให้บันทึกข้อมูลในส่วนนี้ เพื่อป้องกันการใช้ข้อมูลทดลองปะปนกับข้อมูลจริง'}</p></section>}
+        {live&&tab==='holidays'&&<section className="hr-card hr-empty-state"><Info size={25}/><strong>{tab==='holidays'?'รอเชื่อมปฏิทินบริษัท':'ยังไม่เชื่อมข้อมูลจริง'}</strong><p>{tab==='holidays'?'พักการเชื่อม Google Calendar ไว้ก่อน':'ยังไม่เปิดให้บันทึกข้อมูลในส่วนนี้ เพื่อป้องกันการใช้ข้อมูลทดลองปะปนกับข้อมูลจริง'}</p></section>}
         {!live&&tab === 'schedules' && <>
           <section className="hr-card hr-step-card">
             <div className="hr-card-heading">
@@ -576,13 +597,11 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
           </section>}
           <p className="hr-helper-note">ปฏิทินบริษัทจาก Google Calendar ยังไม่ได้เชื่อมต่อ — รายการนี้เป็นข้อมูลทดลองเท่านั้น</p>
         </>}
-        {!live&&tab === 'leave' && <>
+        {tab === 'leave' && <>
           {!showLeaveForm && <section className="hr-card hr-list-card">
             <div className="hr-card-heading hr-card-heading--actions">
               <div><h3>จัดการคำขอลา</h3><p>ตรวจใบลาที่รออนุมัติก่อน แล้วค่อยดูรายการย้อนหลัง</p></div>
-              <button type="button" className="hr-secondary" onClick={() => setShowLeaveForm(true)}>
-                <Plus size={18} /> สร้างใบลาทดลอง
-              </button>
+              {!live&&<button type="button" className="hr-secondary" onClick={() => setShowLeaveForm(true)}><Plus size={18} /> สร้างใบลาทดลอง</button>}
             </div>
             <div className="hr-filter-tabs" role="group" aria-label="กรองสถานะใบลา">
               <button type="button" className={leaveFilter === 'pending' ? 'active' : ''}
@@ -594,9 +613,11 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
                 ทั้งหมด <span>{leaves.length}</span>
               </button>
             </div>
-            {!filteredLeaves.length ? <div className="hr-empty-state hr-empty-state--large">
+            {live&&<p className="hr-helper-note">จำนวนวันลาใน Excel จะระบุว่าเป็นเบื้องต้นหากยังไม่มีปฏิทินวันหยุดบริษัทครบ</p>}
+            {live&&leaveConfirm&&<div className="hr-employee-note" role="group" aria-label="ยืนยันผลการพิจารณา"><div><strong>{leaveConfirm.status==='approved'?'ยืนยันอนุมัติใบลา':'ยืนยันไม่อนุมัติใบลา'}</strong><p>ตรวจสอบรายละเอียดก่อนยืนยัน ผลการพิจารณาจะส่งถึงพนักงาน</p><div className="hr-inline-actions"><button className="hr-secondary" type="button" disabled={leaveBusy} onClick={()=>setLeaveConfirm(null)}>ยกเลิก</button><button className="hr-primary" type="button" disabled={leaveBusy} onClick={()=>void applyLeaveReview()}>{leaveBusy?'กำลังบันทึก...':'ยืนยัน'}</button></div></div></div>}
+            {live&&liveLeaves.error?<p role="alert">{liveLeaves.error}</p>:live&&!liveLeaves.ready?<p role="status">กำลังโหลดคำขอลา...</p>:!filteredLeaves.length ? <div className="hr-empty-state hr-empty-state--large">
               <ClipboardList size={30} />
-              <strong>{leaveFilter === 'pending' ? 'ไม่มีใบลาที่รออนุมัติ' : 'ยังไม่มีคำขอลาทดลอง'}</strong>
+              <strong>{leaveFilter === 'pending' ? 'ไม่มีใบลาที่รออนุมัติ' : live?'ยังไม่มีคำขอลา':'ยังไม่มีคำขอลาทดลอง'}</strong>
               <p>{leaveFilter === 'pending' ? 'คำขอที่อนุมัติแล้วอยู่ในแท็บทั้งหมด' :
                 'เมื่อมีคำขอลา รายการจะแสดงที่นี่เพื่อให้ตรวจสอบได้'}</p>
               {leaveFilter === 'pending' && leaves.length > 0 &&
@@ -605,7 +626,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               <table><thead><tr><th>พนักงาน</th><th>ประเภท</th><th>ช่วงวันที่</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
                 <tbody>{filteredLeaves.map(request => <tr key={request.id}>
                   <td><strong className="hr-table-main">{selectedName(request.employeeId)}</strong></td>
-                  <td>{request.type}</td>
+                  <td>{request.type}{request.reason&&<small style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{request.reason}</small>}</td>
                   <td>{prettyDate(request.startDate)} – {prettyDate(request.endDate)}
                     <small>{request.portion === 'full' ? 'เต็มวัน' : request.portion === 'morning' ? 'ครึ่งวันเช้า' : 'ครึ่งวันบ่าย'}</small>
                   </td>
@@ -615,12 +636,12 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
                   <td className="hr-table-actions">
                     {request.status === 'pending' && <>
                       <button type="button" className="hr-text-button hr-text-button--approve"
-                        onClick={() => setLeaves(prev => prev.map(item => item.id === request.id
+                        disabled={leaveBusy} onClick={() => live?setLeaveConfirm({id:request.id,status:'approved'}):setLeaves(prev => prev.map(item => item.id === request.id
                           ? { ...item, status: 'approved', reviewedAt: new Date().toISOString() } : item))}>
                         <CheckCircle2 size={15} /> อนุมัติ
                       </button>
                       <button type="button" className="hr-text-button hr-text-button--reject"
-                        onClick={() => setLeaves(prev => prev.map(item => item.id === request.id
+                        disabled={leaveBusy} onClick={() => live?setLeaveConfirm({id:request.id,status:'rejected'}):setLeaves(prev => prev.map(item => item.id === request.id
                           ? { ...item, status: 'rejected', reviewedAt: new Date().toISOString() } : item))}>
                         ไม่อนุมัติ
                       </button>
@@ -633,7 +654,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               </table>
             </div>}
           </section>}
-          {showLeaveForm && <section className="hr-card hr-edit-panel">
+          {!live&&showLeaveForm && <section className="hr-card hr-edit-panel">
             <div className="hr-card-heading hr-card-heading--actions">
               <div><h3>สร้างใบลาทดลอง</h3><p>ใช้สำหรับตรวจหน้าจอการอนุมัติ — ไม่ส่งคำขอจริง</p></div>
               <button type="button" className="hr-icon-button" aria-label="ปิดฟอร์มสร้างใบลา"
