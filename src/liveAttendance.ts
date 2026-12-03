@@ -31,7 +31,7 @@ export function useAttendance(uid:string|undefined){
     if(!uid)return;
     const fail=()=>setError('ไม่สามารถโหลดข้อมูลเวลาได้ กรุณาตรวจสอบการเชื่อมต่อและสิทธิ์');
     const stop=onSnapshot(collection(db,'attendance',uid,'days'),snap=>{
-      setRecords(snap.docs.flatMap(d=>{const v=d.data() as PunchData;if(!v.checkIn?.toDate)return [];return [{id:d.id,employeeId:uid,date:d.id,checkIn:v.checkIn.toDate().toISOString(),checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId}];}));
+      setRecords(snap.docs.filter(d=>!d.metadata.hasPendingWrites).flatMap(d=>{const v=d.data() as PunchData;if(!v.checkIn?.toDate)return [];return [{id:d.id,employeeId:uid,date:d.id,checkIn:v.checkIn.toDate().toISOString(),checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId}];}));
       setRecordsReady(true);
     },fail);
     const stopState=onSnapshot(doc(db,'attendanceState',uid),snap=>{setState(snap.exists()?snap.data() as State:null);setStateReady(true);},fail);
