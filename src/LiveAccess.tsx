@@ -1,13 +1,21 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type { User } from 'firebase/auth';
 import { collection, deleteField, doc, onSnapshot, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db, type LiveAccount } from './liveAccount';
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
-import HRPreview, { type DemoEmployee } from './HRPreview';
+import type { DemoEmployee } from './HRPreview';
 import App from './App';
 import './live-access.css';
 
+const HRPreview=lazy(()=>import('./HRPreview'));
 type Props = { user: User; onSignOut: () => void; authBusy: boolean };
+function AccessLoading({title,detail,overlay=false}:{title:string;detail:string;overlay?:boolean}){
+  const dialogRef=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{const el=dialogRef.current;if(overlay&&el&&!el.open)el.showModal();return()=>{if(el?.open)el.close();};},[overlay]);
+  const content=<div className="live-loading-content" role="status" aria-live="polite"><span className="live-loading-spinner" aria-hidden="true"/><strong>{title}</strong><p>{detail}</p></div>;
+  return overlay?createPortal(<dialog ref={dialogRef} className="live-loading-dialog" aria-label={title} onCancel={e=>e.preventDefault()}>{content}</dialog>,document.body):content;
+}
 function field(data: FormData, key: string) { return String(data.get(key) ?? '').trim(); }
 const normalizeCode=(value:string)=>value.trim().toUpperCase();
 const validCode=(value:string)=>/^[A-Z0-9_-]{1,50}$/.test(value);
@@ -105,7 +113,7 @@ function Admin({user,onSignOut,authBusy}:Props){
       tx.update(ref,{code,firstName:employee.firstName,lastName:employee.lastName,nickname:employee.nickname??'',department:employee.department,position:employee.position,startDate:employee.startDate,workPattern:employee.workPattern,...('scheduleType' in old.data()?{scheduleType:deleteField()}: {})});
     });
   };
-  return <HRPreview live={{employees,loaded,error,email:user.email??'',busy:authBusy,signOut:onSignOut,save,setActive:(uid,active)=>updateDoc(doc(db,'users',uid),{active})}}/>;
+  return <Suspense fallback={<main className="live-access"><section className="live-panel"><AccessLoading title="กำลังเปิดระบบ Admin" detail="กำลังโหลดหน้าจอจัดการ"/></section></main>}><HRPreview live={{employees,loaded,error,email:user.email??'',busy:authBusy,signOut:onSignOut,save,setActive:(uid,active)=>updateDoc(doc(db,'users',uid),{active})}}/></Suspense>;
 }
 export default function LiveAccess({user,onSignOut,authBusy}:Props) {
   const [account,setAccount]=useState<LiveAccount|null>(null);
@@ -114,14 +122,23 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
   const [saveError,setSaveError]=useState('');
   const validation=useProfileErrors();
   const [saving,setSaving]=useState(false);
+  const [stage,setStage]=useState('');
+  const [slow,setSlow]=useState(false);
+  const saveLock=useRef(false);
   const [retry,setRetry]=useState(0);
   useEffect(()=>{
     setReady(false);setError('');
-    return onSnapshot(doc(db,'users',user.uid),snapshot=>{
+    let confirmed=false;
+    const timer=window.setTimeout(()=>{if(!confirmed){setError('ยังไม่สามารถตรวจสอบบัญชีกับเซิร์ฟเวอร์ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');setReady(true);}},15000);
+    const stop=onSnapshot(doc(db,'users',user.uid),{includeMetadataChanges:true},snapshot=>{
+      if(snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites)return;
+      confirmed=true;window.clearTimeout(timer);
       setAccount(snapshot.exists()?snapshot.data() as LiveAccount:null);
       setReady(true);setError('');
-    },e=>{setError(errorMessage(e));setReady(true);});
+    },e=>{confirmed=true;window.clearTimeout(timer);setError(errorMessage(e));setReady(true);});
+    return()=>{window.clearTimeout(timer);stop();};
   },[user.uid,retry]);
+  useEffect(()=>{if(!saving){setSlow(false);return;}const timer=window.setTimeout(()=>setSlow(true),7000);return()=>window.clearTimeout(timer);},[saving]);
   useEffect(()=>{
     if(!ready || error || !account?.active || !('scheduleType' in account))return;
     // Remove only the obsolete field from an existing account; never rewrite the profile.
@@ -132,33 +149,40 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
   if(ready && !error && account?.active===true && (account.role==='employee'||account.role==='dev') && !missingCode) return <App account={account}/>;
   const submit=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
-    if(saving||!user.email||!user.emailVerified) return;
+    if(saveLock.current||!user.email||!user.emailVerified) return;
     setSaveError('');
     if(!validateProfile(event.currentTarget,validation.setErrors,missingCode))return;
     const values=fields(new FormData(event.currentTarget));
-    setSaving(true);setSaveError('');
+    saveLock.current=true;setSaving(true);setStage('กำลังตรวจสอบบัญชี');setSaveError('');
     try{
-      await runTransaction(db,async tx=>{
+      const confirmed=await runTransaction(db,async tx=>{
         const ref=doc(db,'users',user.uid);
         const old=await tx.get(ref);
-        if(old.exists() && (!['employee','dev'].includes(old.data().role)||old.data().active!==true||old.data().code))return;
+        if(old.exists() && (!['employee','dev'].includes(old.data().role)||old.data().active!==true||old.data().code))return old.data() as LiveAccount;
+        setStage('กำลังตรวจสอบรหัสพนักงาน');
         const codeRef=doc(db,'employeeCodes',values.code);
         let claim;
         try { claim=await tx.get(codeRef); }
         catch { throw new Error('ตรวจสอบรหัสไม่ได้: รหัสอาจถูกใช้งานแล้ว หรือยังไม่ได้ Publish Rules ใหม่'); }
         if(claim.exists()&&claim.data().uid!==user.uid)throw new Error('รหัสพนักงานนี้ถูกใช้งานแล้ว');
         if(!claim.exists())tx.set(codeRef,{uid:user.uid});
-        if(old.exists())tx.update(ref,{code:values.code});
-        else tx.set(ref,{...values,role:'employee',active:true,email:user.email,createdAt:serverTimestamp()});
+        setStage('กำลังบันทึกข้อมูลพนักงาน');
+        if(old.exists()){tx.update(ref,{code:values.code});return {...old.data(),code:values.code} as LiveAccount;}
+        const profile={...values,role:'employee' as const,active:true,email:user.email??'',workPattern:values.workPattern==='field'?'field' as const:'office' as const};
+        tx.set(ref,{...profile,createdAt:serverTimestamp()});return profile;
       });
-    }catch(e){setSaveError(errorMessage(e));}finally{setSaving(false);}
+      setStage('บันทึกสำเร็จ กำลังเข้าสู่ระบบ');
+      // Transaction is confirmed; do not wait for another listener round trip.
+      setAccount(confirmed);setReady(true);setError('');
+    }catch(e){setSaveError(errorMessage(e));}finally{saveLock.current=false;setSaving(false);}
   };
   return <main className="live-access"><section className="live-panel live-register">
     <h1>Attendance</h1><p>{user.email}</p>
-    {!ready ? <p role="status">กำลังตรวจสอบข้อมูล...</p> : error ? <><p className="login-error" role="alert">{error}</p><button type="button" onClick={()=>setRetry(x=>x+1)}>ลองใหม่</button></> :
+    {!ready ? <AccessLoading title="กำลังตรวจสอบบัญชี" detail="กำลังเชื่อมต่อ Firebase เพื่อโหลดข้อมูลพนักงาน"/> : error ? <><p className="login-error" role="alert">{error}</p><button type="button" onClick={()=>setRetry(x=>x+1)}>ลองใหม่</button></> :
       account && !missingCode ? <p role="status">บัญชีนี้ถูกระงับหรือข้อมูลสิทธิ์ไม่ถูกต้อง กรุณาติดต่อแอดมิน</p> :
       !user.emailVerified ? <p>กรุณาใช้บัญชี Google ที่ยืนยันอีเมลแล้ว</p> :
       <form noValidate onSubmit={submit}><h2>{missingCode?'กรอกรหัสพนักงาน':'กรอกข้อมูลครั้งแรก'}</h2><p>{missingCode?'กรอกรหัสพนักงานเพื่อใช้งานบัญชีเดิม ข้อมูลอื่นยังอยู่ครบ':'กรอกข้อมูลแล้วเข้าใช้งานได้ทันที ไม่ต้องรออนุมัติ'}</p><ProfileWarning errors={validation.errors}/>{missingCode?<CodeField errors={validation.errors} onClear={validation.clear}/>:<ProfileFields errors={validation.errors} onClear={validation.clear}/>}{saveError&&<p className="login-error" role="alert">{saveError}</p>}<button type="submit" className="live-primary" disabled={saving}>{saving?'กำลังบันทึก...':'บันทึกและเข้าใช้งาน'}</button></form>}
     <button type="button" onClick={onSignOut} disabled={authBusy||saving}>ออกจากระบบ / เปลี่ยนบัญชี</button>
+    {saving&&<AccessLoading overlay title={stage||"กำลังบันทึกข้อมูล"} detail={slow?"การเชื่อมต่อใช้เวลานานกว่าปกติ ระบบยังดำเนินการอยู่ ไม่ต้องกดบันทึกซ้ำ":"กำลังเชื่อมต่อกับเซิร์ฟเวอร์ กรุณาอย่าปิดแอป"}/>}
   </section></main>;
 }
