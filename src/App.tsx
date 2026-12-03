@@ -218,7 +218,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
     // Pixel-art sky colors belong only to Home.
     // Other screens use a white system bar in light mode and the app's
     // dark background in night mode, regardless of the time-of-day sky.
-    const chromeColor = activeTab === 'home'
+    const chromeColor = activeTab === 'home' || activeTab === 'profile'
       ? '#efefef'
       : (period === 'night' ? '#0e233b' : '#ffffff');
     const visibleChromeColor = calendarOpen ? dimForCalendar(chromeColor) : chromeColor;
