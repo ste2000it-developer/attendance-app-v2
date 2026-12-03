@@ -55,13 +55,7 @@ const themeOptions = [
   { id: 'night', label: 'กลางคืน', Icon: Moon },
 ] as const;
 
-const dateFormatter = new Intl.DateTimeFormat('th-TH', {
-  timeZone: 'Asia/Bangkok',
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-});
+const dateFormatter = new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Bangkok',day:'2-digit',month:'2-digit',year:'numeric'});
 
 const timeFormatter = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Bangkok',
