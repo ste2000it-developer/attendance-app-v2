@@ -131,8 +131,9 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const checkOut=account?(shownRecord?.checkOut?timeFormatter.format(new Date(shownRecord.checkOut)):'--:--'):finished?'17:45':'--:--';
   const elapsed=shownRecord?.checkIn&&shownRecord.checkOut?Math.max(0,Math.floor((Date.parse(shownRecord.checkOut)-Date.parse(shownRecord.checkIn))/60000)):null;
   const workHours=account?(elapsed===null?'--':Math.floor(elapsed/60)+' ชม. '+elapsed%60+' นาที'):finished?'9 ชม. 13 นาที':active?'ตัวอย่าง':'--';
-  const cardTitle=punchBusy?'กำลังตรวจตำแหน่ง':finished?'ออกงานแล้ว':active?(account?'ออกงาน':'เข้างานแล้ว'):'เข้างาน';
-  const cardSubtitle=punchBusy?'กรุณาเปิด GPS':finished?'เมื่อ '+checkOut+' น.':active?(account?'แตะเพื่อบันทึกเวลาออก':'เมื่อ 08:32 น.'):'แตะเพื่อบันทึกเวลา';
+  const loadingPunch=!!account&&(!live.ready||!sites.ready)&&!live.error&&!sites.error;
+  const cardTitle=loadingPunch?'กำลังโหลดข้อมูล':punchBusy?'กำลังบันทึกเวลา':finished?'ออกงานแล้ว':active?(account?'ออกงาน':'เข้างานแล้ว'):'เข้างาน';
+  const cardSubtitle=loadingPunch?'กำลังตรวจสอบสถานะตอกบัตร':punchBusy?'กำลังตรวจ GPS และบันทึกข้อมูล':finished?'เมื่อ '+checkOut+' น.':active?(account?'แตะเพื่อบันทึกเวลาออก':'เมื่อ 08:32 น.'):'แตะเพื่อบันทึกเวลา';
   const statusLabel=account?(live.error||sites.error||(!live.ready||!sites.ready?'กำลังโหลดข้อมูล':finished?'สิ้นสุดการทำงานวันนี้':active?'กำลังทำงาน':'ยังไม่ได้เข้างาน')):finished?'สิ้นสุดการทำงานวันนี้ (สาธิต)':active?'กำลังทำงาน (สาธิต)':'ยังไม่ได้เชื่อมข้อมูลการลงเวลา';
   const clockText = timeFormatter.format(now);
   const [clockHours, clockMinutes] = clockText.split(':');
@@ -350,7 +351,8 @@ function App({ account }: { account?: LiveAccount } = {}) {
             type="button"
             className={'attendance-card attendance-card--' + state}
             onClick={()=>void openClockInfo()}
-            disabled={punchBusy}
+            disabled={punchBusy||loadingPunch}
+            aria-busy={punchBusy||loadingPunch}
             aria-label={cardTitle}
           >
             <span className="attendance-card__symbol" aria-hidden="true">
