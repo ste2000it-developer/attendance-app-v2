@@ -128,7 +128,6 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [modalExiting, setModalExiting] = useState(false);
   const [datePickerExiting, setDatePickerExiting] = useState(false);
-  const [dateMode, setDateMode] = useState<'single' | 'range'>('single');
   const [draftStart, setDraftStart] = useState<string | null>(null);
   const [draftEnd, setDraftEnd] = useState<string | null>(null);
   const [pickerMonth, setPickerMonth] = useState(() => new Date(today + 'T12:00:00Z'));
@@ -263,38 +262,31 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
   const openRangePicker = (trigger: HTMLButtonElement) => {
     dateTriggerRef.current = trigger;
     setTypeOpen(false);
-    setDateMode(start && end && start !== end ? 'range' : 'single');
     setDraftStart(start || null);
     setDraftEnd(end || null);
     setPickerMonth(new Date((start || today) + 'T12:00:00Z'));
     setDatePickerExiting(false);
     setDatePickerOpen(true);
   };
-  const changeDateMode = (mode: 'single' | 'range') => {
-    if (mode === dateMode) return;
-    setDateMode(mode);
-    if (mode === 'range') setDuration('full');
-    setDraftStart(null);
-    setDraftEnd(null);
-  };
   const selectRangeDate = (iso: string) => {
-    if (dateMode === 'single') {
-      setDraftStart(iso);
-      setDraftEnd(iso);
-      return;
-    }
-    if (!draftStart || draftEnd || iso <= draftStart) {
+    if (!draftStart || draftEnd) {
       setDraftStart(iso);
       setDraftEnd(null);
+      return;
+    }
+    if (iso < draftStart) {
+      setDraftEnd(draftStart);
+      setDraftStart(iso);
     } else {
       setDraftEnd(iso);
     }
   };
   const acceptRange = () => {
-    if (!draftStart || (dateMode === 'range' && !draftEnd)) return;
+    if (!draftStart) return;
+    const last = draftEnd || draftStart;
     setStart(draftStart);
-    setEnd(dateMode === 'single' ? draftStart : draftEnd!);
-    if (dateMode === 'range') setDuration('full');
+    setEnd(last);
+    if (last !== draftStart) setDuration('full');
     clearError();
     closeDatePicker();
   };
@@ -761,18 +753,12 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
                   onPointerMove={moveSheetDrag}
                   onPointerUp={endSheetDrag}
                   onPointerCancel={(event) => endSheetDrag(event, true)}>
-                  <div><span>แตะวันที่ต้องการลา</span>
+                  <div><span>เลือกวันเดียวหรือเลือกช่วงวันที่ลา</span>
                     <h3 id="leave-picker-title">เลือกวันที่ลา</h3>
                   </div>
                   <button ref={pickerCloseRef} type="button" className="leave-picker__close"
                     onClick={closeDatePicker} aria-label="ปิดปฏิทินเลือกวัน"><X size={21} aria-hidden="true" /></button>
                 </header>
-                 <div className="leave-picker__mode" role="group" aria-label="จำนวนวันที่ต้องการลา">
-                   <button type="button" className={dateMode === 'single' ? 'leave-picker__mode-button is-active' : 'leave-picker__mode-button'}
-                     aria-pressed={dateMode === 'single'} onClick={() => changeDateMode('single')}>ลา 1 วัน</button>
-                   <button type="button" className={dateMode === 'range' ? 'leave-picker__mode-button is-active' : 'leave-picker__mode-button'}
-                     aria-pressed={dateMode === 'range'} onClick={() => changeDateMode('range')}>ลาหลายวัน</button>
-                 </div>
                 <div className="leave-picker__month">
                   <button type="button" onClick={() => setPickerMonth(new Date(Date.UTC(year, month - 1, 1)))}
                     aria-label="เดือนก่อนหน้า"><ChevronLeft size={21} aria-hidden="true" /></button>
@@ -783,7 +769,7 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
                 <div className="leave-picker__weekdays" aria-hidden="true">
                   {weekdays.map((name) => <span key={name}>{name}</span>)}
                 </div>
-                <div className="leave-picker__grid" role="group" aria-label={dateMode === 'single' ? 'เลือกวันลา' : 'เลือกวันเริ่มลาและวันสิ้นสุด'}>
+                <div className="leave-picker__grid" role="group" aria-label="เลือกวันลา หรือเลือกวันเริ่มและวันสิ้นสุด">
                   {grid.map((day, index) => {
                     if (day === null) return <span key={'empty-' + index} aria-hidden="true" />;
                     const iso = isoFromUtc(year, month, day);
@@ -805,18 +791,15 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
                  <div className="leave-picker__selection" role="status" aria-live="polite">
                    <CalendarCheck2 size={19} aria-hidden="true" />
                    <span>
-                     {dateMode === 'single'
-                       ? (draftStart ? formatDate(draftStart) + ' · 1 วัน' : 'ยังไม่ได้เลือกวันที่ลา')
-                       : !draftStart
-                         ? 'ยังไม่ได้เลือกวันเริ่มลา'
-                         : !draftEnd
-                           ? 'เริ่ม ' + formatDate(draftStart) + ' · เลือกวันสิ้นสุด'
-                           : formatRange(draftStart, draftEnd) + ' · ' + countCalendarDays(draftStart, draftEnd) + ' วัน'}
+                     {!draftStart
+                       ? 'ยังไม่ได้เลือกวันที่ลา'
+                       : formatRange(draftStart, draftEnd || draftStart) + ' · ' + countCalendarDays(draftStart, draftEnd || draftStart) + ' วัน'}
+                     {draftStart && !draftEnd && <small>เลือกอีกวันหากลาหลายวัน หรือกดยืนยัน</small>}
                      <small>นับตามปฏิทิน · ยังไม่ตรวจวันหยุด</small>
                    </span>
                  </div>
                  <button className="leave-modal__primary leave-picker__apply" type="button"
-                   disabled={!draftStart || (dateMode === 'range' && !draftEnd)} onClick={acceptRange}>
+                   disabled={!draftStart} onClick={acceptRange}>
                    <Check size={18} aria-hidden="true" /> ยืนยันวันที่เลือก
                  </button>
               </section>
