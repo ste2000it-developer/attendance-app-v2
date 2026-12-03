@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGoogleAuth } from './useGoogleAuth';
 import type { LiveAccount } from './liveAccount';
-import { useAttendance, useSites, punch } from './liveAttendance';
+import { useAttendance, useSites, punch, useForegroundLocation } from './liveAttendance';
 import { useAssignments } from './liveAssignments';
 import { listenEmployeePush } from './employeePush';
 import { useAppUpdate } from './useAppUpdate';
@@ -97,6 +97,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const { authUser, authReady, authBusy, authError, handleGoogleSignIn, handleGoogleSignOut } = useGoogleAuth();
   const live=useAttendance(account?authUser?.uid:undefined);
   const sites=useSites(!!account);
+  useForegroundLocation(!!account&&!!authUser);
   const updateAvailable=useAppUpdate(!!account);
   const [dismissedVersion,setDismissedVersion]=useState<string|null>(null);
   useEffect(()=>{if(!account)return;let disposed=false;let stop=()=>{};void listenEmployeePush((title,description)=>{if(!disposed)setDialog({title,description});}).then(unsub=>{if(disposed)unsub();else stop=unsub;}).catch(()=>{});return()=>{disposed=true;stop();};},[!!account]);
