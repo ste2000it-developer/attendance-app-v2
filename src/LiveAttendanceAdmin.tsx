@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { addDoc, collection, doc, GeoPoint, updateDoc } from 'firebase/firestore';
+import { getAuth } from 'firebase/auth';
+import { addDoc, collection, doc, GeoPoint, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from './liveAccount';
 import { readLocation, useSites, useAttendance } from './liveAttendance';
 import { AttendanceSelect } from './AttendanceControls';
@@ -36,11 +37,16 @@ export function LiveSitesPanel({readOnly=false}:{readOnly?:boolean}={}){
 }
 export function LivePunchReport({employees}:{employees:DemoEmployee[]}){
   const [uid,setUid]=useState('');
+  const [reviewBusy,setReviewBusy]=useState(false);
+  const [reviewError,setReviewError]=useState('');
+  const review=async(date:string)=>{const admin=getAuth().currentUser;if(!admin||reviewBusy)return;setReviewBusy(true);setReviewError('');try{await updateDoc(doc(db,'attendance',uid,'days',date),{hrReviewed:true,hrReviewedAt:serverTimestamp(),hrReviewedBy:admin.uid});}catch(e){setReviewError(e instanceof Error?e.message:'ตรวจสอบไม่สำเร็จ');}finally{setReviewBusy(false);}};
   const attendance=useAttendance(uid||undefined);
   const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const time=(value:string|null)=>value?fmt.format(new Date(value)):'—';
   return <section className="hr-card"><h3>ประวัติตอกบัตรจริง</h3><p>เลือกพนักงานเพื่อดูเวลาเข้า–ออกจาก Firebase · ยังไม่สรุป OT จนกว่าจะเชื่อมวันหยุดบริษัท</p>
     <label>พนักงาน<AttendanceSelect value={uid} onChange={e=>setUid(e.target.value)}><option value="">เลือกพนักงาน</option>{employees.map(e=><option value={e.id} key={e.id}>{e.code} — {e.firstName} {e.lastName}</option>)}</AttendanceSelect></label>
-    {!uid?<p>กรุณาเลือกพนักงาน</p>:attendance.error?<p role="alert">{attendance.error}</p>:!attendance.ready?<p>กำลังโหลด...</p>:!attendance.records.length?<p>ยังไม่มีรายการ</p>:<div className="hr-table-wrap"><table><thead><tr><th>วันที่</th><th>เข้า</th><th>ออก</th></tr></thead><tbody>{[...attendance.records].sort((a,b)=>b.date.localeCompare(a.date)).map(r=><tr key={r.id}><td>{r.date.split('-').reverse().join('/')}</td><td>{time(r.checkIn)}</td><td>{time(r.checkOut)}</td></tr>)}</tbody></table></div>}
+    {!uid?<p>กรุณาเลือกพนักงาน</p>:attendance.error?<p role="alert">{attendance.error}</p>:!attendance.ready?<p>กำลังโหลด...</p>:!attendance.records.length?<p>ยังไม่มีรายการ</p>:<div className="hr-table-wrap"><table><thead><tr><th>วันที่</th><th>เข้า</th><th>ออก</th><th>ตรวจสอบ</th></tr></thead><tbody>{[...attendance.records].sort((a,b)=>b.date.localeCompare(a.date)).map(r=><tr key={r.id}><td>{r.date.split('-').reverse().join('/')}</td><td>{time(r.checkIn)}{r.manualIn?' *':''}</td><td>{time(r.checkOut)}{r.manualOut?' *':''}</td><td>{r.manualIn||r.manualOut?r.hrReviewed?'ตรวจแล้ว':r.checkIn&&r.checkOut?<button type="button" className="hr-secondary" disabled={reviewBusy} onClick={()=>void review(r.date)}>ตรวจสอบแล้ว</button>:'รอกรอกให้ครบ':'GPS'}</td></tr>)}</tbody></table></div>}
+    {reviewError&&<p role="alert">{reviewError}</p>}
+    <p>* เวลาที่พนักงานกรอกย้อนหลัง</p>
   </section>;
 }
