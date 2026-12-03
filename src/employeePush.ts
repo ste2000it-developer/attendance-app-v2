@@ -66,8 +66,50 @@ export async function disableEmployeePush(uid:string){
   }
   localStorage.removeItem(key);localStorage.removeItem(key+'-fid');localStorage.removeItem(key+'-token');
 }
-export async function testEmployeePush(){return (await httpsCallable<unknown,{sent:number;devices?:number;errors?:string[]}>(functions,'testEmployeePush')({})).data;}
+type Receipt={tag:string;title:string;body:string;displayed:boolean};
+const receiptListeners=new Set<(receipt:Receipt)=>void>();
+function publishReceipt(receipt:Receipt){for(const callback of receiptListeners)callback(receipt);}
+export async function testEmployeePush(){
+  let resolveReceipt:(value:Receipt)=>void=()=>{};
+  const receipt=new Promise<Receipt>(resolve=>{resolveReceipt=resolve;});
+  const started=Date.now();
+  const receive=(value:Receipt)=>{if(value.tag.startsWith('test-')&&Number(value.tag.slice(5))>=started-30000)resolveReceipt(value);};
+  receiptListeners.add(receive);
+  let timer:number|undefined;
+  try{
+    const registration=await navigator.serviceWorker.getRegistration(new URL(import.meta.env.BASE_URL,location.origin).href);
+    if(registration)await limited(registration.update(),8000,'ตรวจเวอร์ชันระบบแจ้งเตือน').catch(()=>{});
+    const result=(await httpsCallable<unknown,{sent:number;devices?:number;errors?:string[]}>(functions,'testEmployeePush',{timeout:20000})({})).data;
+    if(!result.sent)return {...result,received:false,displayed:false};
+    const actual=await Promise.race([receipt,new Promise<null>(resolve=>{timer=window.setTimeout(()=>resolve(null),15000);})]);
+    return {...result,received:!!actual,displayed:actual?.displayed===true};
+  }finally{window.clearTimeout(timer);receiptListeners.delete(receive);}
+}
 export async function listenEmployeePush(callback:(title:string,body:string)=>void){
-  if(!await isSupported())return ()=>{};
-  return onMessage(getMessaging(firebaseApp),payload=>callback(payload.notification?.title||payload.data?.title||'Attendance',payload.notification?.body||payload.data?.body||'มีการแจ้งเตือนใหม่'));
+  const onWorker=(event:MessageEvent)=>{
+    const data=event.data;
+    if(data?.type!=='attendance-push-received'||typeof data.tag!=='string')return;
+    publishReceipt(data as Receipt);
+    if(!data.displayed&&!data.tag.startsWith('test-'))callback(data.title,data.body);
+  };
+  navigator.serviceWorker?.addEventListener('message',onWorker);
+  let stop=()=>{};
+  try{
+    if(await isSupported())stop=onMessage(getMessaging(firebaseApp),payload=>{
+      // Compatibility with an older worker while the new one is activating.
+      const title=payload.notification?.title||payload.data?.title||'Attendance';
+      const body=payload.notification?.body||payload.data?.body||'มีการแจ้งเตือนใหม่';
+      const tag=payload.data?.tag||payload.messageId||'attendance';
+      void (async()=>{
+        let displayed=false;
+        try{
+          const reg=await navigator.serviceWorker.getRegistration(new URL(import.meta.env.BASE_URL,location.origin).href);
+          if(reg&&Notification.permission==='granted'){await reg.showNotification(title,{body,tag,data:{attendance:true,url:reg.scope}});displayed=true;}
+        }catch{/* Foreground UI fallback. */}
+        publishReceipt({tag,title,body,displayed});
+        if(!displayed&&!tag.startsWith('test-'))callback(title,body);
+      })();
+    });
+  }catch{/* Custom worker receipts remain available. */}
+  return ()=>{navigator.serviceWorker?.removeEventListener('message',onWorker);stop();};
 }
