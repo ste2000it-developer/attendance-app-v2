@@ -63,8 +63,11 @@ export function useAttendance(uid:string|undefined){
 // A fresh accurate fix can be reused for the actual punch, never logged continuously.
 let foregroundFix:{reading:GeoReading;at:number}|null=null;
 export function useForegroundLocation(enabled:boolean){
+  const [reading,setReading]=useState<GeoReading|null>(null);
+  const [error,setError]=useState('');
   useEffect(()=>{
-    if(!enabled||!navigator.geolocation)return;
+    if(!enabled)return;
+    if(!navigator.geolocation){setError('อุปกรณ์ไม่รองรับ GPS');return;}
     let watch:number|null=null,disposed=false,requested=false,generation=0;
     const stop=()=>{generation++;if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;foregroundFix=null;};
     const start=async()=>{
@@ -72,20 +75,23 @@ export function useForegroundLocation(enabled:boolean){
       const ticket=++generation;
       let permission:PermissionState|undefined;
       try{permission=(await navigator.permissions?.query({name:'geolocation'})).state;}catch{/* Safari may not expose permissions. */}
-      if(disposed||ticket!==generation||document.visibilityState!=='visible'||watch!==null||permission==='denied')return;
+      if(disposed||ticket!==generation||document.visibilityState!=='visible'||watch!==null)return;
+      if(permission==='denied'){setError('ยังไม่ได้อนุญาต GPS');return;}
       if(requested&&permission==='prompt')return;
-      requested=true;
+      requested=true;setError('');
       watch=navigator.geolocation.watchPosition(p=>{
         if(disposed||document.visibilityState!=='visible'||ticket!==generation)return;
         foregroundFix={reading:{latitude:p.coords.latitude,longitude:p.coords.longitude,accuracyMeters:p.coords.accuracy},at:p.timestamp};
-      },()=>{foregroundFix=null;},{enableHighAccuracy:true,maximumAge:0,timeout:18000});
+        setReading(foregroundFix.reading);setError('');
+      },e=>{foregroundFix=null;setReading(null);setError(e.code===1?'ยังไม่ได้อนุญาต GPS':'ตรวจตำแหน่งไม่สำเร็จ');},{enableHighAccuracy:true,maximumAge:0,timeout:18000});
     };
-    const visibility=()=>{if(document.visibilityState==='visible')void start();else stop();};
+    const visibility=()=>{if(document.visibilityState==='visible')void start();else{stop();setReading(null);}};
     document.addEventListener('visibilitychange',visibility);
     window.addEventListener('pagehide',stop);window.addEventListener('pageshow',visibility);
     void start();
     return()=>{disposed=true;stop();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',stop);window.removeEventListener('pageshow',visibility);};
   },[enabled]);
+  return {reading,error};
 }
 export function readLocation():Promise<GeoReading>{
   return new Promise((resolve,reject)=>{
