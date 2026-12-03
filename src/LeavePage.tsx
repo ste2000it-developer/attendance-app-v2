@@ -8,7 +8,7 @@ import {
   Baby, Stethoscope, Siren,
 } from 'lucide-react';
 import './leave.css';
-import { useLiveLeaves, submitLeave } from './liveLeave';
+import { useLiveLeaves, submitLeave, attachmentType, downloadLeaveAttachment } from './liveLeave';
 import type { LeaveType as DomainLeaveType } from './domain/attendanceRules';
 
 type LeaveType =
@@ -27,6 +27,7 @@ type LeaveStatus = 'pending' | 'approved' | 'rejected';
 type LeaveFilter = 'all' | LeaveStatus;
 type LeaveRequest = {
   id: string;
+  attachmentName?:string;
   type: LeaveType;
   start: string;
   end: string;
@@ -113,7 +114,7 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
   // Preview only: no employee identity, Firebase writes or real approvals.
   const [previewRequests, setRequests] = useState<LeaveRequest[]>(demoRequests);
   const data=useLiveLeaves(live&&!!uid,uid);
-  const requests:LeaveRequest[]=live?data.rows.map(r=>({id:r.id,type:r.type==='อื่น ๆ'?'อื่นๆ':r.type,start:r.startDate,end:r.endDate,reason:r.reason??'',duration:r.portion,status:r.status})):previewRequests;
+  const requests:LeaveRequest[]=live?data.rows.map(r=>({id:r.id,type:r.type==='อื่น ๆ'?'อื่นๆ':r.type,start:r.startDate,end:r.endDate,reason:r.reason??'',duration:r.portion,status:r.status,attachmentName:r.attachmentName})):previewRequests;
   const [sending,setSending]=useState(false);
   const sendingRef=useRef(false);
   const [sendError,setSendError]=useState('');
@@ -135,6 +136,9 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
   const [reason, setReason] = useState('');
   const [duration, setDuration] = useState<LeaveDuration>('full');
   const [attachmentName, setAttachmentName] = useState('');
+  const [attachment,setAttachment]=useState<File|null>(null);
+  const [downloading,setDownloading]=useState(false);
+  const [downloadError,setDownloadError]=useState('');
   const [formError, setFormError] = useState('');
   const [errorField, setErrorField] = useState<'type' | 'date' | 'reason' | 'file' | null>(null);
   const [feedback, setFeedback] = useState(false);
@@ -209,6 +213,7 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
   const openModal = (next: Modal, selected: string | null = null) => {
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSelectedId(selected);
+    setDownloadError('');
     setModalExiting(false);
     setDatePickerExiting(false);
     setModal(next);
@@ -218,7 +223,7 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
       setStart('');
       setEnd('');
       setReason('');
-      setAttachmentName('');
+      setAttachmentName('');setAttachment(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
     setTypeOpen(false);
@@ -409,7 +414,7 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
     if(live){
       if(!uid||!data.ready||data.error){setSendError('ยังไม่พร้อมส่งคำขอ กรุณาตรวจสอบการเชื่อมต่อ');return;}
       sendingRef.current=true;setSending(true);setSendError('');
-      try{await submitLeave(uid,{type:(confirmedType==='อื่นๆ'?'อื่น ๆ':confirmedType) as DomainLeaveType,startDate:start,endDate:end,portion:duration,reason:reason.trim()});}
+      try{await submitLeave(uid,{type:(confirmedType==='อื่นๆ'?'อื่น ๆ':confirmedType) as DomainLeaveType,startDate:start,endDate:end,portion:duration,reason:reason.trim()},attachment);}
       catch(e){setSendError(e instanceof Error?e.message:'ส่งคำขอไม่สำเร็จ');return;}
       finally{sendingRef.current=false;setSending(false);}
     }else setRequests((current) => [{
@@ -627,7 +632,7 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
                     {errorField === 'reason' && <p className="leave-guide-error" role="alert">{formError}</p>}
                   </section>
 
-                  {!live&&<section id="leave-section-file" className="leave-simple-section" aria-labelledby="leave-simple-file">
+                  <section id="leave-section-file" className="leave-simple-section" aria-labelledby="leave-simple-file">
                     <div className="leave-simple-label-row">
                       <h3 id="leave-simple-file">เอกสารประกอบ</h3>
                       <span className="leave-simple-optional">ไม่บังคับ</span>
@@ -636,15 +641,9 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
                       accept=".jpg,.jpeg,.png,.pdf" tabIndex={-1} aria-label="เลือกเอกสารประกอบ"
                       onChange={(event) => {
                         const file = event.currentTarget.files?.[0];
-                        if (file && file.size > 2 * 1024 * 1024) {
-                          setFormError('ไฟล์ต้องมีขนาดไม่เกิน 2 MB');
-                          setErrorField('file');
-                          setAttachmentName('');
-                          event.currentTarget.value = '';
-                          return;
-                        }
-                        setAttachmentName(file?.name ?? '');
-                        clearError();
+                        try{if(file)attachmentType(file);}
+                        catch(e){setFormError(e instanceof Error?e.message:'ไฟล์ไม่ถูกต้อง');setErrorField('file');setAttachmentName('');setAttachment(null);event.currentTarget.value='';return;}
+                        setAttachment(file??null);setAttachmentName(file?.name??'');clearError();
                       }} />
                     <div className="leave-attachment-row">
                       <button type="button" className="leave-simple-file" onClick={() => fileInputRef.current?.click()}>
@@ -655,7 +654,7 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
                       {attachmentName && (
                         <button type="button" className="leave-attachment__remove"
                           aria-label="ลบไฟล์ที่เลือก" onClick={() => {
-                            setAttachmentName('');
+                            setAttachmentName('');setAttachment(null);
                             if (fileInputRef.current) fileInputRef.current.value = '';
                             clearError();
                           }}><X size={18} aria-hidden="true" /></button>
@@ -663,8 +662,7 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
                     </div>
                     <small className="leave-simple-file-hint">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 2 MB</small>
                     {errorField === 'file' && <p className="leave-guide-error" role="alert">{formError}</p>}
-                  </section>}
-                  {live&&<p className="leave-form__hint">ยังไม่เปิดแนบเอกสารประกอบในระบบจริง</p>}
+                  </section>
 
                   <footer className="leave-simple-footer">
                     {formError && <p className="leave-guide-bottom-error" role="alert">
@@ -697,6 +695,7 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
                   <div className="leave-detail__note">
                     <span>หมายเหตุ / เหตุผลการลา</span><p>{selectedRequest.reason || 'ไม่ได้ระบุหมายเหตุ'}</p>
                   </div>
+                  {live&&selectedRequest.attachmentName&&<div className="leave-detail__row"><Paperclip size={19}/><div><small>เอกสารประกอบ</small><button type="button" className="leave-simple-file" disabled={downloading} onClick={async()=>{if(!uid||!selectedRequest.attachmentName||downloading)return;setDownloading(true);setDownloadError('');try{await downloadLeaveAttachment(uid,selectedRequest.id,selectedRequest.attachmentName);}catch(e){setDownloadError(e instanceof Error?e.message:'ดาวน์โหลดไม่สำเร็จ');}finally{setDownloading(false);}}}>{downloading?'กำลังดาวน์โหลด...':selectedRequest.attachmentName}</button>{downloadError&&<p role="alert">{downloadError}</p>}</div></div>}
                   <p className="leave-form__hint"><Info size={14} aria-hidden="true" /> {live?'สถานะอัปเดตตามการพิจารณาของ Admin':'ยังไม่ใช่ข้อมูลการอนุมัติจริงจากบริษัท'}</p>
                   <button className="leave-modal__primary" type="button" onClick={closeModal}>ปิดรายละเอียด</button>
                 </div>
@@ -841,7 +840,7 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
                   <div><span>วันที่ลา</span><strong>{formatRange(start, end)}</strong></div>
                   <div><span>ระยะเวลา</span><strong>{leaveDurationSummary({ start, end, duration })} (ยังไม่หักวันหยุด)</strong></div>
                   <div><span>เหตุผลการลา</span><strong>{reason.trim() || 'ไม่ได้ระบุ'}</strong></div>
-                  {!live&&<div><span>ไฟล์ที่เลือก (ยังไม่อัปโหลด)</span><strong>{attachmentName || 'ไม่ได้เลือกไฟล์'}</strong></div>}
+                  <div><span>เอกสารประกอบ</span><strong>{attachmentName || 'ไม่ได้เลือกไฟล์'}</strong></div>
                 </div>
                 <p className="leave-form__hint leave-confirm__notice"><Info size={15} aria-hidden="true" />
                   {live?'ยืนยันแล้วคำขอจะส่งถึง Admin':'นี่เป็นโหมดทดลอง ยืนยันแล้วจะแสดงคำขอจำลองเท่านั้น ไม่ส่งถึงแอดมิน'}
