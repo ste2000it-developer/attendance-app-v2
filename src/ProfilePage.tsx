@@ -5,6 +5,9 @@ import {
   ContactRound, Info, LogIn, LogOut, ShieldCheck, UserRound,
 } from 'lucide-react';
 import './profile.css';
+import { LiveSitesPanel } from './LiveAttendanceAdmin';
+import { useState } from 'react';
+import { MapPin } from 'lucide-react';
 
 type ProfilePageProps = {
   account?: LiveAccount;
@@ -28,6 +31,7 @@ export default function ProfilePage({
   onBack, onHistory, onLeave, account,
   authUser, authReady, authBusy, authError, onGoogleSignIn, onGoogleSignOut,
 }: ProfilePageProps) {
+  const [showSites,setShowSites]=useState(false);
   return (
     <main className="profile-page">
       <header className="profile-heading">
@@ -126,9 +130,10 @@ export default function ProfilePage({
             </span>
             <ChevronRight size={19} aria-hidden="true" />
           </button>
+          {account?.role==='dev'&&<button type="button" className="profile-shortcut" aria-expanded={showSites} onClick={()=>setShowSites(v=>!v)}><span className="profile-shortcut__icon"><MapPin size={21}/></span><span className="profile-shortcut__body"><strong>จัดการจุดตอกบัตร</strong><small>เพิ่มหรือลบพื้นที่ที่อนุญาต</small></span><ChevronRight size={19}/></button>}
         </div>
       </section>
-
+      {account?.role==='dev'&&showSites&&<div className="profile-dev-sites"><LiveSitesPanel/></div>}
       <div className="profile-security">
         <ShieldCheck size={19} strokeWidth={1.8} aria-hidden="true" />
         <div>
