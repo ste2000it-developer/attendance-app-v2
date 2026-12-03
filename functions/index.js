@@ -74,7 +74,7 @@ exports.employeeAttendanceReminders=onSchedule({region,schedule:"*/5 * * * *",ti
   if(Date.now()-now>10*60000)return;
   const local=new Date(now+7*3600000),date=dateOf(now),minute=local.getUTCHours()*60+local.getUTCMinutes();
   const timeSlots={450:"in30",475:"in5",485:"late5",1020:"out",1025:"out5"};
-  const slot=timeSlots[minute],hourly=minute%60===0&&(minute>=1140||minute<480);
+  const slot=timeSlots[minute],hourly=minute%60===0;
   if(!slot&&!hourly)return;
   const users=await db.collection("users").where("active","==",true).get();
   const holiday=(await db.doc("companyHolidays/"+date.slice(0,4)).get()).data();
