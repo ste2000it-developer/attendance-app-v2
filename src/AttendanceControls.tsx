@@ -1,6 +1,6 @@
 import { Children, isValidElement, useEffect, useId, useRef, useState, type ReactNode, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Check } from 'lucide-react';
+import { CalendarDays, ChevronDown, Check } from 'lucide-react';
 import { useSheetSwipe } from './useSheetSwipe';
 import './attendance-controls.css';
 
@@ -8,7 +8,7 @@ type Change = { target: { value: string } };
 type FieldProps = { name?: string; value?: string; defaultValue?: string; onChange?: (event: Change) => void; required?: boolean; disabled?: boolean; 'aria-label'?: string };
 type Option = { value?: string; disabled?: boolean; children?: ReactNode };
 
-function Sheet({ title, children, onDismiss }: { title: string; children: (close: () => void) => ReactNode; onDismiss: () => void }) {
+function Sheet({ title, children, onDismiss, onConfirm }: { title: string; children: (close: () => void) => ReactNode; onDismiss: () => void; onConfirm?: () => void }) {
   const ref=useRef<HTMLDialogElement>(null);
   const id=useId();
   const [closing,setClosing]=useState(false);
@@ -30,7 +30,7 @@ function Sheet({ title, children, onDismiss }: { title: string; children: (close
       <div className="attendance-picker-handle" data-sheet-drag aria-hidden="true"/>
       <header className="attendance-picker-heading" data-sheet-drag><h2 id={id}>{title}</h2></header>
       {children(close)}
-      <button type="button" className="attendance-picker-done" onClick={close}>ปิด</button>
+      {onConfirm ? <div className="attendance-date-actions"><button type="button" onClick={close}>ยกเลิก</button><button type="button" className="attendance-picker-done" disabled={closing} onClick={()=>{onConfirm();close();}}>ยืนยัน</button></div> : <button type="button" className="attendance-picker-done" onClick={close}>ปิด</button>}
     </div>
   </dialog>, document.body);
 }
@@ -53,29 +53,56 @@ export function AttendanceSelect({name,value,defaultValue,onChange,required,disa
 }
 const pad=(n:number)=>String(n).padStart(2,'0');
 const nowDate=()=>new Date(Date.now()+7*3600000).toISOString().slice(0,10);
-const thaiMonths=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+type DatePart = 'day' | 'month' | 'year';
+type NumericDate = { day: number; month: number; year: number };
+const partLabels = { day: 'วัน', month: 'เดือน', year: 'ปี' } as const;
+function daysInMonth(year: number, month: number) { return new Date(Date.UTC(year,month,0)).getUTCDate(); }
+function dateParts(iso: string): NumericDate {
+  const [year,month,day=1]=iso.split('-').map(Number);
+  if (!Number.isInteger(year)||year<1900||year>2100||!Number.isInteger(month)||month<1||month>12) return dateParts(nowDate());
+  return {year,month,day:Math.max(1,Math.min(Number.isInteger(day)?day:1,daysInMonth(year,month)))};
+}
 export function AttendanceDate({name,value,defaultValue,onChange,required,disabled,mode='date','aria-label':ariaLabel}:FieldProps&{mode?:'date'|'month'}) {
   const [local,setLocal]=useState(defaultValue??'');
   const current=value??local;
   const [open,setOpen]=useState(false);
-  const [view,setView]=useState(nowDate().slice(0,7));
-  const [year,month]=view.split('-').map(Number);
-  const first=new Date(Date.UTC(year,month-1,1)).getUTCDay();
-  const count=new Date(Date.UTC(year,month,0)).getUTCDate();
-  const changeMonth=(step:number)=>{const date=new Date(Date.UTC(year,month-1+step,1));if(date.getUTCFullYear()>=1900&&date.getUTCFullYear()<=2100)setView(date.toISOString().slice(0,7));};
-  const choose=(next:string)=>{if(value===undefined)setLocal(next);onChange?.({target:{value:next}});};
+  const [draft,setDraft]=useState<NumericDate>(()=>dateParts(nowDate()));
+  const [part,setPart]=useState<DatePart|null>(null);
+  const listRef=useRef<HTMLDivElement>(null);
+  const listId=useId();
+  const parts:DatePart[]=mode==='month'?['month','year']:['day','month','year'];
+  const options=part==='day'?Array.from({length:daysInMonth(draft.year,draft.month)},(_,i)=>i+1):
+    part==='month'?Array.from({length:12},(_,i)=>i+1):part==='year'?Array.from({length:201},(_,i)=>2100-i):[];
+  useEffect(()=>{
+    if(!part)return;
+    const list=listRef.current;
+    const selected=list?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    if(list&&selected)list.scrollTop=Math.max(0,selected.offsetTop-(list.clientHeight-selected.offsetHeight)/2);
+  },[part]);
+  const changePart=(key:DatePart,next:number)=>{
+    setDraft(old=>{
+      const updated={...old,[key]:next};
+      return {...updated,day:Math.min(updated.day,daysInMonth(updated.year,updated.month))};
+    });
+    setPart(null);
+  };
+  const confirm=()=>{
+    const next=String(draft.year)+'-'+pad(draft.month)+(mode==='date'?'-'+pad(draft.day):'');
+    if(value===undefined)setLocal(next);
+    onChange?.({target:{value:next}});
+  };
   const display=current?(mode==='month'?current.slice(5,7)+'/'+current.slice(0,4):current.split('-').reverse().join('/')):(mode==='month'?'ดด/ปปปป':'วว/ดด/ปปปป');
   return <div className="attendance-picker">
     {name&&<input type="hidden" name={name} value={current} disabled={disabled}/>}
-    <button type="button" className="attendance-picker-trigger" disabled={disabled} aria-label={ariaLabel??(mode==='month'?'เลือกเดือน':'เลือกวันที่')} aria-haspopup="dialog" aria-expanded={open} aria-required={required} onClick={()=>{setView((current||nowDate()).slice(0,7));setOpen(true);}}><span>{display}</span><CalendarDays size={18} aria-hidden="true"/></button>
-    {open&&<Sheet title={mode==='month'?'เลือกเดือน':'เลือกวันที่'} onDismiss={()=>setOpen(false)}>
-      {close=><><div className="attendance-picker-nav"><button type="button" aria-label="ก่อนหน้า" onClick={()=>changeMonth(mode==='month'?-12:-1)}><ChevronLeft size={22}/></button><strong>{mode==='date'?thaiMonths[month-1]+' ':''}{year}</strong><button type="button" aria-label="ถัดไป" onClick={()=>changeMonth(mode==='month'?12:1)}><ChevronRight size={22}/></button></div>
-      <div className="attendance-picker-years"><button type="button" onClick={()=>changeMonth(-12)}>− 1 ปี</button><button type="button" onClick={()=>setView(nowDate().slice(0,7))}>วันนี้</button><button type="button" onClick={()=>changeMonth(12)}>+ 1 ปี</button></div>
-      {mode==='month'?<div className="attendance-picker-months">{thaiMonths.map((label,i)=>{const iso=year+'-'+pad(i+1);return <button type="button" key={iso} aria-pressed={current===iso} onClick={()=>{choose(iso);close();}}>{label}</button>;})}</div>:<div className="attendance-picker-days">
-        {['อา','จ','อ','พ','พฤ','ศ','ส'].map(d=><span key={d}>{d}</span>)}
-        {Array.from({length:first},(_,i)=><span key={'empty'+i}/>)}
-        {Array.from({length:count},(_,i)=>{const iso=view+'-'+pad(i+1);return <button type="button" key={iso} aria-label={iso.split('-').reverse().join('/')} aria-pressed={current===iso} className={iso===nowDate()?'is-today':''} onClick={()=>{choose(iso);close();}}>{i+1}</button>;})}
-      </div>}</>}
+    <button type="button" className="attendance-picker-trigger" disabled={disabled} aria-label={ariaLabel??(mode==='month'?'เลือกเดือน':'เลือกวันที่')} aria-haspopup="dialog" aria-expanded={open} aria-required={required} onClick={()=>{setDraft(dateParts(current||nowDate()));setPart(null);setOpen(true);}}><span>{display}</span><CalendarDays size={18} aria-hidden="true"/></button>
+    {open&&<Sheet title={mode==='month'?'เลือกเดือน':'เลือกวันที่'} onDismiss={()=>{setOpen(false);setPart(null);}} onConfirm={confirm}>
+      {()=><><div className={'attendance-date-parts'+(mode==='month'?' is-month':'')}>
+        {parts.map(key=><div className="attendance-date-part" key={key}><span>{partLabels[key]}</span><button type="button" className="attendance-date-dropdown" aria-label={partLabels[key]+' '+(key==='year'?draft[key]:pad(draft[key]))} aria-expanded={part===key} aria-controls={part===key?listId:undefined} onClick={()=>setPart(old=>old===key?null:key)}><strong>{key==='year'?draft[key]:pad(draft[key])}</strong><ChevronDown size={16} aria-hidden="true"/></button></div>)}
+      </div>
+      {part&&<div id={listId} ref={listRef} className="attendance-date-options" role="group" aria-label={'เลือก'+partLabels[part]}>
+        {options.map(n=><button type="button" key={n} aria-pressed={draft[part]===n} onClick={()=>changePart(part,n)}><span>{part==='year'?n:pad(n)}</span>{draft[part]===n&&<Check size={17} aria-hidden="true"/>}</button>)}
+      </div>}
+      </>}
     </Sheet>}
   </div>;
 }
