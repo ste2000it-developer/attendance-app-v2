@@ -30,7 +30,7 @@ export function useAttendance(uid:string|undefined){
     setRecords([]);setState(null);setRecordsReady(false);setStateReady(false);setError('');
     if(!uid)return;
     const fail=()=>setError('ไม่สามารถโหลดข้อมูลเวลาได้ กรุณาตรวจสอบการเชื่อมต่อและสิทธิ์');
-    const stop=onSnapshot(collection(db,'attendance',uid,'days'),snap=>{
+    const stop=onSnapshot(collection(db,'attendance',uid,'days'),{includeMetadataChanges:true},snap=>{
       setRecords(snap.docs.filter(d=>!d.metadata.hasPendingWrites).flatMap(d=>{const v=d.data() as PunchData;if(!v.checkIn?.toDate&&!v.checkOut?.toDate)return [];return [{id:d.id,employeeId:uid,date:d.id,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId,manualIn:v.manualIn===true,manualOut:v.manualOut===true,hrReviewed:v.hrReviewed===true}];}));
       setRecordsReady(true);
     },fail);
