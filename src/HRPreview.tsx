@@ -13,7 +13,7 @@ import './hr-preview.css';
 import './hr-redesign.css';
 import { exportLeaveA5 } from './exportLeaveExcel';
 import { getAuth } from 'firebase/auth';
-import { countLeaveForExport, reviewLeave, useLiveLeaves } from './liveLeave';
+import { countLeaveForExport, reviewLeave, useLiveLeaves, downloadLeaveAttachment } from './liveLeave';
 import { validateEmployeeIdentity } from './domain/employeeIdentity';
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
 import { LiveSitesPanel, LivePunchReport } from './LiveAttendanceAdmin';
@@ -21,7 +21,7 @@ import { LiveSitesPanel, LivePunchReport } from './LiveAttendanceAdmin';
 type Tab = 'overview' | 'employees' | 'schedules' | 'holidays' | 'leave' | 'reports';
 export type DemoEmployee = Employee & { googleEmail: string };
 export type LiveHR = { employees: DemoEmployee[]; loaded:boolean; error:string; email:string; busy:boolean; signOut:()=>void; save:(employee:DemoEmployee)=>Promise<void>; setActive:(id:string,active:boolean)=>Promise<void> };
-type DemoLeave = LeaveRequest & { id: string; reviewedAt?: string };
+type DemoLeave = LeaveRequest & { id: string; reviewedAt?: string; attachmentName?:string };
 const primaryTabs: Tab[] = ['overview', 'leave', 'schedules', 'reports'];
 const setupTabs: Tab[] = ['employees', 'holidays'];
 const tabNames: Record<Tab, string> = {
@@ -114,6 +114,8 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   const liveLeaves=useLiveLeaves(!!live);
   const leaves=live?liveLeaves.rows:demoLeaves;
   const [leaveBusy,setLeaveBusy]=useState(false);
+  const [attachmentBusy,setAttachmentBusy]=useState(false);
+  const openAttachment=async(request:DemoLeave)=>{if(!request.attachmentName||attachmentBusy)return;setAttachmentBusy(true);try{await downloadLeaveAttachment(request.employeeId,request.id,request.attachmentName);}catch(e){setNotice(e instanceof Error?e.message:'ดาวน์โหลดเอกสารไม่สำเร็จ');}finally{setAttachmentBusy(false);}};
   const [leaveConfirm,setLeaveConfirm]=useState<{id:string;status:'approved'|'rejected'}|null>(null);
   const applyLeaveReview=async()=>{
     if(!leaveConfirm||leaveBusy)return;
@@ -646,6 +648,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
                         ไม่อนุมัติ
                       </button>
                     </>}
+                    {live&&request.attachmentName&&<button type="button" className="hr-text-button" disabled={attachmentBusy} onClick={()=>void openAttachment(request)}>เอกสารแนบ</button>}
                     <button type="button" className="hr-text-button" onClick={() => { void downloadLeave(request); }}>
                       <FileSpreadsheet size={15} /> Excel A5
                     </button>
