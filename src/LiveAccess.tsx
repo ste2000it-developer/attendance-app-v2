@@ -87,7 +87,7 @@ function Admin({user,onSignOut,authBusy}:Props){
   useEffect(()=>onSnapshot(collection(db,'users'),snapshot=>{
     setEmployees(snapshot.docs.flatMap(d=>{
       const a=d.data() as LiveAccount;
-      if(a.role!=='employee')return [];
+      if(a.role!=='employee'&&a.role!=='dev')return [];
       return [{id:d.id,code:a.code??'',firstName:a.firstName??'',lastName:a.lastName??'',nickname:a.nickname??'',department:a.department??'',position:a.position??'',startDate:a.startDate??'',workPattern:a.workPattern==='field'?'field' as const:'office' as const,active:a.active===true,googleEmail:a.email??''}];
     }));setLoaded(true);setError('');
   },e=>{setLoaded(true);setError(errorMessage(e));}),[]);
@@ -97,7 +97,7 @@ function Admin({user,onSignOut,authBusy}:Props){
     await runTransaction(db,async tx=>{
       const ref=doc(db,'users',employee.id);
       const old=await tx.get(ref);
-      if(!old.exists()||old.data().role!=='employee')throw new Error('ไม่พบบัญชีพนักงาน');
+      if(!old.exists()||!['employee','dev'].includes(old.data().role))throw new Error('ไม่พบบัญชีพนักงาน');
       const codeRef=doc(db,'employeeCodes',code);
       const claim=await tx.get(codeRef);
       if(claim.exists()&&claim.data().uid!==employee.id)throw new Error('รหัสพนักงานนี้ถูกใช้งานแล้ว');
@@ -128,8 +128,8 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
     void updateDoc(doc(db,'users',user.uid),{scheduleType:deleteField()}).catch(e=>console.warn('Legacy schedule cleanup:',e));
   },[ready,error,account,user.uid]);
   if(ready && !error && account?.active===true && account.role==='admin') return <Admin user={user} onSignOut={onSignOut} authBusy={authBusy}/>;
-  const missingCode=account?.active===true && account.role==='employee' && !account.code;
-  if(ready && !error && account?.active===true && account.role==='employee' && !missingCode) return <App account={account}/>;
+  const missingCode=account?.active===true && (account.role==='employee'||account.role==='dev') && !account.code;
+  if(ready && !error && account?.active===true && (account.role==='employee'||account.role==='dev') && !missingCode) return <App account={account}/>;
   const submit=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
     if(saving||!user.email||!user.emailVerified) return;
@@ -141,7 +141,7 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
       await runTransaction(db,async tx=>{
         const ref=doc(db,'users',user.uid);
         const old=await tx.get(ref);
-        if(old.exists() && (old.data().role!=='employee'||old.data().active!==true||old.data().code))return;
+        if(old.exists() && (!['employee','dev'].includes(old.data().role)||old.data().active!==true||old.data().code))return;
         const codeRef=doc(db,'employeeCodes',values.code);
         let claim;
         try { claim=await tx.get(codeRef); }
