@@ -46,10 +46,10 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
   --sky: linear-gradient(180deg, #fff4d5 0%, #fff9e7 65%, #f5f1dc 100%);
   --panel: #ffffffee;
   --panel-border: #e4e8e5;
-  --accent: #008e7b;
+  --accent: var(--employee-primary);
   --nav-bg: #fffefa;
   --card-bg: #effaf6;
-  --card-border: #d5eae3;
+  --card-border: #dce6fa;
   --card-title: #102c39;
   --card-subtitle: #435d67;
   --status-bg: #f5f6f4;
@@ -101,7 +101,7 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
   --sky: linear-gradient(180deg, #0b1e37 0%, #1a2750 58%, #344064 92%, #223651 100%);
   --panel: #182e47;
   --panel-border: #2c4662;
-  --accent: #1dcbaa;
+  --accent: #9bbdff;
   --nav-bg: #10263e;
   --card-bg: #102f41;
   --card-border: #23616c;
@@ -151,7 +151,7 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 }
 .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .brand__mark {
-  background: #078a78;
+  background: var(--employee-primary);
   border: 1px solid rgba(255,255,255,.42);
   color: #fff;
   width: 46px;
@@ -265,7 +265,7 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .attendance-card__symbol {
   width: 92px; height: 92px; border-radius: 50%;
   display: grid; place-items: center; flex: 0 0 auto;
-  color: white; background: #008e7b;
+  color: white; background: var(--employee-primary);
   box-shadow: 0 0 0 6px rgba(255,255,255,.86), 0 9px 20px rgba(0,119,94,.17);
   margin-bottom: 16px;
 }
@@ -340,7 +340,7 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .theme-options button, .state-options button { min-height: 47px; border-radius: 12px; background: #f7faf9; border: 1px solid #e2e9e7; color: #304b53; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; }
 .theme-options button.is-selected, .state-options button.is-selected { background: #e1f6ed; color: #006e5e; border: 2px solid #0d9b82; }
 .preview-explanation { margin: 16px 0; font-size: 13px; line-height: 1.6; color: #657982; }
-.dialog-primary { width: 100%; min-height: 53px; border: 0; border-radius: 14px; background: #008e7b; color: #fff; font-size: 16px; font-weight: 800; }
+.dialog-primary { width: 100%; min-height: 53px; border: 0; border-radius: 14px; background: var(--employee-primary); color: #fff; font-size: 16px; font-weight: 800; }
 
 /* Night palette must carry through dialogs, not only the Home scenery. */
 .app-shell[data-period="night"] .app-dialog {
@@ -759,7 +759,7 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
   display: grid;
   place-items: center;
   border-radius: 21px;
-  color: #078a78;
+  color: var(--employee-primary);
   background: #e2f5ee;
 }
 .portrait-orientation-notice strong {
@@ -807,12 +807,12 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .app-shell:not([data-period="night"]) .profile-page {
   --lv-bg: #ffffff;
   --pf-bg: #ffffff;
-  --lv-line: #dce8e5;
-  --pf-line: #dce8e5;
+  --lv-line: #dfe5ef;
+  --pf-line: #dfe5ef;
   --lv-muted: #536d77;
   --pf-muted: #536d77;
-  --lv-accent: #087d78;
-  --pf-accent: #087d78;
+  --lv-accent: var(--employee-primary);
+  --pf-accent: var(--employee-primary);
 }
 .app-shell :is(.history-heading, .leave-heading, .profile-heading) h1 {
   font-size: 20px; line-height: 1.4; font-weight: 800;
@@ -833,7 +833,7 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .app-shell .bottom-nav__item:focus-visible,
 .app-shell :is(.history-page,.calendar-page,.leave-page,.profile-page) button:focus-visible,
 .app-shell [role="dialog"] :is(button,input,select,textarea):focus-visible {
-  outline: 2px solid var(--accent, #078a78); outline-offset: 2px;
+  outline: 2px solid var(--accent, var(--employee-primary)); outline-offset: 2px;
 }
 .app-shell [role="dialog"] { overscroll-behavior: contain; }
 .app-shell :is(.calendar-popup-overlay,.calendar-day-overlay,.leave-modal-overlay,
@@ -858,7 +858,7 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 
 
 /* Update dialog shares the employee bottom-sheet layout. */
-.app-update-sheet__body{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:14px 8px 24px;touch-action:none}.app-update-sheet__icon{display:grid;place-items:center;width:62px;height:62px;border-radius:19px;background:#e4f2ee;color:#087d78}.app-update-sheet__body h2{font-size:23px;font-weight:850;line-height:1.4;margin:2px 0 0}.app-update-sheet__body p{font-size:14px;line-height:1.65;color:#647985;margin:0}.app-update-sheet__actions{display:grid;gap:8px;padding-bottom:4px}.app-update-sheet__actions button{min-height:51px;border-radius:13px;font-size:16px;font-weight:750;border:0}.app-update-sheet__primary{background:#087d78;color:white}.app-update-sheet__later{background:#edf5f6;color:#203b46}:root[data-period=night] .app-update-sheet__body p{color:#b5c7d5}:root[data-period=night] .app-update-sheet__icon,:root[data-period=night] .app-update-sheet__later{background:#264258;color:#d5ecec}
+.app-update-sheet__body{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:14px 8px 24px;touch-action:none}.app-update-sheet__icon{display:grid;place-items:center;width:62px;height:62px;border-radius:19px;background:#e8effc;color:var(--employee-primary)}.app-update-sheet__body h2{font-size:23px;font-weight:850;line-height:1.4;margin:2px 0 0}.app-update-sheet__body p{font-size:14px;line-height:1.65;color:#647985;margin:0}.app-update-sheet__actions{display:grid;gap:8px;padding-bottom:4px}.app-update-sheet__actions button{min-height:51px;border-radius:13px;font-size:16px;font-weight:750;border:0}.app-update-sheet__primary{background:var(--employee-primary);color:white}.app-update-sheet__later{background:#edf2fb;color:#203b46}:root[data-period=night] .app-update-sheet__body p{color:#b5c7d5}:root[data-period=night] .app-update-sheet__icon,:root[data-period=night] .app-update-sheet__later{background:#264258;color:#d5ecec}
 
 /* Primary attendance action: solid color, clear status, no redundant icon badge. */
 .app-shell .attendance-card--before{background:#008c79;border-color:#008c79;color:#fff;box-shadow:0 5px 16px #006c5824}.app-shell .attendance-card--working{background:#c74c24;border-color:#c74c24;color:#fff;box-shadow:0 5px 16px #9e381b24}.app-shell .attendance-card--finished{background:var(--card-bg);border-color:var(--card-border);color:var(--card-title);box-shadow:var(--card-shadow)}.app-shell .attendance-card .attendance-card__symbol{background:transparent;box-shadow:none;border-radius:0;color:inherit}.app-shell .attendance-card--finished .attendance-card__symbol{color:#008c79}.app-shell[data-period="night"] .attendance-card--finished .attendance-card__symbol{color:#62d5bb}.app-shell :is(.attendance-card--before,.attendance-card--working) .attendance-card__subtitle{color:#fff;opacity:.94}.app-shell .attendance-card--loading{cursor:wait;opacity:1}.app-shell .attendance-card__spinner{animation:attendance-punch-spin .9s linear infinite}@keyframes attendance-punch-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.app-shell .attendance-card__spinner{animation:none}}
@@ -872,10 +872,10 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 /* Version 1 home clock and action, scoped to the employee home only. */
 :root[data-view="home"][data-period]{--device-canvas:#efefef;color-scheme:light}
 :root[data-view="home"][data-calendar-open="true"]{--device-canvas:var(--calendar-chrome-color)}
-.app-shell[data-view="home"]{--page-bg:#efefef;--body-text:#111;--subtext:#666;--panel:#fff;--panel-border:#e5e5e5;--status-bg:#fff;--line:#e5e5e5;--nav-bg:#fff;--accent:#0b3188;--status-bar-edge:#efefef}
+.app-shell[data-view="home"]{--page-bg:#efefef;--body-text:#111;--subtext:#666;--panel:#fff;--panel-border:#e5e5e5;--status-bg:#fff;--line:#e5e5e5;--nav-bg:#fff;--accent:var(--employee-primary);--status-bar-edge:#efefef}
 .app-shell[data-view="home"] .v1-home-header{min-height:0;background:transparent;overflow:visible;isolation:auto}
 .app-shell[data-view="home"] .v1-home-header .app-header{padding:calc(env(safe-area-inset-top,0px) + 10px) 18px 8px}
-.app-shell[data-view="home"] .v1-home-header .header-icon{background:#fff;color:#0b3188;border:1px solid #e1e5ed}
+.app-shell[data-view="home"] .v1-home-header .header-icon{background:#fff;color:var(--employee-primary);border:1px solid #e1e5ed}
 .app-shell[data-view="home"] .v1-home-content{margin-top:0;padding:8px 18px 8px}
 .v1-home-shell{background:#fff;border-radius:30px;box-shadow:0 8px 18px #00000014;padding:22px 18px 18px;font-family:'Kanit','Noto Sans Thai',sans-serif}
 .v1-time-card{background:#fbfbfb;border-radius:26px;box-shadow:0 8px 18px #00000019;padding:24px 12px 18px;border:1px solid #0b31880a;text-align:center;color:#111}
@@ -913,9 +913,20 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .app-shell .v1-main-action{margin-top:14px}
 .app-shell[data-view="home"] .work-section{margin-top:10px}
 .app-shell[data-view="home"] .work-today-card{min-height:88px;padding:12px 13px;gap:12px;border-radius:17px}
-.app-shell[data-view="home"] .work-today-card__icon{width:46px;height:46px;flex-basis:46px;background:#eaf0fa;color:#0b3188}
+.app-shell[data-view="home"] .work-today-card__icon{width:46px;height:46px;flex-basis:46px;background:#eaf0fa;color:var(--employee-primary)}
 .app-shell[data-view="home"] .work-today-card__content{gap:4px}
 .app-shell[data-view="home"] .work-today-card__content strong{font-size:18px}
 .app-shell[data-view="home"] .work-today-card__content>span{font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media(max-height:770px){.app-shell[data-view="home"] .v1-home-header .app-header{padding-bottom:5px}.v1-home-shell{padding:12px}.v1-time-card{padding:13px 10px 10px}.v1-clock-time{margin-top:14px}.v1-time-divider{margin:13px auto 10px}.v1-work-times{margin-top:8px}.app-shell .v1-location-row{margin-top:10px;min-height:48px;padding:5px 8px}.app-shell .v1-main-action{min-height:58px;margin-top:10px}.app-shell[data-view="home"] .work-today-card{min-height:74px;padding:8px 11px}.app-shell[data-view="home"] .work-today-card__content strong{font-size:17px}.app-shell[data-view="home"] .work-today-card__content>span{font-size:13px}}
 @media(max-height:680px){.app-shell[data-view="home"] .v1-home-header .app-header{padding-top:calc(max(12px,env(safe-area-inset-top,0px)) + 4px)}.v1-home-shell{padding:9px}.v1-time-card{padding:10px 7px 8px}.v1-time-heading{font-size:16px}.v1-clock-time{margin-top:9px}.v1-time-divider{margin:9px auto 6px}.v1-work-times{margin-top:5px}.app-shell .v1-location-row{margin-top:7px;min-height:42px;padding:3px 7px}.app-shell .v1-main-action{min-height:49px;margin-top:8px}.app-shell[data-view="home"] .work-today-card{min-height:65px;padding:7px 10px}.app-shell[data-view="home"] .work-today-card__icon{width:36px;height:36px;flex-basis:36px}.app-shell[data-view="home"] .work-section{margin-top:6px}}
+
+/* Employee brand: clock remains navy; interactive elements one shade brighter. */
+:root{--employee-primary:#1547b4;--employee-primary-soft:#eaf0fa}
+.app-shell[data-view="home"] .v1-clock-time{color:#0b3188}
+.app-shell[data-view="home"] .header-icon,.app-shell[data-view="home"] .work-today-card__icon{color:var(--employee-primary)}
+.app-shell[data-view="home"] .v1-main-action--before{background:#06bb35}.app-shell[data-view="home"] .v1-main-action--working{background:#df9d1b}.app-shell[data-view="home"] .v1-main-action--finished{background:#69aee6}
+.app-shell[data-view="profile"]{--page-bg:#efefef;--nav-bg:#fff;--body-text:#20242c;--subtext:#67717f;--line:#e2e6ed;--accent:var(--employee-primary)}
+:root[data-view="profile"][data-period]{--device-canvas:#efefef;color-scheme:light}
+.app-shell[data-view="profile"] .profile-page{--pf-bg:#efefef;--pf-surface:#fff;--pf-ink:#20242c;--pf-muted:#67717f;--pf-line:#e2e6ed;--pf-soft:#eaf0fa;--pf-accent:var(--employee-primary)}
+.app-shell[data-view="profile"] .profile-hero{box-shadow:0 8px 18px #00000014;background:#fff;color:#20242c}
+.app-shell[data-view="profile"] .profile-shortcut__body strong{font-size:16px}.app-shell[data-view="profile"] .profile-shortcut__body small{font-size:13px}
