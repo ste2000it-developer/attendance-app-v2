@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
-import { RotateCcw, ShieldAlert, LogOut } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
+import LiveAccess from './LiveAccess';
 import { useGoogleAuth } from './useGoogleAuth';
 import { installRotationRecovery } from './domain/employeeRotationRecovery';
 import './login.css';
@@ -25,6 +26,8 @@ export default function LoginPage() {
     return shellRef.current ? installRotationRecovery(shellRef.current) : undefined;
   }, []);
 
+  if (authReady && authUser) return <LiveAccess key={authUser.uid} user={authUser} onSignOut={handleGoogleSignOut} authBusy={authBusy}/>;
+
   return <>
     <main ref={shellRef} className="login-screen" aria-label="เข้าสู่ระบบ Attendance">
       <div className="login-inner">
@@ -35,23 +38,13 @@ export default function LoginPage() {
         </div>
         <section className="login-actions" aria-label="บัญชี Google">
           {!authReady ? <div className="login-loading" role="status"><span className="login-spinner" aria-hidden="true"/> กำลังตรวจสอบบัญชี</div>
-            : authUser ? <>
-              <div className="login-access" role="status">
-                <ShieldAlert size={26} aria-hidden="true"/>
-                <h2>ยังไม่ได้รับสิทธิ์เข้าใช้งาน</h2>
-                <p className="login-email">{authUser.email || authUser.displayName || 'บัญชี Google'}</p>
-                <p>ยืนยันบัญชี Google แล้ว แต่ระบบกำหนดสิทธิ์พนักงานยังไม่เปิดใช้งาน</p>
-              </div>
-              <button type="button" className="login-google" disabled={authBusy} onClick={handleGoogleSignOut}>
-                <LogOut size={21} aria-hidden="true"/>{authBusy ? 'กำลังดำเนินการ...' : 'ออกจากระบบ / เปลี่ยนบัญชี'}
-              </button>
-            </> : <button type="button" className="login-google" disabled={authBusy} onClick={handleGoogleSignIn}>
+            : <button type="button" className="login-google" disabled={authBusy} onClick={handleGoogleSignIn}>
                 {authBusy ? <span className="login-spinner" aria-hidden="true"/> : <GoogleMark/>}
                 {authBusy ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบด้วย Google'}
               </button>}
           {authError && <p className="login-error" role="alert">{authError}</p>}
           <footer className="login-note">
-            <p>สำหรับพนักงานที่ได้รับอนุญาตเท่านั้น</p>
+            <p>เข้าสู่ระบบด้วยบัญชี Google ของคุณ</p>
             <p>หากเข้าใช้งานไม่ได้ กรุณาติดต่อผู้ดูแลระบบ</p>
           </footer>
         </section>
