@@ -27,15 +27,16 @@ export async function enableEmployeePush(uid:string,ask=true){
   });
   if(auth.currentUser?.uid!==uid)throw new Error('บัญชีเปลี่ยนระหว่างลงทะเบียน');
   await httpsCallable(functions,'registerEmployeeDevice')({fid});
-  localStorage.setItem(key,uid);
+  localStorage.setItem(key,uid);localStorage.setItem(key+'-fid',fid);
 }
 export async function disableEmployeePush(uid:string){
   if(auth.currentUser?.uid!==uid)throw new Error('กรุณาเข้าสู่ระบบใหม่');
-  // Disable delivery on this browser before sign-out, not on other devices.
+  const fid=localStorage.getItem(key+'-fid');
+  if(fid&&localStorage.getItem(key)===uid)await httpsCallable(functions,'disableEmployeeDevice')({fid});
   if(await isSupported())await unregister(getMessaging(firebaseApp));
-  localStorage.removeItem(key);
+  localStorage.removeItem(key);localStorage.removeItem(key+'-fid');
 }
-export async function testEmployeePush(){return httpsCallable(functions,'testEmployeePush')({});}
+export async function testEmployeePush(){return (await httpsCallable<unknown,{sent:number}>(functions,'testEmployeePush')({})).data;}
 export async function listenEmployeePush(callback:(title:string,body:string)=>void){
   if(!await isSupported())return ()=>{};
   return onMessage(getMessaging(firebaseApp),payload=>callback(payload.notification?.title||payload.data?.title||'Attendance',payload.notification?.body||payload.data?.body||'มีการแจ้งเตือนใหม่'));
