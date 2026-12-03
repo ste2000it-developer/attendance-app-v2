@@ -92,6 +92,78 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }
+    function employeeOwner(uid) {
+      return own(uid) && account().role == 'employee' && account().active == true
+        && validCode(account().code);
+    }
+    function twoDigits(n) {
+      return n < 10 ? '0' + string(n) : string(n);
+    }
+    function bangkokDate() {
+      let t = request.time + duration.value(7, 'h');
+      return string(t.year()) + '-' + twoDigits(t.month()) + '-' + twoDigits(t.day());
+    }
+    function siteValid(siteId, point, accuracy, checkout) {
+      let site = get(/databases/$(database)/documents/workSites/$(siteId)).data;
+      return siteId is string && point is latlng && accuracy is number && accuracy >= 0
+        && site.enabled == true && site.radiusMeters is number
+        && accuracy <= site.radiusMeters
+        && point.distance(site.point) <= site.radiusMeters
+        && (!checkout || account().workPattern != 'field' || site.kind == 'site');
+    }
+    function stateAfter(uid, date, open) {
+      let s = getAfter(/databases/$(database)/documents/attendanceState/$(uid)).data;
+      return s.date == date && s.open == open;
+    }
+    function stateBeforeAllowsIn(uid) {
+      return !exists(/databases/$(database)/documents/attendanceState/$(uid))
+        || get(/databases/$(database)/documents/attendanceState/$(uid)).data.open == false;
+    }
+    function newStateValid(uid) {
+      let s = request.resource.data;
+      let row = getAfter(/databases/$(database)/documents/attendance/$(uid)/days/$(s.date)).data;
+      return s.keys().hasOnly(['date','open']) && s.date is string
+        && ((s.open == true && s.date == bangkokDate() && row.checkIn == request.time && row.checkOut == null)
+          || (s.open == false && row.checkOut == request.time));
+    }
+    match /workSites/{siteId} {
+      allow read: if activeUser();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name','point','radiusMeters','enabled','kind'])
+        && textField(request.resource.data.name, 1, 150)
+        && request.resource.data.point is latlng
+        && request.resource.data.radiusMeters is number
+        && request.resource.data.radiusMeters >= 20 && request.resource.data.radiusMeters <= 5000
+        && request.resource.data.enabled is bool
+        && request.resource.data.kind in ['office','site'];
+      allow delete: if false;
+    }
+    match /attendanceState/{uid} {
+      allow get: if employeeOwner(uid) || isAdmin();
+      allow list: if false;
+      allow create: if employeeOwner(uid) && request.resource.data.open == true && newStateValid(uid);
+      allow update: if employeeOwner(uid) && newStateValid(uid)
+        && ((resource.data.open == false && request.resource.data.open == true && request.resource.data.date != resource.data.date)
+          || (resource.data.open == true && request.resource.data.open == false && request.resource.data.date == resource.data.date));
+      allow delete: if false;
+    }
+    match /attendance/{uid}/days/{date} {
+      allow read: if employeeOwner(uid) || isAdmin();
+      allow create: if employeeOwner(uid) && date == bangkokDate()
+        && request.resource.data.keys().hasOnly(['checkIn','checkOut','inPoint','inAccuracy','inSiteId'])
+        && request.resource.data.checkIn == request.time && request.resource.data.checkOut == null
+        && siteValid(request.resource.data.inSiteId,request.resource.data.inPoint,request.resource.data.inAccuracy,false)
+        && stateBeforeAllowsIn(uid) && stateAfter(uid,date,true);
+      allow update: if employeeOwner(uid) && resource.data.checkOut == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkOut','outPoint','outAccuracy','outSiteId'])
+        && request.resource.data.checkOut == request.time
+        && request.resource.data.checkOut >= resource.data.checkIn
+        && siteValid(request.resource.data.outSiteId,request.resource.data.outPoint,request.resource.data.outAccuracy,true)
+        && get(/databases/$(database)/documents/attendanceState/$(uid)).data.open == true
+        && get(/databases/$(database)/documents/attendanceState/$(uid)).data.date == date
+        && stateAfter(uid,date,false);
+      allow delete: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
