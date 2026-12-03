@@ -6,18 +6,16 @@ import { useAssignments } from './liveAssignments';
 import { listenEmployeePush } from './employeePush';
 import { useAppUpdate } from './useAppUpdate';
 import AppUpdateSheet from './AppUpdateSheet';
-import { toThaiDate } from './domain/attendanceRules';
+import { toThaiDate, validateCheckIn } from './domain/attendanceRules';
 import {
   CalendarDays,
   ChevronRight,
   Clock3,
-  CircleCheck,
   LoaderCircle,
+  MapPin,
   History,
   House,
   FilePenLine,
-  LogIn,
-  LogOut,
   Moon,
   Palette,
   RotateCcw,
@@ -27,7 +25,6 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import SkyScene from './SkyScene';
 import HistoryPage from './HistoryPage';
 import CalendarPage from './CalendarPage';
 import { useSheetSwipe } from './useSheetSwipe';
@@ -37,8 +34,6 @@ import LeavePage from './LeavePage';
 import ProfilePage from './ProfilePage';
 import {
   getBangkokPeriod,
-  periodNames,
-  periodThemeColors,
   type AttendanceDisplayState,
   type DayPeriod,
 } from './theme';
@@ -82,6 +77,12 @@ function dimForCalendar(hex: string): string {
   return '#' + channels.join('');
 }
 
+const v1TimeFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+function V1Clock(){
+  const [instant,setInstant]=useState(()=>new Date());
+  useEffect(()=>{const tick=()=>setInstant(new Date());const timer=window.setInterval(tick,1000);document.addEventListener('visibilitychange',tick);return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',tick);};},[]);
+  return <time className="v1-clock-time" dateTime={instant.toISOString()}>{v1TimeFormatter.format(instant)}</time>;
+}
 function App({ account }: { account?: LiveAccount } = {}) {
   const [now, setNow] = useState(() => new Date());
   const [previewTheme, setPreviewTheme] = useState<ThemeSelection>(null);
@@ -97,7 +98,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const { authUser, authReady, authBusy, authError, handleGoogleSignIn, handleGoogleSignOut } = useGoogleAuth();
   const live=useAttendance(account?authUser?.uid:undefined);
   const sites=useSites(!!account);
-  useForegroundLocation(!!account&&!!authUser);
+  const location=useForegroundLocation(!!account&&!!authUser);
   const updateAvailable=useAppUpdate(!!account);
   const [dismissedVersion,setDismissedVersion]=useState<string|null>(null);
   useEffect(()=>{if(!account)return;let disposed=false;let stop=()=>{};void listenEmployeePush((title,description)=>{if(!disposed)setDialog({title,description});}).then(unsub=>{if(disposed)unsub();else stop=unsub;}).catch(()=>{});return()=>{disposed=true;stop();};},[!!account]);
@@ -137,10 +138,10 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const workHours=account?(elapsed===null?'--':Math.floor(elapsed/60)+' ชม. '+elapsed%60+' นาที'):finished?'9 ชม. 13 นาที':active?'ตัวอย่าง':'--';
   const loadingPunch=!!account&&(!live.ready||!sites.ready)&&!live.error&&!sites.error;
   const cardTitle=punchBusy?(punchStage||'กำลังบันทึกเวลา'):loadingPunch?'กำลังโหลดข้อมูล':finished?'เลิกงานแล้ว':active?'เลิกงาน':'เข้างาน';
-  const cardSubtitle=punchBusy?'กรุณาอย่าปิดแอป':loadingPunch?'กำลังตรวจสอบสถานะตอกบัตร':finished?'บันทึกเวลาเรียบร้อยแล้ว':active?'แตะเพื่อบันทึกเวลาเลิกงาน':'แตะเพื่อบันทึกเวลาเข้างาน';
   const statusLabel=account?(live.error||sites.error||(!live.ready||!sites.ready?'กำลังโหลดข้อมูล':finished?'สิ้นสุดการทำงานวันนี้':active?'กำลังทำงาน':'ยังไม่ได้เข้างาน')):finished?'สิ้นสุดการทำงานวันนี้ (สาธิต)':active?'กำลังทำงาน (สาธิต)':'ยังไม่ได้เชื่อมข้อมูลการลงเวลา';
-  const clockText = timeFormatter.format(now);
-  const [clockHours, clockMinutes] = clockText.split(':');
+  const eligibleSites=sites.sites.filter(s=>s.enabled&&(!active||account?.workPattern!=='field'||s.kind==='site'));
+  const locationDecision=location.reading?validateCheckIn(location.reading,eligibleSites):null;
+  const siteLabel=!account?'สถานที่ตัวอย่าง':sites.error?'โหลดพื้นที่ไม่สำเร็จ':!sites.ready?'กำลังโหลดพื้นที่...':location.error||(!eligibleSites.length?'ยังไม่มีพื้นที่ตอกบัตร':!locationDecision?'กำลังตรวจตำแหน่ง...':locationDecision.status==='allowed'?locationDecision.site?.name||'อยู่ในพื้นที่ที่อนุญาต':locationDecision.status==='outside'?'นอกพื้นที่ที่อนุญาต':locationDecision.note);
 
   useEffect(() => {
     // Apply to every employee screen and popup, not just the Home scroller.
@@ -218,7 +219,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
     // Other screens use a white system bar in light mode and the app's
     // dark background in night mode, regardless of the time-of-day sky.
     const chromeColor = activeTab === 'home'
-      ? periodThemeColors[period]
+      ? '#efefef'
       : (period === 'night' ? '#0e233b' : '#ffffff');
     const visibleChromeColor = calendarOpen ? dimForCalendar(chromeColor) : chromeColor;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', visibleChromeColor);
@@ -309,8 +310,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
       <div className="app-scroll" ref={scrollRef}>
         {activeTab === 'home' ? (
           <>
-        <section className="hero" aria-label={'บรรยากาศช่วง' + periodNames[period]}>
-          <SkyScene period={period} />
+        <section className="hero v1-home-header" aria-label="เมนูหน้าหลัก">
 
           <header className="app-header">
             <div className="header-actions">
@@ -343,35 +343,31 @@ function App({ account }: { account?: LiveAccount } = {}) {
             </div>
           </header>
 
-          <div className="clock-panel">
-            <p className="clock-panel__date">{dateFormatter.format(now)}</p>
-            <time className="clock-panel__time" dateTime={now.toISOString()} aria-label={'เวลา ' + clockText + ' นาฬิกา'}>
-              <span>{clockHours}</span>
-              <span className="clock-panel__separator" aria-hidden="true">:</span>
-              <span>{clockMinutes}</span>
-            </time>
-          </div>
         </section>
 
-        <main className="home-content">
-          <button
-            type="button"
-            className={'attendance-card attendance-card--' + state + (punchBusy||loadingPunch?' attendance-card--loading':'')}
-            onClick={()=>void openClockInfo()}
-            disabled={punchBusy||loadingPunch}
-            aria-busy={punchBusy||loadingPunch}
-            aria-label={cardTitle}
-          >
-            <span className="attendance-card__symbol" aria-hidden="true">
-              {punchBusy||loadingPunch
-                ? <LoaderCircle className="attendance-card__spinner" size={52} strokeWidth={2} />
-                : finished
-                  ? <CircleCheck size={52} strokeWidth={1.9} />
-                  : active ? <LogOut size={52} strokeWidth={1.9} /> : <LogIn size={52} strokeWidth={1.9} />}
-            </span>
-            <strong>{cardTitle}</strong>
-            <span className="attendance-card__subtitle">{cardSubtitle}</span>
-          </button>
+        <main className="home-content v1-home-content">
+          <section className="v1-home-shell" aria-label="บันทึกเวลาทำงาน">
+            <div className="v1-time-card">
+              <div className="v1-time-heading"><Clock3 size={27} strokeWidth={1.8}/><span>เวลาปัจจุบัน</span></div>
+              <V1Clock/>
+              <div className="v1-time-divider"/>
+              <p className="v1-date">{dateFormatter.format(now)}</p>
+              <div className="v1-work-times">
+                <span>เข้างาน: <strong>{checkIn}</strong></span>
+                <span>เลิกงาน: <strong>{checkOut}</strong></span>
+              </div>
+              {finished&&<p className="v1-work-duration">เวลาทำงาน {workHours}</p>}
+            </div>
+            <div className="v1-location-row" role="status">
+              <MapPin size={25} fill="#d80000" stroke="#fff" strokeWidth={1.5} aria-hidden="true"/>
+              <span>สถานที่: {siteLabel}</span>
+            </div>
+            <button type="button" className={'v1-main-action v1-main-action--'+state}
+              onClick={()=>void openClockInfo()} disabled={punchBusy||loadingPunch||finished}
+              aria-busy={punchBusy||loadingPunch} aria-label={cardTitle}>
+              {cardTitle}{(punchBusy||loadingPunch)&&<LoaderCircle className="attendance-card__spinner" size={22} strokeWidth={2.5} aria-hidden="true"/>}
+            </button>
+          </section>
 
           <button
             className="status-strip"
@@ -382,24 +378,6 @@ function App({ account }: { account?: LiveAccount } = {}) {
             <span>{statusLabel}</span>
             <ChevronRight size={20} strokeWidth={1.8} aria-hidden="true" />
           </button>
-
-          <section className="summary-card" aria-label="สรุปเวลาทำงานวันนี้">
-            <div className="summary-card__item">
-              <LogIn size={25} strokeWidth={1.8} aria-hidden="true" />
-              <span>เข้างาน</span>
-              <strong>{checkIn}</strong>
-            </div>
-            <div className="summary-card__item">
-              <LogOut size={25} strokeWidth={1.8} aria-hidden="true" />
-              <span>เลิกงาน</span>
-              <strong>{checkOut}</strong>
-            </div>
-            <div className="summary-card__item">
-              <Clock3 size={25} strokeWidth={1.8} aria-hidden="true" />
-              <span>{account?'เวลาเข้า–ออก':'ชั่วโมงทำงาน'}</span>
-              <strong className={finished ? 'summary-card__duration' : undefined}>{workHours}</strong>
-            </div>
-          </section>
 
           <section className="work-section" aria-labelledby="work-title">
             <button
