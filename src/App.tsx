@@ -3,6 +3,8 @@ import { useGoogleAuth } from './useGoogleAuth';
 import type { LiveAccount } from './liveAccount';
 import { useAttendance, useSites, punch } from './liveAttendance';
 import { useAssignments } from './liveAssignments';
+import { listenEmployeePush } from './employeePush';
+import { useAppUpdate } from './useAppUpdate';
 import { toThaiDate } from './domain/attendanceRules';
 import {
   CalendarDays,
@@ -94,6 +96,8 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const { authUser, authReady, authBusy, authError, handleGoogleSignIn, handleGoogleSignOut } = useGoogleAuth();
   const live=useAttendance(account?authUser?.uid:undefined);
   const sites=useSites(!!account);
+  const updateAvailable=useAppUpdate(!!account);
+  useEffect(()=>{if(!account)return;let disposed=false;let stop=()=>{};void listenEmployeePush((title,description)=>{if(!disposed)setDialog({title,description});}).then(unsub=>{if(disposed)unsub();else stop=unsub;}).catch(()=>{});return()=>{disposed=true;stop();};},[!!account]);
   const [punchBusy,setPunchBusy]=useState(false);
   const punchLock=useRef(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -481,6 +485,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
         </div>
       )}
 
+      {account&&updateAvailable&&activeTab==='home'&&dialog===null&&!calendarOpen&&<div className="employee-update-banner" role="status"><span>มีแอปเวอร์ชันใหม่</span><button type="button" onClick={()=>window.location.reload()}>อัปเดต</button></div>}
       {dialog !== null && (
         <div className="dialog-backdrop" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setDialog(null);
