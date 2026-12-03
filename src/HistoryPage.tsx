@@ -276,7 +276,7 @@ function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:
           </div>
           <div>
             <strong>{(account&&!loading&&!error)||isSampleMonth ? formatPunchDuration(totalMinutes) : '—'}</strong>
-            <span>ชั่วโมงรวม</span>
+            <span>{account?'เวลาเข้า–ออกรวม':'ชั่วโมงรวม'}</span>
           </div>
         </div>
       </section>
@@ -319,7 +319,7 @@ function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:
 
             <div className={'history-popup__status history-popup__status--' + selectedStatus}>
               <span className="history-popup__status-dot" aria-hidden="true" />
-              {selectedEntry ? statusLabels[selectedStatus as DayStatus] : 'ยังไม่มีข้อมูล'}
+              {selectedEntry ? (account&&selectedEntry.status==='work'&&!selectedEntry.checkOut?'ยังไม่ได้ตอกออก':statusLabels[selectedStatus as DayStatus]) : 'ยังไม่มีข้อมูล'}
             </div>
 
             {selectedEntry?.checkIn || selectedEntry?.checkOut ? (
@@ -335,7 +335,7 @@ function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:
                   </div>
                 </div>
                 {selectedEntry?.minutes !== undefined && !selectedEntry.manual && <div className="history-popup__line">
-                  <span>ชั่วโมงทำงานรวม</span>
+                  <span>{account?'เวลารวมเข้า–ออก':'ชั่วโมงทำงานรวม'}</span>
                   <strong>{formatDuration(selectedEntry.minutes)}</strong>
                 </div>}
                 {selectedEntry.note && <p className="history-popup__note">{selectedEntry.note}</p>}
