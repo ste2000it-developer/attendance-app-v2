@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import './history.css';
+import type { LiveAccount } from './liveAccount';
 import { bangkokInstant, fillEmptyPunch, type AttendanceRecord } from './domain/attendanceRules';
 
 type DayStatus = 'work' | 'leave' | 'holiday';
@@ -82,7 +83,7 @@ function formatPunchDuration(minutes: number) {
   return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
 }
 
-function HistoryPage({ onBack }: { onBack: () => void }) {
+function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:()=>void;account?:LiveAccount;records?:AttendanceRecord[];loading?:boolean;error?:string}) {
   const [monthDate, setMonthDate] = useState(() => {
     const today = todayInBangkok();
     return new Date(Date.UTC(today.year, today.month, 1));
@@ -98,10 +99,17 @@ function HistoryPage({ onBack }: { onBack: () => void }) {
 
   const year = monthDate.getUTCFullYear();
   const month = monthDate.getUTCMonth();
-  const isSampleMonth = year === 2026 && month === 9;
+  const isSampleMonth = !account && year === 2026 && month === 9;
   const monthPrefix = year + '-' + String(month + 1).padStart(2, '0') + '-';
   const entries: Record<number, DayEntry> = isSampleMonth ? { ...sampleEntries } : {};
-  for (const [date, values] of Object.entries(manualTimes)) {
+  if(account){
+    const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    for(const row of records){
+      if(!row.date.startsWith(monthPrefix))continue;
+      entries[Number(row.date.slice(-2))]={status:'work',checkIn:row.checkIn?fmt.format(new Date(row.checkIn)):undefined,checkOut:row.checkOut?fmt.format(new Date(row.checkOut)):undefined,minutes:row.checkIn&&row.checkOut?Math.max(0,Math.floor((Date.parse(row.checkOut)-Date.parse(row.checkIn))/60000)):undefined,note:row.checkOut?'บันทึกจากระบบตอกบัตร':'ยังไม่ได้ตอกออก'};
+    }
+  }
+  for (const [date, values] of Object.entries(account?{}:manualTimes)) {
     if (!date.startsWith(monthPrefix)) continue;
     const day = Number(date.slice(-2));
     entries[day] = { ...entries[day], status: 'work', checkIn: values.checkIn ?? entries[day]?.checkIn,
@@ -118,7 +126,7 @@ function HistoryPage({ onBack }: { onBack: () => void }) {
   const selectedStatus = selectedEntry?.status ?? 'empty';
   const selectedISO = selectedDay === null ? '' : monthPrefix + String(selectedDay).padStart(2, '0');
   const todayISO = today.year + '-' + String(today.month + 1).padStart(2, '0') + '-' + String(today.day).padStart(2, '0');
-  const canEditSelected = Boolean(selectedISO && selectedISO <= todayISO);
+  const canEditSelected = !account && Boolean(selectedISO && selectedISO <= todayISO);
   const saveManualTime = () => {
     if (!selectedDay || !editing || !editTime || !canEditSelected) return;
     const row = selectedEntry;
@@ -187,7 +195,7 @@ function HistoryPage({ onBack }: { onBack: () => void }) {
 
       <div className="history-demo-notice" role="status">
         <Info size={17} aria-hidden="true" />
-        <span>ตัวอย่างเพื่อทดลองดีไซน์ · ยังไม่เชื่อมข้อมูลจริง</span>
+        <span>{account?(error|| (loading?'กำลังโหลดประวัติ':'ข้อมูลตอกบัตรจริง · ยังไม่เปิดกรอกย้อนหลัง')):'ตัวอย่างเพื่อทดลองดีไซน์ · ยังไม่เชื่อมข้อมูลจริง'}</span>
       </div>
 
       <div className="history-month-select" aria-label="เลือกเดือนที่ต้องการดู">
@@ -200,7 +208,7 @@ function HistoryPage({ onBack }: { onBack: () => void }) {
         </button>
       </div>
 
-      <section className="history-timecard" aria-label="บัตรตอกเวลาประจำเดือน (ข้อมูลตัวอย่าง)">
+      <section className="history-timecard" aria-label={account?"บัตรตอกเวลาประจำเดือน":"บัตรตอกเวลาประจำเดือน (ข้อมูลตัวอย่าง)"}>
         <div className="history-timecard__holes" aria-hidden="true">
           {Array.from({ length: 11 }, (_, index) => <span key={index} />)}
         </div>
@@ -212,10 +220,10 @@ function HistoryPage({ onBack }: { onBack: () => void }) {
         <div className="history-timecard__fields">
           <div>
             <span>ชื่อพนักงาน / EMPLOYEE</span>
-            <strong>พนักงานตัวอย่าง</strong>
+            <strong>{account?[account.firstName,account.lastName].filter(Boolean).join(' '):'พนักงานตัวอย่าง'}</strong>
           </div>
           <div>
-            <span>รหัสพนักงาน / ID</span><strong>—</strong>
+            <span>รหัสพนักงาน / ID</span><strong>{account?.code||'—'}</strong>
           </div>
           <div>
             <span>ประจำเดือน / PERIOD</span>
@@ -244,7 +252,7 @@ function HistoryPage({ onBack }: { onBack: () => void }) {
                   className={'history-timecard__row history-timecard__row--entry history-timecard__row--' + status
                     + (isFuture ? ' history-timecard__row--future' : '')}
                   onClick={(event) => openDay(day, event.currentTarget)}
-                  aria-label={day + ' ' + thaiMonth.format(monthDate) + ' — ' + explanation + ' (ข้อมูลตัวอย่าง) กดเพื่อดูรายละเอียด'}
+                  aria-label={day + ' ' + thaiMonth.format(monthDate) + ' — ' + explanation + (account?' กดเพื่อดูรายละเอียด':' (ข้อมูลตัวอย่าง) กดเพื่อดูรายละเอียด')}
                 >
                   <span className="history-timecard__date">
                     <strong>{String(day).padStart(2, '0')}</strong>
@@ -253,8 +261,8 @@ function HistoryPage({ onBack }: { onBack: () => void }) {
                   {record?.status === 'holiday' || record?.status === 'leave' ? (
                     <span className="history-timecard__special">{explanation}</span>
                   ) : <>
-                    <span className="history-timecard__stamp">{record?.checkIn ?? (isFuture ? '—' : <Pencil size={16} aria-label="กรอกเวลาเข้าที่ว่าง" />)}</span>
-                    <span className="history-timecard__stamp">{record?.checkOut ?? (isFuture ? '—' : <Pencil size={16} aria-label="กรอกเวลาออกที่ว่าง" />)}</span>
+                    <span className="history-timecard__stamp">{record?.checkIn ?? (isFuture || account ? '—' : <Pencil size={16} aria-label="กรอกเวลาเข้าที่ว่าง" />)}</span>
+                    <span className="history-timecard__stamp">{record?.checkOut ?? (isFuture || account ? '—' : <Pencil size={16} aria-label="กรอกเวลาออกที่ว่าง" />)}</span>
                   </>}
                 </button>
               );
@@ -263,18 +271,18 @@ function HistoryPage({ onBack }: { onBack: () => void }) {
 
         <div className="history-timecard__summary" aria-label="สรุปเวลาประจำเดือน">
           <div>
-            <strong>{isSampleMonth ? workedDays : '—'}</strong>
+            <strong>{(account&&!loading&&!error)||isSampleMonth ? workedDays : '—'}</strong>
             <span>วันทำงาน</span>
           </div>
           <div>
-            <strong>{isSampleMonth ? formatPunchDuration(totalMinutes) : '—'}</strong>
+            <strong>{(account&&!loading&&!error)||isSampleMonth ? formatPunchDuration(totalMinutes) : '—'}</strong>
             <span>ชั่วโมงรวม</span>
           </div>
         </div>
       </section>
 
-      <p className="history-tap-hint">แตะวันที่บนบัตรเพื่อดูรายละเอียดเวลาเข้า–ออกงาน (ข้อมูลตัวอย่าง)</p>
-      <p className="history-footer-note">ตัวเลขและสถานะทั้งหมดเป็นข้อมูลจำลอง ไม่ใช่ประวัติการทำงานจริง</p>
+      <p className="history-tap-hint">แตะวันที่บนบัตรเพื่อดูรายละเอียดเวลาเข้า–ออกงาน{!account?' (ข้อมูลตัวอย่าง)':''}</p>
+      <p className="history-footer-note">{account?'แสดงเวลาตอกบัตรจริงตามวันที่เริ่มงาน':'ตัวเลขและสถานะทั้งหมดเป็นข้อมูลจำลอง ไม่ใช่ประวัติการทำงานจริง'}</p>
 
       {selectedDay !== null && (
         <div
@@ -296,7 +304,7 @@ function HistoryPage({ onBack }: { onBack: () => void }) {
                 <h2 id="history-popup-title">
                   {thaiFullDate.format(new Date(Date.UTC(year, month, selectedDay)))}
                 </h2>
-                <p id="history-popup-description">รายละเอียดประจำวัน · ข้อมูลตัวอย่าง</p>
+                <p id="history-popup-description">รายละเอียดประจำวัน{!account?' · ข้อมูลตัวอย่าง':''}</p>
               </div>
               <button
                 className="history-popup__close"
@@ -335,7 +343,7 @@ function HistoryPage({ onBack }: { onBack: () => void }) {
             ) : (
               <p className="history-popup__empty">
                 {selectedEntry?.note
-                  ?? 'ยังไม่มีรายการเวลาเข้างานหรือออกงานในข้อมูลตัวอย่างของวันนี้'}
+                  ?? (account?'ยังไม่มีรายการตอกบัตรของวันนี้':'ยังไม่มีรายการเวลาเข้างานหรือออกงานในข้อมูลตัวอย่างของวันนี้')}
               </p>
             )}
             {canEditSelected && (!selectedEntry?.checkIn || !selectedEntry?.checkOut) && (
