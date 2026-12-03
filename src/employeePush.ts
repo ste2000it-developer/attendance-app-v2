@@ -13,12 +13,7 @@ function limited<T>(promise:Promise<T>,ms:number,label:string):Promise<T>{
     promise.then(v=>{window.clearTimeout(timer);resolve(v);},e=>{window.clearTimeout(timer);reject(new Error(label+' — '+(e instanceof Error?e.message:String(e))));});
   });
 }
-export async function enableEmployeePush(uid:string,ask=true,progress:(message:string)=>void=()=>{}){
-  progress('ตรวจสอบสิทธิ์การแจ้งเตือน...');
-  if(auth.currentUser?.uid!==uid)throw new Error('กรุณาเข้าสู่ระบบใหม่');
-  if(typeof Notification==='undefined'||!('serviceWorker' in navigator))throw new Error('อุปกรณ์นี้ยังไม่รองรับ Push หากใช้ iPhone ให้เพิ่มแอปบนหน้าจอโฮมก่อน');
-  if(ask&&Notification.permission==='default'&&await limited(Notification.requestPermission(),15000,'การอนุญาตแจ้งเตือน')!=='granted')throw new Error('กรุณาอนุญาตการแจ้งเตือน');
-  if(Notification.permission!=='granted'||!await limited(isSupported(),5000,'ตรวจสอบการรองรับ Push'))throw new Error('ยังไม่ได้อนุญาตหรืออุปกรณ์ไม่รองรับ Push');
+async function preparePushWorker(progress:(message:string)=>void=()=>{}){
   progress('กำลังอ่าน Web Push Key...');
   const config=(await limited(getDocFromServer(doc(db,'appConfig','push')),8000,'อ่าน Web Push Key ไม่สำเร็จ')).data();
   const vapidKey=config?.vapidKey;
@@ -28,16 +23,22 @@ export async function enableEmployeePush(uid:string,ask=true,progress:(message:s
   progress('กำลังเปิดระบบรับแจ้งเตือนบนอุปกรณ์...');
   const registration=await limited(navigator.serviceWorker.register(sw.href,{scope:import.meta.env.BASE_URL,updateViaCache:'none'}),12000,'ติดตั้ง Service Worker ไม่สำเร็จ');
   if(!registration.active)await limited(navigator.serviceWorker.ready,10000,'Service Worker ยังไม่พร้อม');
+  return {registration,vapidKey};
+}
+export async function enableEmployeePush(uid:string,ask=true,progress:(message:string)=>void=()=>{}){
+  progress('ตรวจสอบสิทธิ์การแจ้งเตือน...');
+  if(auth.currentUser?.uid!==uid)throw new Error('กรุณาเข้าสู่ระบบใหม่');
+  if(typeof Notification==='undefined'||!('serviceWorker' in navigator))throw new Error('อุปกรณ์นี้ยังไม่รองรับ Push หากใช้ iPhone ให้เพิ่มแอปบนหน้าจอโฮมก่อน');
+  if(ask&&Notification.permission==='default'&&await limited(Notification.requestPermission(),15000,'การอนุญาตแจ้งเตือน')!=='granted')throw new Error('กรุณาอนุญาตการแจ้งเตือน');
+  if(Notification.permission!=='granted'||!await limited(isSupported(),5000,'ตรวจสอบการรองรับ Push'))throw new Error('ยังไม่ได้อนุญาตหรืออุปกรณ์ไม่รองรับ Push');
+  const {registration,vapidKey}=await preparePushWorker(progress);
   progress('กำลังลงทะเบียนกับ Firebase Messaging...');
   const messaging=getMessaging(firebaseApp);
   const previousFid=localStorage.getItem(key+'-fid');
   const previousToken=localStorage.getItem(key+'-token');
   const previousOwner=localStorage.getItem(key);
-  if(previousFid&&!previousToken){
-    progress('กำลังล้างการลงทะเบียนเดิม...');
-    // FID sends were rejected. Remove local FID registration before token fallback.
-    await limited(deleteToken(messaging),10000,'ล้างการลงทะเบียนเดิมไม่สำเร็จ');
-  }
+  // getToken must bind our project-scoped worker before any token deletion.
+  // The server removes the previous device record after registering the replacement.
   progress('กำลังลงทะเบียน FCM Token...');
   const token=await limited(getToken(messaging,{vapidKey,serviceWorkerRegistration:registration}),18000,'ลงทะเบียน FCM Token ไม่สำเร็จ');
   if(!token)throw new Error('Firebase ไม่ส่ง Token กลับมา');
@@ -50,7 +51,19 @@ export async function disableEmployeePush(uid:string){
   if(auth.currentUser?.uid!==uid)throw new Error('กรุณาเข้าสู่ระบบใหม่');
   const token=localStorage.getItem(key+'-token'),fid=localStorage.getItem(key+'-fid');
   if((token||fid)&&localStorage.getItem(key)===uid)await limited(httpsCallable(functions,'disableEmployeeDevice',{timeout:12000})({token,fid}),13000,'ยกเลิกอุปกรณ์ไม่สำเร็จ');
-  if(await isSupported())await limited(deleteToken(getMessaging(firebaseApp)),12000,'ยกเลิกการลงทะเบียน FCM ไม่สำเร็จ');
+  if(await isSupported()&&typeof Notification!=='undefined'&&Notification.permission==='granted'){
+    const messaging=getMessaging(firebaseApp);
+    const {registration,vapidKey}=await preparePushWorker();
+    // A fresh page has no SDK worker reference until getToken receives it.
+    await limited(getToken(messaging,{vapidKey,serviceWorkerRegistration:registration}),18000,'ตรวจทะเบียนอุปกรณ์ไม่สำเร็จ');
+    await limited(deleteToken(messaging),12000,'ยกเลิกการลงทะเบียน FCM ไม่สำเร็จ');
+  }else if('serviceWorker' in navigator){
+    const registration=await navigator.serviceWorker.getRegistration(new URL(import.meta.env.BASE_URL,location.origin).href);
+    if(registration?.scope===new URL(import.meta.env.BASE_URL,location.origin).href){
+      const subscription=await registration.pushManager.getSubscription();
+      if(subscription)await subscription.unsubscribe();
+    }
+  }
   localStorage.removeItem(key);localStorage.removeItem(key+'-fid');localStorage.removeItem(key+'-token');
 }
 export async function testEmployeePush(){return (await httpsCallable<unknown,{sent:number;devices?:number;errors?:string[]}>(functions,'testEmployeePush')({})).data;}
