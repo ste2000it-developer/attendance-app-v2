@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGoogleAuth } from './useGoogleAuth';
+import type { LiveAccount } from './liveAccount';
 import {
   CalendarDays,
   Check,
@@ -81,7 +82,7 @@ function dimForCalendar(hex: string): string {
   return '#' + channels.join('');
 }
 
-function App() {
+function App({ account }: { account?: LiveAccount } = {}) {
   const [now, setNow] = useState(() => new Date());
   const [previewTheme, setPreviewTheme] = useState<ThemeSelection>(null);
   const [previewAttendance, setPreviewAttendance] = useState<AttendanceDisplayState | null>(null);
@@ -411,6 +412,7 @@ function App() {
             onBack={() => setActiveTab('home')}
             onHistory={() => setActiveTab('history')}
             onLeave={() => setActiveTab('leave')}
+            account={account}
             authUser={authUser}
             authReady={authReady}
             authBusy={authBusy}
@@ -464,7 +466,7 @@ function App() {
             }}
           >
             <div className="calendar-popup__handle" data-sheet-drag aria-hidden="true" />
-            <CalendarPage now={now} onClose={closeCalendar} />
+            <CalendarPage now={now} onClose={closeCalendar} live={!!account} />
           </section>
         </div>
       )}
