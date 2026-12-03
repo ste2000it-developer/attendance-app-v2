@@ -5,7 +5,7 @@ import type { LeaveRequest } from './domain/attendanceRules';
  * The preview UI passes demo data only. No network or Firebase writes.
  */
 export async function exportLeaveA5(
-  request: LeaveRequest, employeeName: string, employeeCode: string, countDays: number,
+  request: LeaveRequest, employeeName: string, employeeCode: string, countDays: number, holidaysComplete=true,
 ): Promise<void> {
   const ExcelJS = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
@@ -38,7 +38,7 @@ export async function exportLeaveA5(
     ['ประเภทการลา', request.type],
     ['วันที่เริ่ม', request.startDate.split('-').reverse().join('/')],
     ['วันที่สิ้นสุด', request.endDate.split('-').reverse().join('/')],
-    ['ระยะเวลา', portion + ' (' + countDays + ' วันทำงาน)'],
+    ['ระยะเวลา', portion + ' (' + countDays + ' วันทำงาน' + (holidaysComplete?'':' เบื้องต้น') + ')'],
     ['สถานะ', status],
     ['เหตุผล', request.reason || '—'],
   ];
@@ -59,7 +59,9 @@ export async function exportLeaveA5(
     row++;
   }
   sheet.mergeCells('A15:E15');
-  sheet.getCell('A15').value = 'หมายเหตุ: เอกสารนี้สร้างจากข้อมูลที่แสดงในระบบ';
+  sheet.getCell('A15').value = holidaysComplete?'หมายเหตุ: เอกสารนี้สร้างจากข้อมูลที่แสดงในระบบ':'หมายเหตุ: จำนวนวันลาเบื้องต้น ยังไม่หักวันหยุดบริษัทครบ';
+  sheet.getCell('A15').alignment={wrapText:true,vertical:'middle'};
+  sheet.getRow(15).height=30;
   sheet.getCell('A15').font = { name: 'TH Sarabun New', size: 12, italic: true, color: { argb: 'FF60737D' } };
   sheet.mergeCells('A18:B18'); sheet.mergeCells('D18:E18');
   sheet.getCell('A18').value = 'ลงชื่อผู้ยื่น ........................';
