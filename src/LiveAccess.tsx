@@ -10,8 +10,10 @@ import './live-access.css';
 type Props = { user: User; onSignOut: () => void; authBusy: boolean };
 type AccountRow = LiveAccount & { uid: string };
 function field(data: FormData, key: string) { return String(data.get(key) ?? '').trim(); }
+const normalizeCode=(value:string)=>value.trim().toUpperCase();
+const validCode=(value:string)=>/^[A-Z0-9_-]{1,50}$/.test(value);
 function fields(data: FormData) {
-  return { firstName: field(data, 'firstName'), lastName: field(data, 'lastName'),
+  return { code: normalizeCode(field(data,'code')), firstName: field(data, 'firstName'), lastName: field(data, 'lastName'),
     nickname: field(data, 'nickname'), department: field(data, 'department'),
     position: field(data, 'position'), startDate: field(data, 'startDate'),
     workPattern: field(data, 'workPattern'), scheduleType: 'byJob' };
@@ -22,17 +24,19 @@ function errorMessage(error: unknown) {
     : error instanceof Error ? error.message : 'ดำเนินการไม่สำเร็จ กรุณาลองใหม่';
 }
 const requiredProfileFields = [
-  ['firstName','ชื่อ'], ['lastName','นามสกุล'], ['department','แผนก'],
+  ['code','รหัสพนักงาน'], ['firstName','ชื่อ'], ['lastName','นามสกุล'], ['department','แผนก'],
   ['position','ตำแหน่ง'], ['startDate','วันที่เริ่มงาน'], ['workPattern','ลักษณะงาน'],
 ] as const;
 type RequiredField = typeof requiredProfileFields[number][0];
 type ProfileErrors = Partial<Record<RequiredField,string>>;
-function validateProfile(form: HTMLFormElement, setErrors: (errors: ProfileErrors)=>void) {
+function validateProfile(form: HTMLFormElement, setErrors: (errors: ProfileErrors)=>void, codeOnly=false) {
   const data=new FormData(form);
   const errors:ProfileErrors={};
   for(const [name,label] of requiredProfileFields) {
+    if(codeOnly && name!=='code')continue;
     const value=field(data,name);
     if(!value) errors[name]=(name==='startDate'||name==='workPattern'?'กรุณาเลือก':'กรุณากรอก')+label;
+    else if(name==='code'&&!validCode(normalizeCode(value)))errors.code='ใช้ตัวอักษร A–Z ตัวเลข ขีดกลาง หรือขีดล่างเท่านั้น';
   }
   setErrors(errors);
   const first=requiredProfileFields.find(([name])=>errors[name]);
@@ -48,10 +52,14 @@ function validateProfile(form: HTMLFormElement, setErrors: (errors: ProfileError
   }
   return true;
 }
+function CodeField({account,errors,onClear}: {account?:LiveAccount;errors:ProfileErrors;onClear:(key:RequiredField)=>void}) {
+  return <label data-profile-field="code">รหัสพนักงาน<input name="code" required maxLength={50} autoCapitalize="characters" autoCorrect="off" spellCheck={false} defaultValue={account?.code??''} aria-invalid={!!errors.code} aria-describedby={errors.code?'profile-error-code':undefined} onChange={e=>{if(validCode(normalizeCode(e.target.value)))onClear('code');}}/>{errors.code&&<small className="live-field-error" id="profile-error-code">{errors.code}</small>}</label>;
+}
 function ProfileFields({account,errors,onClear}: {account?: LiveAccount;errors:ProfileErrors;onClear:(key:RequiredField)=>void}) {
   const errorLabel=(key:RequiredField)=>errors[key] ? <small className="live-field-error" id={'profile-error-'+key}>{errors[key]}</small>:null;
   const accessibility=(key:RequiredField)=>({'aria-invalid':!!errors[key],'aria-describedby':errors[key]?'profile-error-'+key:undefined});
   return <div className="live-fields">
+    <CodeField account={account} errors={errors} onClear={onClear}/>
     <label data-profile-field="firstName">ชื่อ<input name="firstName" required maxLength={100} defaultValue={account?.firstName??''} {...accessibility('firstName')} onChange={e=>{if(e.target.value.trim())onClear('firstName');}}/>{errorLabel('firstName')}</label>
     <label data-profile-field="lastName">นามสกุล<input name="lastName" required maxLength={100} defaultValue={account?.lastName??''} {...accessibility('lastName')} onChange={e=>{if(e.target.value.trim())onClear('lastName');}}/>{errorLabel('lastName')}</label>
     <label>ชื่อเล่น<input name="nickname" maxLength={100} defaultValue={account?.nickname??''}/></label>
@@ -108,7 +116,16 @@ function Admin({ user, onSignOut, authBusy }: Props) {
     const data=new FormData(event.currentTarget);
     const values=fields(data);
     void perform(async()=>{
-      await updateDoc(doc(db,'users',editing.uid),{...values,code:field(data,'code')});
+      await runTransaction(db,async tx=>{
+        const userRef=doc(db,'users',editing.uid);
+        const old=await tx.get(userRef);
+        if(!old.exists())throw new Error('ไม่พบบัญชีพนักงาน');
+        const codeRef=doc(db,'employeeCodes',values.code);
+        const claim=await tx.get(codeRef);
+        if(claim.exists()&&claim.data().uid!==editing.uid)throw new Error('รหัสพนักงานนี้ถูกใช้งานแล้ว');
+        if(!claim.exists())tx.set(codeRef,{uid:editing.uid});
+        tx.update(userRef,values);
+      });
       setEditing(null);setNotice('บันทึกข้อมูลพนักงานแล้ว');
     });
   };
@@ -125,7 +142,7 @@ function Admin({ user, onSignOut, authBusy }: Props) {
         </tbody></table></div>}
     </section>
     {editing && <section className="live-panel"><h2>แก้ไขข้อมูลพนักงาน</h2><p>{editing.email}</p><form key={editing.uid} noValidate onSubmit={save}>
-      <label>รหัสพนักงาน<input name="code" maxLength={50} defaultValue={editing.code ?? ''}/></label><ProfileWarning errors={validation.errors}/><ProfileFields account={editing} errors={validation.errors} onClear={validation.clear}/>
+      <ProfileWarning errors={validation.errors}/><ProfileFields account={editing} errors={validation.errors} onClear={validation.clear}/>
       <div className="live-actions"><button type="button" onClick={()=>setEditing(null)} disabled={busy}>ยกเลิก</button><button className="live-primary" disabled={busy}>บันทึก</button></div>
     </form></section>}
     <section className="live-panel"><h2>ปฏิทินบริษัท</h2><p>อ่านเฉพาะวันที่ของกิจกรรมตลอดวันจาก Google Calendar ชื่อ “ปฏิทินบริษัท” ไม่ส่งชื่อกิจกรรมหรือข้อมูลส่วนตัวไปยังพนักงาน</p>
@@ -156,28 +173,37 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
     },e=>{setError(errorMessage(e));setReady(true);});
   },[user.uid,retry]);
   if(ready && !error && account?.active===true && account.role==='admin') return <Admin user={user} onSignOut={onSignOut} authBusy={authBusy}/>;
-  if(ready && !error && account?.active===true && account.role==='employee') return <App account={account}/>;
+  const missingCode=account?.active===true && account.role==='employee' && !account.code;
+  if(ready && !error && account?.active===true && account.role==='employee' && !missingCode) return <App account={account}/>;
   const submit=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
     if(saving||!user.email||!user.emailVerified) return;
     setSaveError('');
-    if(!validateProfile(event.currentTarget,validation.setErrors))return;
+    if(!validateProfile(event.currentTarget,validation.setErrors,missingCode))return;
     const values=fields(new FormData(event.currentTarget));
     setSaving(true);setSaveError('');
     try{
       await runTransaction(db,async tx=>{
         const ref=doc(db,'users',user.uid);
         const old=await tx.get(ref);
-        if(!old.exists()) tx.set(ref,{...values,role:'employee',active:true,email:user.email,code:'',createdAt:serverTimestamp()});
+        if(old.exists() && (old.data().role!=='employee'||old.data().active!==true||old.data().code))return;
+        const codeRef=doc(db,'employeeCodes',values.code);
+        let claim;
+        try { claim=await tx.get(codeRef); }
+        catch { throw new Error('ตรวจสอบรหัสไม่ได้: รหัสอาจถูกใช้งานแล้ว หรือยังไม่ได้ Publish Rules ใหม่'); }
+        if(claim.exists()&&claim.data().uid!==user.uid)throw new Error('รหัสพนักงานนี้ถูกใช้งานแล้ว');
+        if(!claim.exists())tx.set(codeRef,{uid:user.uid});
+        if(old.exists())tx.update(ref,{code:values.code});
+        else tx.set(ref,{...values,role:'employee',active:true,email:user.email,createdAt:serverTimestamp()});
       });
     }catch(e){setSaveError(errorMessage(e));}finally{setSaving(false);}
   };
   return <main className="live-access"><section className="live-panel live-register">
     <h1>Attendance</h1><p>{user.email}</p>
     {!ready ? <p role="status">กำลังตรวจสอบข้อมูล...</p> : error ? <><p className="login-error" role="alert">{error}</p><button type="button" onClick={()=>setRetry(x=>x+1)}>ลองใหม่</button></> :
-      account ? <p role="status">บัญชีนี้ถูกระงับหรือข้อมูลสิทธิ์ไม่ถูกต้อง กรุณาติดต่อแอดมิน</p> :
+      account && !missingCode ? <p role="status">บัญชีนี้ถูกระงับหรือข้อมูลสิทธิ์ไม่ถูกต้อง กรุณาติดต่อแอดมิน</p> :
       !user.emailVerified ? <p>กรุณาใช้บัญชี Google ที่ยืนยันอีเมลแล้ว</p> :
-      <form noValidate onSubmit={submit}><h2>กรอกข้อมูลครั้งแรก</h2><p>กรอกข้อมูลแล้วเข้าใช้งานได้ทันที ไม่ต้องรออนุมัติ</p><ProfileWarning errors={validation.errors}/><ProfileFields errors={validation.errors} onClear={validation.clear}/>{saveError&&<p className="login-error" role="alert">{saveError}</p>}<button type="submit" className="live-primary" disabled={saving}>{saving?'กำลังบันทึก...':'บันทึกและเข้าใช้งาน'}</button></form>}
+      <form noValidate onSubmit={submit}><h2>{missingCode?'กรอกรหัสพนักงาน':'กรอกข้อมูลครั้งแรก'}</h2><p>{missingCode?'กรอกรหัสพนักงานเพื่อใช้งานบัญชีเดิม ข้อมูลอื่นยังอยู่ครบ':'กรอกข้อมูลแล้วเข้าใช้งานได้ทันที ไม่ต้องรออนุมัติ'}</p><ProfileWarning errors={validation.errors}/>{missingCode?<CodeField errors={validation.errors} onClear={validation.clear}/>:<ProfileFields errors={validation.errors} onClear={validation.clear}/>}{saveError&&<p className="login-error" role="alert">{saveError}</p>}<button type="submit" className="live-primary" disabled={saving}>{saving?'กำลังบันทึก...':'บันทึกและเข้าใช้งาน'}</button></form>}
     <button type="button" onClick={onSignOut} disabled={authBusy||saving}>ออกจากระบบ / เปลี่ยนบัญชี</button>
   </section></main>;
 }
