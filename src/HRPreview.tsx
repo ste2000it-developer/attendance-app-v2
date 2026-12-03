@@ -14,6 +14,7 @@ import './hr-redesign.css';
 import { exportLeaveA5 } from './exportLeaveExcel';
 import { validateEmployeeIdentity } from './domain/employeeIdentity';
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
+import { LiveSitesPanel, LivePunchReport } from './LiveAttendanceAdmin';
 
 type Tab = 'overview' | 'employees' | 'schedules' | 'holidays' | 'leave' | 'reports';
 export type DemoEmployee = Employee & { googleEmail: string };
@@ -308,7 +309,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         </header>
         <div className="hr-demo-banner" role="status">
           <Info size={19} />
-          <span>{live?'ข้อมูลพนักงานเชื่อม Firebase แล้ว · ระบบตอกบัตร การลา รายงาน และปฏิทินยังไม่เปิดใช้งานจริง':'พื้นที่ทดลองเท่านั้น — ข้อมูลที่กรอกจะหายเมื่อรีเฟรช ไม่มีการบันทึกเข้าระบบบริษัท'}</span>
+          <span>{live?'ข้อมูลพนักงานและตอกบัตรเชื่อม Firebase · การลา สรุป OT และปฏิทินยังไม่เปิดใช้งานจริง':'พื้นที่ทดลองเท่านั้น — ข้อมูลที่กรอกจะหายเมื่อรีเฟรช ไม่มีการบันทึกเข้าระบบบริษัท'}</span>
         </div>
         <nav className="hr-mobile-tabs" aria-label="เมนูจัดการ">
           {[...primaryTabs, ...setupTabs].map(key => {
@@ -352,7 +353,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               </button>
               <button type="button" onClick={() => navigate('schedules')}>
                 <span className="hr-task-icon"><CalendarDays size={22} /></span>
-                <span><strong>จัดตารางงาน</strong><small>{live?'ดูเวลางานตามลักษณะงาน':'เลือกพนักงานและวันทำงาน'}</small></span>
+                <span><strong>จัดตารางงาน</strong><small>{live?'กำหนดพื้นที่ตอกบัตรและดูเวลางาน':'เลือกพนักงานและวันทำงาน'}</small></span>
                 <ChevronRight size={19} />
               </button>
               <button type="button" onClick={() => navigate('employees')}>
@@ -369,7 +370,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
             <article><Users /><strong>{live&&(!live.loaded||live.error)?'—':employees.length}</strong><span>พนักงาน</span></article>
             
             <article><ClipboardList /><strong>{live?'—':pendingCount}</strong><span>คำขอลารอตรวจ</span></article>
-            <article><Clock3 /><strong>{live?'—':punches.length}</strong><span>รายการเวลา</span></article>
+            <article><Clock3 /><strong>{live?'—':punches.length}</strong><span>{live?'ดูเวลาในรายงาน':'รายการเวลา'}</span></article>
           </div>
           {!live&&<details className="hr-card hr-system-details">
             <summary><Info size={17} /> รายละเอียดระบบทดลอง <ChevronDown size={17} /></summary>
@@ -472,7 +473,9 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
           </section>}
         </>}
         {live&&tab==='schedules'&&<section className="hr-card"><h3>เวลาทำงานประจำ</h3><div className="hr-detail-grid"><div><span>สำนักงาน</span><strong>จันทร์–ศุกร์</strong></div><div><span>ภาคสนาม</span><strong>จันทร์–เสาร์</strong></div><div><span>เวลางาน</span><strong>08:00–17:00</strong></div><div><span>พัก / OT</span><strong>17:00–19:00 / เริ่ม 19:00</strong></div></div><p>วันหยุดบริษัทจะอัปเดตเมื่อเชื่อมปฏิทินแล้ว</p></section>}
-        {live&&['holidays','leave','reports'].includes(tab)&&<section className="hr-card hr-empty-state"><Info size={25}/><strong>{tab==='holidays'?'รอเชื่อมปฏิทินบริษัท':'ยังไม่เชื่อมข้อมูลจริง'}</strong><p>{tab==='holidays'?'พักการเชื่อม Google Calendar ไว้ก่อน':'ยังไม่เปิดให้บันทึกข้อมูลในส่วนนี้ เพื่อป้องกันการใช้ข้อมูลทดลองปะปนกับข้อมูลจริง'}</p></section>}
+        {live&&tab==='schedules'&&<LiveSitesPanel/>}
+        {live&&tab==='reports'&&<LivePunchReport employees={employees}/>}
+        {live&&['holidays','leave'].includes(tab)&&<section className="hr-card hr-empty-state"><Info size={25}/><strong>{tab==='holidays'?'รอเชื่อมปฏิทินบริษัท':'ยังไม่เชื่อมข้อมูลจริง'}</strong><p>{tab==='holidays'?'พักการเชื่อม Google Calendar ไว้ก่อน':'ยังไม่เปิดให้บันทึกข้อมูลในส่วนนี้ เพื่อป้องกันการใช้ข้อมูลทดลองปะปนกับข้อมูลจริง'}</p></section>}
         {!live&&tab === 'schedules' && <>
           <section className="hr-card hr-step-card">
             <div className="hr-card-heading">
