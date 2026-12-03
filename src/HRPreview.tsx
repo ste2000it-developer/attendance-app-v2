@@ -16,7 +16,8 @@ import { validateEmployeeIdentity } from './domain/employeeIdentity';
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
 
 type Tab = 'overview' | 'employees' | 'schedules' | 'holidays' | 'leave' | 'reports';
-type DemoEmployee = Employee & { googleEmail: string };
+export type DemoEmployee = Employee & { googleEmail: string };
+export type LiveHR = { employees: DemoEmployee[]; loaded:boolean; error:string; email:string; busy:boolean; signOut:()=>void; save:(employee:DemoEmployee)=>Promise<void>; setActive:(id:string,active:boolean)=>Promise<void> };
 type DemoLeave = LeaveRequest & { id: string; reviewedAt?: string };
 const primaryTabs: Tab[] = ['overview', 'leave', 'schedules', 'reports'];
 const setupTabs: Tab[] = ['employees', 'holidays'];
@@ -53,7 +54,7 @@ function showShift(shift: DayShift): string {
     ? shift.startTime + '–' + shift.endTime + (shift.endTime <= shift.startTime ? ' (ข้ามวัน)' : '')
     : 'ยังไม่กำหนดเวลา';
 }
-export default function HRPreview() {
+export default function HRPreview({live}: {live?:LiveHR} = {}) {
   useEffect(() => {
     document.documentElement.classList.add('hr-admin-active');
     document.body.classList.add('hr-admin-active');
@@ -70,9 +71,12 @@ export default function HRPreview() {
     setShowEmployeeForm(false);
     setEditingEmployeeId(null);
     setEmployeeError('');
+    setEmployeeMissing([]);
   };
   const openEmployeeForm = (id: string | null = null) => {
+    if(live&&!id)return;
     setEditingEmployeeId(id);
+    setEmployeeMissing([]);
     setEmployeeError('');
     setShowEmployeeForm(true);
   };
@@ -96,7 +100,10 @@ export default function HRPreview() {
     setShowPunchForm(false);
     window.scrollTo({ top: 0 });
   };
-  const [employees, setEmployees] = useState<DemoEmployee[]>([]);
+  const [demoEmployees, setEmployees] = useState<DemoEmployee[]>([]);
+  const employees=live?.employees??demoEmployees;
+  const [employeeBusy,setEmployeeBusy]=useState(false);
+  const [employeeMissing,setEmployeeMissing]=useState<string[]>([]);
   const [shifts, setShifts] = useState<{ employeeId: string; shift: DayShift }[]>([]);
   const [holidays, setHolidays] = useState<string[]>([]);
   const [leaves, setLeaves] = useState<DemoLeave[]>([]);
@@ -124,9 +131,20 @@ export default function HRPreview() {
   const filteredPunches = selected ? punches.filter(p => p.employeeId === selected.id) : [];
   const overrides = new Map(shifts.filter(s => s.employeeId === selected?.id).map(s => [s.shift.date, s.shift] as const));
   const overtime = sumOvertimeCycle(filteredPunches, year, month, holidaySet, selected?.workPattern, overrides);
-  const saveEmployee = (event: FormEvent<HTMLFormElement>) => {
+  const saveEmployee = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    if(employeeBusy || (live&&!editingEmployee))return;
+    const form=event.currentTarget;
+    const data = new FormData(form);
+    const missing=['code','googleEmail','firstName','lastName','department','position','startDate','workPattern'].filter(name=>!formString(data,name));
+    setEmployeeMissing(missing);
+    if(missing.length){
+      setEmployeeError('กรุณากรอกข้อมูลให้ครบ ('+missing.length+' ช่อง)');
+      const field=form.elements.namedItem(missing[0]) as HTMLElement|null;
+      const target=field?.matches('input[type=hidden]')?field.parentElement?.querySelector<HTMLElement>('.attendance-picker-trigger'):field;
+      requestAnimationFrame(()=>{target?.focus({preventScroll:true});target?.scrollIntoView({block:'center',behavior:'smooth'});});
+      return;
+    }
     const identity = validateEmployeeIdentity(formString(data, 'code'), formString(data, 'googleEmail'), employees, editingEmployeeId);
     if (!identity.ok) { setEmployeeError(identity.error); return; }
     const firstName = formString(data, 'firstName'), lastName = formString(data, 'lastName');
@@ -141,9 +159,14 @@ export default function HRPreview() {
       workPattern: formString(data, 'workPattern') === 'field' ? 'field' : 'office',
       active: editingEmployee?.active ?? true,
     };
-    setEmployees(prev => editingEmployee ? prev.map(e => e.id === employee.id ? employee : e) : [...prev, employee]);
+    if(live){
+      setEmployeeBusy(true);
+      try {await live.save(employee);}
+      catch(e){setEmployeeError(e instanceof Error?e.message:'บันทึกไม่สำเร็จ');return;}
+      finally{setEmployeeBusy(false);}
+    }else setEmployees(prev => editingEmployee ? prev.map(e => e.id === employee.id ? employee : e) : [...prev, employee]);
     if (!selectedEmployee) setSelectedEmployee(employee.id);
-    setNotice(editingEmployee ? 'แก้ไขข้อมูลพนักงานในโหมดทดลองแล้ว' : 'เพิ่มพนักงานในโหมดทดลองแล้ว');
+    setNotice(live?'บันทึกข้อมูลพนักงานแล้ว':editingEmployee ? 'แก้ไขข้อมูลพนักงานในโหมดทดลองแล้ว' : 'เพิ่มพนักงานในโหมดทดลองแล้ว');
     closeEmployeeForm();
     setEmployeeQuery('');
     setOpenEmployeeId(employee.id);
@@ -267,8 +290,8 @@ export default function HRPreview() {
           })}
         </nav>
         <div className="hr-sidebar__bottom">
-          <div className="hr-sidebar__demo"><span /> โหมดทดลอง</div>
-          <a className="hr-back" href="./?employee-preview=1"><ArrowLeft size={16} /> กลับหน้าตอกบัตร</a>
+          <div className="hr-sidebar__demo"><span /> {live?'ระบบจริง':'โหมดทดลอง'}</div>
+          {live?<button type="button" className="hr-secondary" disabled={live.busy} onClick={live.signOut}>ออกจากระบบ</button>:<a className="hr-back" href="./?employee-preview=1"><ArrowLeft size={16} /> กลับหน้าตอกบัตร</a>}
         </div>
       </aside>
       <div className="hr-workspace">
@@ -279,13 +302,13 @@ export default function HRPreview() {
             <p>{tabDescriptions[tab]}</p>
           </div>
           <div className="hr-header__actions">
-            <span className="hr-preview-pill"><span /> โหมดทดลอง</span>
-            <a className="hr-header__back" href="./?employee-preview=1"><ArrowLeft size={16} /> หน้าตอกบัตร</a>
+            <span className="hr-preview-pill"><span /> {live?'ระบบจริง':'โหมดทดลอง'}</span>
+            {live?<button type="button" className="hr-secondary" disabled={live.busy} onClick={live.signOut}>ออกจากระบบ</button>:<a className="hr-header__back" href="./?employee-preview=1"><ArrowLeft size={16} /> หน้าตอกบัตร</a>}
           </div>
         </header>
         <div className="hr-demo-banner" role="status">
           <Info size={19} />
-          <span>พื้นที่ทดลองเท่านั้น — ข้อมูลที่กรอกจะหายเมื่อรีเฟรช ไม่มีการบันทึกเข้าระบบบริษัท</span>
+          <span>{live?'ข้อมูลพนักงานเชื่อม Firebase แล้ว · ระบบตอกบัตร การลา รายงาน และปฏิทินยังไม่เปิดใช้งานจริง':'พื้นที่ทดลองเท่านั้น — ข้อมูลที่กรอกจะหายเมื่อรีเฟรช ไม่มีการบันทึกเข้าระบบบริษัท'}</span>
         </div>
         <nav className="hr-mobile-tabs" aria-label="เมนูจัดการ">
           {[...primaryTabs, ...setupTabs].map(key => {
@@ -313,8 +336,7 @@ export default function HRPreview() {
               <p>งานสำคัญอยู่ตรงนี้ เริ่มจัดการได้ทันที ไม่ต้องไล่หาเมนู</p>
             </div>
             <div className="hr-today__date"><CalendarDays size={20} />
-              {new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok',
-                day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}
+              {prettyDate(toThaiDate(new Date()))}
             </div>
           </section>
           <section className="hr-task-board" aria-label="ทางลัดไปยังงานสำคัญ">
@@ -325,43 +347,41 @@ export default function HRPreview() {
               <button type="button" onClick={() => { setLeaveFilter('pending'); navigate('leave'); }}>
                 <span className="hr-task-icon hr-task-icon--warm"><ClipboardList size={22} /></span>
                 <span><strong>ตรวจคำขอลา</strong>
-                  <small>{pendingCount > 0 ? pendingCount + ' คำขอรออนุมัติ' : 'ยังไม่มีคำขอรออนุมัติ'}</small></span>
+                  <small>{live?'ยังไม่เชื่อมข้อมูล':pendingCount > 0 ? pendingCount + ' คำขอรออนุมัติ' : 'ยังไม่มีคำขอรออนุมัติ'}</small></span>
                 <ChevronRight size={19} />
               </button>
               <button type="button" onClick={() => navigate('schedules')}>
                 <span className="hr-task-icon"><CalendarDays size={22} /></span>
-                <span><strong>จัดตารางงาน</strong><small>เลือกพนักงานและวันทำงาน</small></span>
+                <span><strong>จัดตารางงาน</strong><small>{live?'ดูเวลางานตามลักษณะงาน':'เลือกพนักงานและวันทำงาน'}</small></span>
                 <ChevronRight size={19} />
               </button>
               <button type="button" onClick={() => navigate('employees')}>
                 <span className="hr-task-icon"><Users size={22} /></span>
-                <span><strong>รายชื่อพนักงาน</strong><small>ดูข้อมูลและเพิ่มพนักงาน</small></span>
+                <span><strong>รายชื่อพนักงาน</strong><small>{live?'ดูและแก้ไขบัญชีที่สมัครแล้ว':'ดูข้อมูลและเพิ่มพนักงาน'}</small></span>
                 <ChevronRight size={19} />
               </button>
             </div>
           </section>
           <div className="hr-section-head hr-section-head--overview">
-            <div><h3>ข้อมูลในระบบทดลอง</h3><p>สรุปรายการที่เพิ่มในหน้านี้เท่านั้น</p></div>
+            <div><h3>{live?'ข้อมูลบริษัท':'ข้อมูลในระบบทดลอง'}</h3><p>{live?'รายชื่อพนักงานจาก Firebase':'สรุปรายการที่เพิ่มในหน้านี้เท่านั้น'}</p></div>
           </div>
           <div className="hr-stats">
-            <article><Users /><strong>{employees.length}</strong><span>พนักงาน</span></article>
+            <article><Users /><strong>{live&&(!live.loaded||live.error)?'—':employees.length}</strong><span>พนักงาน</span></article>
             
-            <article><ClipboardList /><strong>{pendingCount}</strong><span>คำขอลารอตรวจ</span></article>
-            <article><Clock3 /><strong>{punches.length}</strong><span>รายการเวลา</span></article>
+            <article><ClipboardList /><strong>{live?'—':pendingCount}</strong><span>คำขอลารอตรวจ</span></article>
+            <article><Clock3 /><strong>{live?'—':punches.length}</strong><span>รายการเวลา</span></article>
           </div>
-          <details className="hr-card hr-system-details">
+          {!live&&<details className="hr-card hr-system-details">
             <summary><Info size={17} /> รายละเอียดระบบทดลอง <ChevronDown size={17} /></summary>
             <p>การบันทึกเวลาจริง การส่งแจ้งเตือน การเชื่อม Google Calendar และฐานข้อมูลบริษัท
               ยังไม่เปิดใช้ ข้อมูลที่เพิ่มในหน้าผู้ดูแลจะหายเมื่อรีเฟรช</p>
-          </details>
+          </details>}
         </>}
         {tab === 'employees' && <>
           {!showEmployeeForm && <section className="hr-card hr-list-card">
             <div className="hr-card-heading hr-card-heading--actions">
               <div><h3>รายชื่อพนักงาน</h3><p>ค้นหาชื่อ รหัส แผนก หรือบัญชี Google</p></div>
-              <button type="button" className="hr-primary" onClick={() => openEmployeeForm()}>
-                <Plus size={18} /> เพิ่มพนักงาน
-              </button>
+              {!live&&<button type="button" className="hr-primary" onClick={() => openEmployeeForm()}><Plus size={18} /> เพิ่มพนักงาน</button>}
             </div>
             {employees.length > 0 && <label className="hr-list-search">
               <Search size={19} />
@@ -369,18 +389,16 @@ export default function HRPreview() {
                 placeholder="ค้นหาชื่อ รหัส แผนก หรืออีเมล"
                 onChange={event => setEmployeeQuery(event.target.value)} />
             </label>}
-            {!employees.length ? <div className="hr-empty-state hr-empty-state--large">
+            {live?.error?<p className="hr-employee-error" role="alert">{live.error}</p>:live&&!live.loaded?<p role="status">กำลังโหลดข้อมูลพนักงาน...</p>:!employees.length ? <div className="hr-empty-state hr-empty-state--large">
               <Users size={30} />
-              <strong>ยังไม่มีพนักงานในตัวอย่าง</strong>
-              <p>เริ่มจากเพิ่มพนักงานคนแรก แล้วจึงกำหนดตารางงานให้ได้</p>
-              <button type="button" className="hr-secondary" onClick={() => openEmployeeForm()}>
-                <Plus size={17} /> เพิ่มพนักงานคนแรก
-              </button>
+              <strong>{live?'ยังไม่มีพนักงานที่ลงทะเบียน':'ยังไม่มีพนักงานในตัวอย่าง'}</strong>
+              <p>{live?'พนักงานเข้าสู่ระบบ Google และกรอกข้อมูลเองได้ทันที':'เริ่มจากเพิ่มพนักงานคนแรก แล้วจึงกำหนดตารางงานให้ได้'}</p>
+              {!live&&<button type="button" className="hr-secondary" onClick={() => openEmployeeForm()}><Plus size={17} /> เพิ่มพนักงานคนแรก</button>}
             </div> : !filteredEmployees.length ? <div className="hr-empty-state">
               <Search size={25} /><strong>ไม่พบพนักงานที่ค้นหา</strong>
               <button type="button" className="hr-secondary" onClick={() => setEmployeeQuery('')}>ล้างคำค้นหา</button>
-            </div> : <div className="hr-table-wrap" role="region" aria-label="รายชื่อพนักงาน" tabIndex={0}>
-              <table><thead><tr><th>พนักงาน</th><th>แผนก / ตำแหน่ง</th><th>เวลาทำงาน</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
+            </div> : <div className="hr-table-wrap hr-employee-table" role="region" aria-label="รายชื่อพนักงาน" tabIndex={0}>
+              <table><thead><tr><th>พนักงาน</th><th>แผนก / ตำแหน่ง</th><th>ลักษณะงาน</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
                 <tbody>{filteredEmployees.map(employee => <tr key={employee.id}>
                   <td><strong className="hr-table-main">{employee.firstName} {employee.lastName}</strong>
                     <small>{employee.code}{employee.nickname ? ' · ' + employee.nickname : ''}</small><small className="hr-employee-email">{employee.googleEmail}</small></td>
@@ -410,17 +428,16 @@ export default function HRPreview() {
               <div><span>ลักษณะงาน</span><strong>{focusedEmployee.workPattern === 'office' ? 'สำนักงาน · จันทร์–ศุกร์' : 'ภาคสนาม · จันทร์–เสาร์'}</strong></div>
               <div><span>เวลาทำงาน</span><strong>08:00–17:00 น.</strong></div>
             </div>
-            <div className="hr-employee-account"><ShieldCheck size={20} aria-hidden="true"/><div><strong>บัญชี Google</strong><span>{focusedEmployee.googleEmail}</span><small>{focusedEmployee.active ? 'กำหนดบัญชีแล้ว · ยังไม่เปิดสิทธิ์จริง' : 'ระงับสิทธิ์ในโหมดทดลอง'}</small></div></div>
+            <div className="hr-employee-account"><ShieldCheck size={20} aria-hidden="true"/><div><strong>บัญชี Google</strong><span>{focusedEmployee.googleEmail}</span><small>{live?(focusedEmployee.active?'บัญชีเปิดใช้งาน':'ระงับสิทธิ์แล้ว'):(focusedEmployee.active ? 'กำหนดบัญชีแล้ว · ยังไม่เปิดสิทธิ์จริง' : 'ระงับสิทธิ์ในโหมดทดลอง')}</small></div></div>
             <div className="hr-inline-actions">
               <button type="button" className="hr-secondary" onClick={() => openEmployeeForm(focusedEmployee.id)}>แก้ไขข้อมูล</button>
               <button type="button" className="hr-primary" disabled={!focusedEmployee.active} onClick={() => {
                 navigate('schedules'); setSelectedEmployee(focusedEmployee.id);
               }}><CalendarDays size={18} /> จัดตารางงาน</button>
-              <button type="button" className="hr-secondary" onClick={() => {
-                setEmployees(prev => prev.map(item => item.id === focusedEmployee.id
-                  ? { ...item, active: !item.active } : item));
-                if (focusedEmployee.active && selectedEmployee === focusedEmployee.id) setSelectedEmployee('');
-                setNotice(focusedEmployee.active ? 'ระงับสิทธิ์ในโหมดทดลองแล้ว' : 'เปิดใช้งานในโหมดทดลองแล้ว');
+              <button type="button" className="hr-secondary" disabled={employeeBusy} onClick={async () => {
+                if(live){setEmployeeBusy(true);try{await live.setActive(focusedEmployee.id,!focusedEmployee.active);setNotice(focusedEmployee.active?'ระงับสิทธิ์แล้ว':'เปิดใช้งานแล้ว');}catch(e){setNotice(e instanceof Error?e.message:'ดำเนินการไม่สำเร็จ');}finally{setEmployeeBusy(false);}}
+                else{setEmployees(prev=>prev.map(item=>item.id===focusedEmployee.id?{...item,active:!item.active}:item));setNotice(focusedEmployee.active?'ระงับสิทธิ์ในโหมดทดลองแล้ว':'เปิดใช้งานในโหมดทดลองแล้ว');}
+                if(focusedEmployee.active&&selectedEmployee===focusedEmployee.id)setSelectedEmployee('');
               }}>{focusedEmployee.active ? 'ระงับสิทธิ์' : 'เปิดใช้งาน'}</button>
             </div>
           </section>}
@@ -430,31 +447,33 @@ export default function HRPreview() {
               <button type="button" className="hr-icon-button" onClick={closeEmployeeForm} aria-label="ปิดฟอร์มพนักงาน">
                 <X size={20} /></button>
             </div>
-            <form key={editingEmployeeId ?? 'new'} className="hr-form" onSubmit={saveEmployee}>
+            <form key={editingEmployeeId ?? 'new'} className="hr-form" noValidate onSubmit={saveEmployee} onChange={event=>{const target=event.target as HTMLInputElement;if(target.name&&target.value.trim())setEmployeeMissing(old=>old.filter(x=>x!==target.name));}}>
               <div className="hr-form-grid">
-                <label>รหัสพนักงาน<input name="code" defaultValue={editingEmployee?.code ?? ''} required placeholder="เช่น EMP001" /></label>
-                <label>บัญชี Google<input name="googleEmail" type="email" required autoComplete="off" spellCheck={false} defaultValue={editingEmployee?.googleEmail ?? ''} placeholder="name@gmail.com" /></label>
-                <label>ชื่อ<input name="firstName" defaultValue={editingEmployee?.firstName ?? ''} required /></label>
-                <label>นามสกุล<input name="lastName" defaultValue={editingEmployee?.lastName ?? ''} required /></label>
+                <label>รหัสพนักงาน<input name="code" aria-invalid={employeeMissing.includes('code')} maxLength={50} defaultValue={editingEmployee?.code ?? ''} required placeholder="เช่น EMP001" /></label>
+                <label>บัญชี Google<input name="googleEmail" aria-invalid={employeeMissing.includes('googleEmail')} maxLength={254} readOnly={!!live} type="email" required autoComplete="off" spellCheck={false} defaultValue={editingEmployee?.googleEmail ?? ''} placeholder="name@gmail.com" /></label>
+                <label>ชื่อ<input name="firstName" aria-invalid={employeeMissing.includes('firstName')} maxLength={100} defaultValue={editingEmployee?.firstName ?? ''} required /></label>
+                <label>นามสกุล<input name="lastName" aria-invalid={employeeMissing.includes('lastName')} maxLength={100} defaultValue={editingEmployee?.lastName ?? ''} required /></label>
                 <label>ชื่อเล่น<input name="nickname" defaultValue={editingEmployee?.nickname ?? ''} /></label>
-                <label>แผนก<input name="department" defaultValue={editingEmployee?.department ?? ''} required /></label>
-                <label>ตำแหน่ง<input name="position" defaultValue={editingEmployee?.position ?? ''} required /></label>
-                <label>วันที่เริ่มงาน<AttendanceDate name="startDate"  required defaultValue={editingEmployee?.startDate ?? today} /></label>
+                <label>แผนก<input name="department" aria-invalid={employeeMissing.includes('department')} maxLength={100} defaultValue={editingEmployee?.department ?? ''} required /></label>
+                <label>ตำแหน่ง<input name="position" aria-invalid={employeeMissing.includes('position')} maxLength={100} defaultValue={editingEmployee?.position ?? ''} required /></label>
+                <label>วันที่เริ่มงาน<AttendanceDate name="startDate" aria-invalid={employeeMissing.includes('startDate')} required defaultValue={editingEmployee?.startDate ?? today} onChange={()=>setEmployeeMissing(old=>old.filter(x=>x!=='startDate'))}/></label>
                 <label>ลักษณะงาน<AttendanceSelect name="workPattern" defaultValue={editingEmployee?.workPattern ?? 'office'}>
                   <option value="office">สำนักงาน (จ.–ศ.)</option><option value="field">ช่าง / ภาคสนาม (จ.–ส.)</option>
                 </AttendanceSelect></label>
                 <div><strong>เวลาทำงาน</strong><p>08:00–17:00 น.</p></div>
               </div>
-              <div className="hr-employee-note"><Info size={18} aria-hidden="true"/> อีเมลต้องตรงกับบัญชี Google ที่พนักงานใช้เข้าสู่ระบบ ขณะนี้ยังไม่เชื่อมสิทธิ์จริง</div>
+              <div className="hr-employee-note"><Info size={18} aria-hidden="true"/> {live?'บัญชี Google ผูกกับ UID ของพนักงานแล้ว ไม่สามารถแก้ไขอีเมลจากฟอร์มนี้':'อีเมลต้องตรงกับบัญชี Google ที่พนักงานใช้เข้าสู่ระบบ ขณะนี้ยังไม่เชื่อมสิทธิ์จริง'}</div>
               {employeeError && <p className="hr-employee-error" role="alert">{employeeError}</p>}
               <div className="hr-inline-actions">
                 <button type="button" className="hr-secondary" onClick={closeEmployeeForm}>ยกเลิก</button>
-                <button className="hr-primary" type="submit">{editingEmployee ? <CheckCircle2 size={18} /> : <Plus size={18} />}{editingEmployee ? 'บันทึกข้อมูล' : 'เพิ่มพนักงาน'}</button>
+                <button className="hr-primary" type="submit" disabled={employeeBusy}>{editingEmployee ? <CheckCircle2 size={18} /> : <Plus size={18} />}{editingEmployee ? 'บันทึกข้อมูล' : 'เพิ่มพนักงาน'}</button>
               </div>
             </form>
           </section>}
         </>}
-        {tab === 'schedules' && <>
+        {live&&tab==='schedules'&&<section className="hr-card"><h3>เวลาทำงานประจำ</h3><div className="hr-detail-grid"><div><span>สำนักงาน</span><strong>จันทร์–ศุกร์</strong></div><div><span>ภาคสนาม</span><strong>จันทร์–เสาร์</strong></div><div><span>เวลางาน</span><strong>08:00–17:00</strong></div><div><span>พัก / OT</span><strong>17:00–19:00 / เริ่ม 19:00</strong></div></div><p>วันหยุดบริษัทจะอัปเดตเมื่อเชื่อมปฏิทินแล้ว</p></section>}
+        {live&&['holidays','leave','reports'].includes(tab)&&<section className="hr-card hr-empty-state"><Info size={25}/><strong>{tab==='holidays'?'รอเชื่อมปฏิทินบริษัท':'ยังไม่เชื่อมข้อมูลจริง'}</strong><p>{tab==='holidays'?'พักการเชื่อม Google Calendar ไว้ก่อน':'ยังไม่เปิดให้บันทึกข้อมูลในส่วนนี้ เพื่อป้องกันการใช้ข้อมูลทดลองปะปนกับข้อมูลจริง'}</p></section>}
+        {!live&&tab === 'schedules' && <>
           <section className="hr-card hr-step-card">
             <div className="hr-card-heading">
               <div><h3>เลือกคนและวันที่ต้องการจัดการ</h3>
@@ -517,7 +536,7 @@ export default function HRPreview() {
               </table></div>}
           </section>
         </>}
-        {tab === 'holidays' && <>
+        {!live&&tab === 'holidays' && <>
           {!showHolidayForm && <section className="hr-card hr-list-card">
             <div className="hr-card-heading hr-card-heading--actions">
               <div><h3>วันหยุดบริษัท</h3><p>ตรวจสอบวันหยุดที่ใช้กับตารางงานและการลา</p></div>
@@ -554,7 +573,7 @@ export default function HRPreview() {
           </section>}
           <p className="hr-helper-note">ปฏิทินบริษัทจาก Google Calendar ยังไม่ได้เชื่อมต่อ — รายการนี้เป็นข้อมูลทดลองเท่านั้น</p>
         </>}
-        {tab === 'leave' && <>
+        {!live&&tab === 'leave' && <>
           {!showLeaveForm && <section className="hr-card hr-list-card">
             <div className="hr-card-heading hr-card-heading--actions">
               <div><h3>จัดการคำขอลา</h3><p>ตรวจใบลาที่รออนุมัติก่อน แล้วค่อยดูรายการย้อนหลัง</p></div>
@@ -643,7 +662,7 @@ export default function HRPreview() {
             </form>
           </section>}
         </>}
-        {tab === 'reports' && <>
+        {!live&&tab === 'reports' && <>
           <section className="hr-card hr-report-picker">
             <div className="hr-card-heading">
               <div><h3>รายงานเวลาเข้า–ออก</h3><p>เลือกพนักงาน แล้วดูจากรายปีไปยังรายเดือนและรายวัน</p></div>
@@ -822,7 +841,7 @@ export default function HRPreview() {
           <p className="hr-helper-note">รายงานและเวลาที่แสดงเป็นข้อมูลทดลองจากหน้านี้ ยังไม่เชื่อมการลงเวลาจริงหรือระบบส่งออก Excel รายงาน</p>
         </>}
                   </main>
-          <footer className="hr-footer"><RefreshCcw size={15} /> ข้อมูลทดลองจะถูกล้างเมื่อรีเฟรชหน้าเว็บ</footer>
+          <footer className="hr-footer"><RefreshCcw size={15} /> {live?'ข้อมูลพนักงานบันทึกใน Firebase':'ข้อมูลทดลองจะถูกล้างเมื่อรีเฟรชหน้าเว็บ'}</footer>
         </div>
       </div>
     </div>
