@@ -17,39 +17,55 @@ async function employee(request){
   if(!validAccount((await db.doc("users/"+uid).get()).data()))throw new HttpsError("permission-denied","ไม่มีสิทธิ์");
   return uid;
 }
+const validFid=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{16,128}$/.test(v);
+const validToken=v=>typeof v==="string"&&v.length>=40&&v.length<=2048&&/^[A-Za-z0-9_:\-]+$/.test(v);
 exports.registerEmployeeDevice=onCall({region},async request=>{
-  const uid=await employee(request),fid=String(request.data?.fid||"");
-  if(!/^[A-Za-z0-9_-]{16,128}$/.test(fid))throw new HttpsError("invalid-argument","FID ไม่ถูกต้อง");
-  // One installation belongs to only one signed-in user.
-  await db.doc("employeePushDevices/"+hash(fid)).set({uid,fid,active:true,updatedAt:FieldValue.serverTimestamp()});
+  const uid=await employee(request);
+  const token=request.data?.token,fid=request.data?.fid,previousFid=request.data?.previousFid,previousToken=request.data?.previousToken;
+  const type=validToken(token)?"token":validFid(fid)?"fid":null;
+  if(!type)throw new HttpsError("invalid-argument","ข้อมูลลงทะเบียนอุปกรณ์ไม่ถูกต้อง");
+  const value=type==="token"?token:fid, ref=db.doc("employeePushDevices/"+hash(value));
+  const oldValues=[validFid(previousFid)?previousFid:null,validToken(previousToken)?previousToken:null].filter(v=>v&&v!==value);
+  const oldRefs=[...new Set(oldValues)].map(v=>db.doc("employeePushDevices/"+hash(v)));
+  await db.runTransaction(async tx=>{
+    const oldRows=await Promise.all(oldRefs.map(x=>tx.get(x)));
+    tx.set(ref,{uid,[type]:value,active:true,updatedAt:FieldValue.serverTimestamp()});
+    for(const row of oldRows)if(row.data()?.uid===uid)tx.delete(row.ref);
+  });
   return {ok:true};
 });
 exports.disableEmployeeDevice=onCall({region},async request=>{
-  const uid=await employee(request),fid=String(request.data?.fid||"");
-  if(!/^[A-Za-z0-9_-]{16,128}$/.test(fid))throw new HttpsError("invalid-argument","FID ไม่ถูกต้อง");
-  const ref=db.doc("employeePushDevices/"+hash(fid));
-  await db.runTransaction(async tx=>{const row=await tx.get(ref);if(row.data()?.uid===uid)tx.delete(ref);});
+  const uid=await employee(request),token=request.data?.token,fid=request.data?.fid;
+  const values=[validToken(token)?token:null,validFid(fid)?fid:null].filter(Boolean);
+  if(!values.length)throw new HttpsError("invalid-argument","ข้อมูลอุปกรณ์ไม่ถูกต้อง");
+  await db.runTransaction(async tx=>{
+    const rows=await Promise.all([...new Set(values)].map(v=>tx.get(db.doc("employeePushDevices/"+hash(v)))));
+    for(const row of rows)if(row.data()?.uid===uid)tx.delete(row.ref);
+  });
   return {ok:true};
 });
 async function send(uid,title,body,tag,diagnostics=null){
   if(!validAccount((await db.doc("users/"+uid).get()).data()))return 0;
   const snap=await db.collection("employeePushDevices").where("uid","==",uid).get();
-  const devices=snap.docs.filter(d=>d.data().active===true&&typeof d.data().fid==="string");
+  const devices=snap.docs.filter(d=>d.data().active===true&&(validToken(d.data().token)||validFid(d.data().fid)));
   if(diagnostics)diagnostics.devices=devices.length;
   let success=0;
-  for(let i=0;i<devices.length;i+=500){
-    const group=devices.slice(i,i+500);
-    const result=await getMessaging().sendEachForMulticast({fids:group.map(d=>d.data().fid),notification:{title,body},data:{tag,url:home},webpush:{headers:{Urgency:"high",TTL:"300"},notification:{tag},fcmOptions:{link:home}}});
-    success+=result.successCount;
-    await Promise.all(result.responses.map(async(r,j)=>{
-      if(r.success)return;
-      const code=r.error?.code||'messaging/unknown-error';
-      if(diagnostics&&!diagnostics.errors.includes(code))diagnostics.errors.push(code);
-      console.warn('FCM delivery rejected',code);
-      if(!/(registration-token-not-registered|invalid-registration-token)/.test(code))return;
-      const row=group[j];
-      await db.runTransaction(async tx=>{const fresh=await tx.get(row.ref);if(fresh.data()?.uid===uid&&fresh.data()?.fid===row.data().fid)tx.delete(row.ref);});
-    }));
+  for(const type of ["token","fid"]){
+    const selected=devices.filter(d=>type==="token"?validToken(d.data().token):!validToken(d.data().token)&&validFid(d.data().fid));
+    for(let i=0;i<selected.length;i+=500){
+      const group=selected.slice(i,i+500);
+      const result=await getMessaging().sendEachForMulticast({[type==="token"?"tokens":"fids"]:group.map(d=>d.data()[type]),notification:{title,body},data:{tag,url:home},webpush:{headers:{Urgency:"high",TTL:"300"},notification:{tag},fcmOptions:{link:home}}});
+      success+=result.successCount;
+      await Promise.all(result.responses.map(async(r,j)=>{
+        if(r.success)return;
+        const code=r.error?.code||"messaging/unknown-error";
+        if(diagnostics&&!diagnostics.errors.includes(code))diagnostics.errors.push(code);
+        console.warn("FCM delivery rejected",code);
+        if(!/(registration-token-not-registered|invalid-registration-token|installation-id-not-registered)/.test(code))return;
+        const row=group[j];
+        await db.runTransaction(async tx=>{const fresh=await tx.get(row.ref);if(fresh.data()?.uid===uid&&fresh.data()?.[type]===row.data()[type]&&fresh.data()?.updatedAt?.isEqual(row.data().updatedAt))tx.delete(row.ref);});
+      }));
+    }
   }
   return success;
 }
