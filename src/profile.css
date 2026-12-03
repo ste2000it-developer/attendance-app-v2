@@ -165,5 +165,54 @@
   font-weight:750;
 }
 
-/* Dev employee site settings, isolated from the HR layout. */
-.profile-dev-sites{background:var(--profile-card,#fff);color:#203942;border:1px solid #dbe5e2;border-radius:16px;padding:16px;min-width:0;overflow-wrap:anywhere}.profile-dev-sites .hr-card{display:grid;gap:14px;background:#fff;color:#203942;padding:0;border:0;box-shadow:none}.profile-dev-sites .hr-card h3{font-size:18px;margin:0}.profile-dev-sites p{font-size:14px;line-height:1.5;margin:0}.profile-dev-sites .hr-form,.profile-dev-sites .hr-form-grid,.profile-dev-sites .hr-site-list{display:grid;gap:12px;min-width:0}.profile-dev-sites label{display:grid;gap:6px;font-size:14px;font-weight:600}.profile-dev-sites input{width:100%;min-width:0;min-height:46px;border:1px solid #cbdcd6;border-radius:10px;padding:10px;font-size:16px;background:white;color:#203942}.profile-dev-sites .hr-inline-actions,.dev-site-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.profile-dev-sites .hr-employee-account{display:grid;gap:8px;border:1px solid #dbe5e2;padding:12px;border-radius:12px}.profile-dev-sites .hr-employee-account>div:first-child{display:grid;gap:4px}.profile-dev-sites .hr-employee-account small{font-size:12px}.profile-dev-sites .hr-primary,.profile-dev-sites .hr-secondary{min-height:44px;padding:9px 13px;border-radius:9px;font-size:14px;font-weight:650;border:1px solid #b8d9ce;background:#fff;color:#087768}.profile-dev-sites .hr-primary{background:#078a78;color:#fff;border-color:#078a78}.profile-dev-sites button:disabled{opacity:.5}.dev-site-actions small{flex:1 1 100%}
+
+/* Employee Dev — same slide-up motion and spacing as the leave sheet. */
+.dev-sites-sheet{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,480px);max-width:100%;max-height:min(91dvh,800px);padding:0;border:0;border-radius:25px 25px 0 0;background:#fff;color:#203b46;box-shadow:0 -12px 35px rgba(5,24,37,.18);overflow:hidden;overscroll-behavior:contain;animation:dev-site-in 335ms cubic-bezier(.19,.85,.24,1) backwards}
+.dev-sites-sheet::backdrop{background:rgba(7,22,32,.62)}
+.dev-sites-sheet.is-closing{animation:dev-site-out 280ms cubic-bezier(.4,0,.95,.65) forwards}
+@keyframes dev-site-in{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes dev-site-out{from{transform:translateY(var(--calendar-drag-start,0px))}to{transform:translateY(100%)}}
+body:has(.dev-sites-sheet[open]) .app-scroll{overflow:hidden!important;overscroll-behavior:none}
+.dev-sites-sheet__inner{display:flex;flex-direction:column;max-height:min(91dvh,800px);padding:8px 20px calc(12px + env(safe-area-inset-bottom,0px));box-sizing:border-box;min-height:0}
+.dev-sites-sheet__grab{display:grid;place-items:center;height:23px;flex:none;touch-action:none;cursor:grab}
+.dev-sites-sheet__grab span{width:38px;height:4px;background:#d2dce0;border-radius:8px}
+.dev-sites-sheet__heading{display:flex;align-items:center;gap:12px;padding:7px 0 16px;flex:none;touch-action:none}
+.dev-sites-sheet__heading h2{font-size:21px;line-height:1.4;margin:0;font-weight:850}
+.dev-sites-sheet__heading p{font-size:12px;color:#6c818c;margin:2px 0 0}
+.dev-sites-sheet__icon,.dev-site-panel__pin{display:grid;place-items:center;flex:none;width:42px;height:42px;background:#edf5f6;color:#087d78;border-radius:12px}
+.dev-sites-sheet__content{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.dev-sites-sheet__footer{padding-top:12px;flex:none}
+.dev-sites-sheet__footer button{width:100%;min-height:46px;border:1px solid #e0e9ed;border-radius:12px;background:#edf5f6;color:#203b46;font-size:14px;font-weight:750}
+.dev-sites-sheet .dev-site-panel{display:grid;gap:12px;background:transparent;padding:0;border:0;box-shadow:none;min-width:0}
+.dev-site-panel h3{font-size:17px;margin:0}
+.dev-site-panel p{font-size:13px;line-height:1.5;margin:0;overflow-wrap:anywhere}
+.dev-site-panel__toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 3px}
+.dev-site-panel__toolbar>div{display:grid;gap:3px}
+.dev-site-panel__toolbar strong{font-size:15px}
+.dev-site-panel__toolbar small{color:#6c818c;font-size:12px}
+.dev-sites-sheet .hr-site-list,.dev-sites-sheet .hr-form,.dev-sites-sheet .hr-form-grid{display:grid;gap:10px;min-width:0}
+.dev-sites-sheet .hr-employee-account{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;gap:10px;border:1px solid #e0e9ed;border-radius:13px;padding:11px;background:#fff}
+.dev-sites-sheet .dev-site-panel__identity{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.dev-sites-sheet .dev-site-panel__identity strong{font-size:14px;color:#203b46}
+.dev-sites-sheet .dev-site-panel__identity span,.dev-sites-sheet .dev-site-panel__identity small{font-size:12px;color:#6c818c}
+.dev-sites-sheet .dev-site-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding-top:9px;border-top:1px solid #e0e9ed}
+.dev-sites-sheet .dev-site-actions>button{flex:1}
+.dev-sites-sheet .dev-site-actions small{flex:1 1 100%;font-size:12px}
+.dev-sites-sheet .hr-primary,.dev-sites-sheet .hr-secondary,.dev-site-panel__back{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border:1px solid #e0e9ed;border-radius:11px;padding:9px 12px;color:#087d78;background:#fff;font-size:14px;font-weight:750}
+.dev-sites-sheet .hr-primary{background:#087d78;color:#fff;border-color:#087d78}
+.dev-sites-sheet button:disabled{opacity:.5}
+.dev-site-panel__back{justify-self:start;padding-left:0;border:0;background:transparent}
+.dev-site-panel__empty{display:grid;justify-items:center;text-align:center;gap:8px;color:#6c818c;background:#edf5f6;border-radius:13px;padding:24px 14px}
+.dev-sites-sheet .hr-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dev-sites-sheet .hr-form-grid label{display:grid;gap:5px;font-size:13px;font-weight:750;min-width:0}
+.dev-sites-sheet .hr-form-grid label:first-child,.dev-sites-sheet .hr-form-grid label:nth-child(2),.dev-sites-sheet .dev-site-panel__locate,.dev-sites-sheet .hr-form-grid label:last-child{grid-column:1/-1}
+.dev-sites-sheet .hr-form-grid input:not([type=hidden]){min-height:46px;width:100%;min-width:0;padding:10px;border:1px solid #e0e9ed;border-radius:11px;background:#fff;color:#203b46;font-size:16px;box-sizing:border-box}
+.dev-sites-sheet .hr-inline-actions .hr-primary{width:100%;min-height:50px}
+.dev-sites-sheet .hr-message{padding:10px;background:#edf5f6;border-radius:10px;overflow-wrap:anywhere}
+:root[data-period=night] .dev-sites-sheet{background:#1b3046;color:#eff7fe}
+:root[data-period=night] .dev-sites-sheet .hr-employee-account,:root[data-period=night] .dev-sites-sheet .hr-form-grid input:not([type=hidden]),:root[data-period=night] .dev-sites-sheet .hr-secondary{background:#1b3046;color:#eff7fe;border-color:#37536c}
+:root[data-period=night] .dev-sites-sheet .dev-site-panel__identity strong{color:#eff7fe}
+:root[data-period=night] .dev-sites-sheet .dev-site-panel__identity span,:root[data-period=night] .dev-sites-sheet .dev-site-panel__identity small,:root[data-period=night] .dev-sites-sheet__heading p{color:#b5c7d5}
+:root[data-period=night] .dev-sites-sheet .dev-site-panel__pin,:root[data-period=night] .dev-sites-sheet__icon,:root[data-period=night] .dev-sites-sheet__footer button,:root[data-period=night] .dev-sites-sheet .dev-site-panel__empty,:root[data-period=night] .dev-sites-sheet .hr-message{background:#264258;color:#d5ecec;border-color:#37536c}
+@media(max-width:355px){.dev-sites-sheet__inner{padding-inline:14px}.dev-sites-sheet__heading h2{font-size:19px}}
+@media(prefers-reduced-motion:reduce){.dev-sites-sheet,.dev-sites-sheet.is-closing{animation:none}}
