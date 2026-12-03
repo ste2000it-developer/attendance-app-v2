@@ -138,7 +138,7 @@ export default function ProfilePage({
       </div>
 
       <p className="profile-footnote">
-        <Info size={14} aria-hidden="true" /> {account ? 'เชื่อมข้อมูลพนักงานแล้ว · ระบบตอกบัตรและการลายังไม่เปิดใช้งานจริง' : 'เชื่อม Google Login แล้ว แต่ข้อมูลและสิทธิ์พนักงานยังไม่เปิดใช้งานจริง'}
+        <Info size={14} aria-hidden="true" /> {account ? 'เชื่อมข้อมูลพนักงานแล้ว · ระบบตอกบัตรเชื่อมแล้ว · การลายังไม่เปิดใช้งานจริง' : 'เชื่อม Google Login แล้ว แต่ข้อมูลและสิทธิ์พนักงานยังไม่เปิดใช้งานจริง'}
       </p>
     </main>
   );
