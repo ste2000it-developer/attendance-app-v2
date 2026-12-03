@@ -278,6 +278,7 @@ service cloud.firestore {
           : assignmentEmployee(resource.data.employeeId));
       allow delete: if false;
     }
+    match /appConfig/push { allow get: if activeUser(); allow list, write: if false; }
     match /{document=**} { allow read, write: if false; }
   }
 }
