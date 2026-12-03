@@ -1,4 +1,5 @@
 import type { User } from 'firebase/auth';
+import type { LiveAccount } from './liveAccount';
 import {
   ArrowLeft, CalendarDays, ChevronRight, ClipboardList,
   ContactRound, Info, LogIn, LogOut, ShieldCheck, UserRound,
@@ -6,6 +7,7 @@ import {
 import './profile.css';
 
 type ProfilePageProps = {
+  account?: LiveAccount;
   onBack: () => void;
   onHistory: () => void;
   onLeave: () => void;
@@ -23,7 +25,7 @@ type ProfilePageProps = {
  * and the actual employee record are connected. No invented personal data.
  */
 export default function ProfilePage({
-  onBack, onHistory, onLeave,
+  onBack, onHistory, onLeave, account,
   authUser, authReady, authBusy, authError, onGoogleSignIn, onGoogleSignOut,
 }: ProfilePageProps) {
   return (
@@ -51,14 +53,14 @@ export default function ProfilePage({
             <UserRound size={39} strokeWidth={1.55} />
           </span>
           <div className="profile-hero__identity">
-            <h2>{authUser?.displayName || 'ข้อมูลพนักงาน'}</h2>
+            <h2>{account ? [account.firstName, account.lastName].filter(Boolean).join(' ') : authUser?.displayName || 'ข้อมูลพนักงาน'}</h2>
             <p>{authUser?.email || 'เข้าสู่ระบบด้วย Google เพื่อยืนยันตัวตน'}</p>
           </div>
         </div>
         <div className="profile-hero__status">
           <span className="profile-hero__status-dot" aria-hidden="true" />
           {!authReady ? 'กำลังตรวจสอบบัญชี Google'
-            : authUser ? 'ยืนยันตัวตนแล้ว · ยังไม่ได้ผูกสิทธิ์พนักงาน'
+            : authUser ? (account ? 'บัญชีพนักงานเชื่อมแล้ว' : 'ยืนยันตัวตนแล้ว · ยังไม่ได้ผูกสิทธิ์พนักงาน')
               : 'ยังไม่ได้เข้าสู่ระบบ'}
         </div>
       </section>
@@ -71,7 +73,7 @@ export default function ProfilePage({
           {authBusy ? 'กำลังดำเนินการ...' : authUser ? 'ออกจากระบบ Google' : 'เข้าสู่ระบบด้วย Google'}
         </button>
         <p>{authUser
-          ? 'เชื่อม Google สำเร็จแล้ว แต่ยังไม่เปิดสิทธิ์เข้าถึงข้อมูลพนักงานจริง'
+          ? (account ? 'ข้อมูลพนักงานเชื่อมกับ Firebase แล้ว' : 'เชื่อม Google สำเร็จแล้ว แต่ยังไม่เปิดสิทธิ์เข้าถึงข้อมูลพนักงานจริง')
           : 'ทดสอบ Google Login ได้ โดยยังไม่มีการตอกบัตรหรือบันทึกข้อมูลจริง'}</p>
         {authError && <p className="profile-google-auth__error" role="alert">{authError}</p>}
       </section>
@@ -86,16 +88,16 @@ export default function ProfilePage({
         </div>
         <div className="profile-details">
           <div className="profile-details__row">
-            <span>ชื่อ-นามสกุล</span><strong>—</strong>
+            <span>ชื่อ-นามสกุล</span><strong>{account ? [account.firstName, account.lastName].filter(Boolean).join(' ') : '—'}</strong>
           </div>
           <div className="profile-details__row">
-            <span>รหัสพนักงาน</span><strong>—</strong>
+            <span>รหัสพนักงาน</span><strong>{account?.code || '—'}</strong>
           </div>
           <div className="profile-details__row">
-            <span>แผนก</span><strong>—</strong>
+            <span>แผนก</span><strong>{account?.department || '—'}</strong>
           </div>
           <div className="profile-details__row">
-            <span>ตำแหน่ง</span><strong>—</strong>
+            <span>ตำแหน่ง</span><strong>{account?.position || '—'}</strong>
           </div>
         </div>
       </section>
@@ -131,12 +133,12 @@ export default function ProfilePage({
         <ShieldCheck size={19} strokeWidth={1.8} aria-hidden="true" />
         <div>
           <strong>ข้อมูลปลอดภัยและเป็นส่วนตัว</strong>
-          <span>เมื่อเชื่อมระบบจริง พนักงานจะเห็นเฉพาะข้อมูลของบัญชีตนเองตามสิทธิ์ที่กำหนด</span>
+          <span>พนักงานเข้าถึงข้อมูลของบัญชีตนเองตามสิทธิ์ที่กำหนด</span>
         </div>
       </div>
 
       <p className="profile-footnote">
-        <Info size={14} aria-hidden="true" /> เชื่อม Google Login แล้ว แต่ข้อมูลและสิทธิ์พนักงานยังไม่เปิดใช้งานจริง
+        <Info size={14} aria-hidden="true" /> {account ? 'เชื่อมข้อมูลพนักงานแล้ว · ระบบตอกบัตรและการลายังไม่เปิดใช้งานจริง' : 'เชื่อม Google Login แล้ว แต่ข้อมูลและสิทธิ์พนักงานยังไม่เปิดใช้งานจริง'}
       </p>
     </main>
   );
