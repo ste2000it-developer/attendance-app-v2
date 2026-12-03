@@ -249,6 +249,31 @@ service cloud.firestore {
         && request.resource.data.reviewedAt == request.time && request.resource.data.reviewedBy == request.auth.uid;
       allow delete: if false;
     }
+    function assignmentValid(d) {
+      return d.keys().hasOnly(['employeeId','date','title','details','status','createdAt','createdBy','updatedAt','updatedBy'])
+        && textField(d.employeeId,1,128) && d.date is string && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && textField(d.title,1,150) && textField(d.details,0,2000)
+        && d.status in ['assigned','cancelled']
+        && d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+    }
+    function assignmentEmployee(uid) {
+      let person = get(/databases/$(database)/documents/users/$(uid)).data;
+      return person.active == true && person.role in ['employee','dev'];
+    }
+    match /assignments/{id} {
+      allow read: if isAdmin() || (employeeOwner(request.auth.uid) && resource.data.employeeId == request.auth.uid);
+      allow create: if isAdmin() && assignmentValid(request.resource.data)
+        && assignmentEmployee(request.resource.data.employeeId)
+        && request.resource.data.status == 'assigned'
+        && request.resource.data.createdAt == request.time && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isAdmin() && resource.data.status == 'assigned'
+        && assignmentValid(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['date','title','details','status','updatedAt','updatedBy'])
+        && (request.resource.data.status == 'cancelled'
+          ? request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','updatedBy'])
+          : assignmentEmployee(resource.data.employeeId));
+      allow delete: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
