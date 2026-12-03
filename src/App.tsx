@@ -380,7 +380,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
             </div>
             <div className="summary-card__item">
               <Clock3 size={25} strokeWidth={1.8} aria-hidden="true" />
-              <span>ชั่วโมงทำงาน</span>
+              <span>{account?'เวลาเข้า–ออก':'ชั่วโมงทำงาน'}</span>
               <strong className={finished ? 'summary-card__duration' : undefined}>{workHours}</strong>
             </div>
           </section>
