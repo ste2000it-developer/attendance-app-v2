@@ -36,7 +36,7 @@ export default function ProfilePage({
   const [pushOn,setPushOn]=useState(()=>!!authUser&&pushEnabledHere(authUser.uid));
   const [pushBusy,setPushBusy]=useState(false);
   const [pushNote,setPushNote]=useState('');
-  const changePush=async(test=false)=>{if(!authUser||pushBusy)return;setPushBusy(true);setPushNote('');try{if(test){const result=await testEmployeePush();setPushNote(result.sent?'ส่งการแจ้งเตือนทดสอบแล้ว':'ยังไม่มีอุปกรณ์ที่รับการแจ้งเตือนได้');}else if(pushOn){await disableEmployeePush(authUser.uid);setPushOn(false);setPushNote('ปิดการแจ้งเตือนอุปกรณ์นี้แล้ว');}else{await enableEmployeePush(authUser.uid,true,setPushNote);setPushOn(true);setPushNote('เปิดการแจ้งเตือนแล้ว');}}catch(e){setPushNote(e instanceof Error?e.message:'ดำเนินการไม่สำเร็จ');}finally{setPushBusy(false);}};
+  const changePush=async(test=false)=>{if(!authUser||pushBusy)return;setPushBusy(true);setPushNote('');try{if(test){const result=await testEmployeePush();setPushNote(result.sent?'Firebase รับคำขอส่งแล้ว '+result.sent+' อุปกรณ์':result.devices===0?'เซิร์ฟเวอร์ไม่พบอุปกรณ์ที่ลงทะเบียน กรุณาปิดและเปิดการแจ้งเตือนใหม่':result.errors?.length?'Firebase ส่งไม่สำเร็จ ('+result.devices+' อุปกรณ์): '+result.errors.join(', '):'ส่งไม่สำเร็จ กรุณาตรวจสอบการลงทะเบียนอุปกรณ์');}else if(pushOn){await disableEmployeePush(authUser.uid);setPushOn(false);setPushNote('ปิดการแจ้งเตือนอุปกรณ์นี้แล้ว');}else{await enableEmployeePush(authUser.uid,true,setPushNote);setPushOn(true);setPushNote('เปิดการแจ้งเตือนแล้ว');}}catch(e){setPushNote(e instanceof Error?e.message:'ดำเนินการไม่สำเร็จ');}finally{setPushBusy(false);}};
   return (
     <main className="profile-page">
       <header className="profile-heading">
