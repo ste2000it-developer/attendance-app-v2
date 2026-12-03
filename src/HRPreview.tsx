@@ -16,7 +16,8 @@ import { getAuth } from 'firebase/auth';
 import { countLeaveForExport, reviewLeave, useLiveLeaves, downloadLeaveAttachment } from './liveLeave';
 import { validateEmployeeIdentity } from './domain/employeeIdentity';
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
-import { LiveSitesPanel, LivePunchReport } from './LiveAttendanceAdmin';
+import { LiveSitesPanel } from './LiveAttendanceAdmin';
+import LiveReportPanel from './LiveReportPanel';
 import LiveWorkPanel from './LiveWorkPanel';
 
 type Tab = 'overview' | 'employees' | 'schedules' | 'holidays' | 'leave' | 'reports';
@@ -333,7 +334,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         </header>
         <div className="hr-demo-banner" role="status">
           <Info size={19} />
-          <span>{live?'ข้อมูลพนักงาน ตอกบัตร และการลาเชื่อม Firebase · สรุป OT และปฏิทินยังไม่เปิดใช้งานจริง':'พื้นที่ทดลองเท่านั้น — ข้อมูลที่กรอกจะหายเมื่อรีเฟรช ไม่มีการบันทึกเข้าระบบบริษัท'}</span>
+          <span>{live?'ข้อมูลพนักงาน ตอกบัตร การลา และรายงานเชื่อม Firebase · รอปฏิทินบริษัทเพื่อสรุปวันหยุดครบถ้วน':'พื้นที่ทดลองเท่านั้น — ข้อมูลที่กรอกจะหายเมื่อรีเฟรช ไม่มีการบันทึกเข้าระบบบริษัท'}</span>
         </div>
         <nav className="hr-mobile-tabs" aria-label="เมนูจัดการ">
           {[...primaryTabs, ...setupTabs].map(key => {
@@ -499,7 +500,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         {live&&tab==='schedules'&&<section className="hr-card"><h3>เวลาทำงานประจำ</h3><div className="hr-detail-grid"><div><span>สำนักงาน</span><strong>จันทร์–ศุกร์</strong></div><div><span>ภาคสนาม</span><strong>จันทร์–เสาร์</strong></div><div><span>เวลางาน</span><strong>08:00–17:00</strong></div><div><span>เวลาเริ่ม OT</span><strong>19:00 น.</strong></div></div><p>วันหยุดบริษัทจะอัปเดตเมื่อเชื่อมปฏิทินแล้ว</p></section>}
         {live&&tab==='schedules'&&<LiveWorkPanel employees={employees}/>}
         {live&&tab==='schedules'&&<LiveSitesPanel readOnly/>}
-        {live&&tab==='reports'&&<LivePunchReport employees={employees}/>}
+        {live&&tab==='reports'&&<LiveReportPanel employees={employees} leaves={leaves} leavesReady={liveLeaves.ready} leavesError={liveLeaves.error}/>}
         {live&&tab==='holidays'&&<section className="hr-card hr-empty-state"><Info size={25}/><strong>{tab==='holidays'?'รอเชื่อมปฏิทินบริษัท':'ยังไม่เชื่อมข้อมูลจริง'}</strong><p>{tab==='holidays'?'พักการเชื่อม Google Calendar ไว้ก่อน':'ยังไม่เปิดให้บันทึกข้อมูลในส่วนนี้ เพื่อป้องกันการใช้ข้อมูลทดลองปะปนกับข้อมูลจริง'}</p></section>}
         {!live&&tab === 'schedules' && <>
           <section className="hr-card hr-step-card">
