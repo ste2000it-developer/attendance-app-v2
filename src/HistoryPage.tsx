@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import './history.css';
 import type { LiveAccount } from './liveAccount';
+import { saveBackfill } from './liveAttendance';
 import { bangkokInstant, fillEmptyPunch, type AttendanceRecord } from './domain/attendanceRules';
 
 type DayStatus = 'work' | 'leave' | 'holiday';
@@ -20,6 +21,8 @@ type DayEntry = {
   minutes?: number;
   note?: string;
   manual?: boolean;
+  manualIn?:boolean;
+  manualOut?:boolean;
 };
 
 const statusLabels: Record<DayStatus, string> = {
@@ -83,7 +86,7 @@ function formatPunchDuration(minutes: number) {
   return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
 }
 
-function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:()=>void;account?:LiveAccount;records?:AttendanceRecord[];loading?:boolean;error?:string}) {
+function HistoryPage({onBack,account,uid,records=[],loading=false,error=''}:{onBack:()=>void;account?:LiveAccount;uid?:string;records?:AttendanceRecord[];loading?:boolean;error?:string}) {
   const [monthDate, setMonthDate] = useState(() => {
     const today = todayInBangkok();
     return new Date(Date.UTC(today.year, today.month, 1));
@@ -94,6 +97,8 @@ function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:
   const [editTime, setEditTime] = useState('');
   const [outNextDay, setOutNextDay] = useState(false);
   const [editError, setEditError] = useState('');
+  const [saving,setSaving]=useState(false);
+  const saveLock=useRef(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -106,7 +111,7 @@ function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:
     const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     for(const row of records){
       if(!row.date.startsWith(monthPrefix))continue;
-      entries[Number(row.date.slice(-2))]={status:'work',checkIn:row.checkIn?fmt.format(new Date(row.checkIn)):undefined,checkOut:row.checkOut?fmt.format(new Date(row.checkOut)):undefined,minutes:row.checkIn&&row.checkOut?Math.max(0,Math.floor((Date.parse(row.checkOut)-Date.parse(row.checkIn))/60000)):undefined,note:row.checkOut?'บันทึกจากระบบตอกบัตร':'ยังไม่ได้ตอกออก'};
+      entries[Number(row.date.slice(-2))]={status:'work',checkIn:row.checkIn?fmt.format(new Date(row.checkIn)):undefined,checkOut:row.checkOut?fmt.format(new Date(row.checkOut)):undefined,minutes:row.checkIn&&row.checkOut?Math.max(0,Math.floor((Date.parse(row.checkOut)-Date.parse(row.checkIn))/60000)):undefined,manual:!!(row.manualIn||row.manualOut),manualIn:row.manualIn,manualOut:row.manualOut,note:row.manualIn||row.manualOut?(row.hrReviewed?'กรอกย้อนหลัง · HR ตรวจสอบแล้ว':'กรอกย้อนหลัง · รอ HR ตรวจสอบ'):row.checkOut?'บันทึกจากระบบตอกบัตร':'ยังไม่ได้ตอกออก'};
     }
   }
   for (const [date, values] of Object.entries(account?{}:manualTimes)) {
@@ -126,12 +131,18 @@ function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:
   const selectedStatus = selectedEntry?.status ?? 'empty';
   const selectedISO = selectedDay === null ? '' : monthPrefix + String(selectedDay).padStart(2, '0');
   const todayISO = today.year + '-' + String(today.month + 1).padStart(2, '0') + '-' + String(today.day).padStart(2, '0');
-  const canEditSelected = !account && Boolean(selectedISO && selectedISO <= todayISO);
-  const saveManualTime = () => {
-    if (!selectedDay || !editing || !editTime || !canEditSelected) return;
+  const canEditSelected = Boolean(selectedISO && selectedISO <= todayISO && (!account || (!!uid&&!loading&&!error)));
+  const saveManualTime = async () => {
+    if (!selectedDay || !editing || !editTime || !canEditSelected || saveLock.current) return;
     const row = selectedEntry;
     if (row?.[editing]) { setEditError('ช่องเวลานี้มีข้อมูลแล้ว ไม่สามารถแก้ไขได้'); return; }
     try {
+      if(account){
+        if(!uid)return;
+        saveLock.current=true;setSaving(true);setEditError('');
+        await saveBackfill(uid,selectedISO,editing,editTime,outNextDay);
+        setEditing(null);setEditTime('');setEditError('บันทึกแล้ว · รอ HR ตรวจสอบ');return;
+      }
       const date = selectedISO;
       const record: AttendanceRecord = {
         id: 'preview-' + date, employeeId: 'preview', date,
@@ -149,12 +160,13 @@ function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:
       setEditTime('');
       setEditError('บันทึกในโหมดทดลองแล้ว · รอ HR ตรวจสอบ (ไม่ได้ส่งข้อมูลจริง)');
     } catch (error) { setEditError(error instanceof Error ? error.message : 'เวลาไม่ถูกต้อง'); }
+    finally{saveLock.current=false;setSaving(false);}
   };
 
   useEffect(() => {
     if (selectedDay === null) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSelectedDay(null);
+      if (!saveLock.current&&event.key === 'Escape') setSelectedDay(null);
     };
     document.addEventListener('keydown', onKeyDown);
     closeButtonRef.current?.focus();
@@ -195,7 +207,7 @@ function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:
 
       <div className="history-demo-notice" role="status">
         <Info size={17} aria-hidden="true" />
-        <span>{account?(error|| (loading?'กำลังโหลดประวัติ':'ข้อมูลตอกบัตรจริง · ยังไม่เปิดกรอกย้อนหลัง')):'ตัวอย่างเพื่อทดลองดีไซน์ · ยังไม่เชื่อมข้อมูลจริง'}</span>
+        <span>{account?(error|| (loading?'กำลังโหลดประวัติ':'ข้อมูลตอกบัตรจริง · กรอกย้อนหลังได้เฉพาะช่องว่าง')):'ตัวอย่างเพื่อทดลองดีไซน์ · ยังไม่เชื่อมข้อมูลจริง'}</span>
       </div>
 
       <div className="history-month-select" aria-label="เลือกเดือนที่ต้องการดู">
@@ -261,8 +273,8 @@ function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:
                   {record?.status === 'holiday' || record?.status === 'leave' ? (
                     <span className="history-timecard__special">{explanation}</span>
                   ) : <>
-                    <span className="history-timecard__stamp">{record?.checkIn ?? (isFuture || account ? '—' : <Pencil size={16} aria-label="กรอกเวลาเข้าที่ว่าง" />)}</span>
-                    <span className="history-timecard__stamp">{record?.checkOut ?? (isFuture || account ? '—' : <Pencil size={16} aria-label="กรอกเวลาออกที่ว่าง" />)}</span>
+                    <span className="history-timecard__stamp">{record?.manualIn&&<small aria-label="กรอกย้อนหลัง">*</small>}{record?.checkIn ?? (isFuture || (account&&(loading||!!error||!uid)) ? '—' : <Pencil size={16} aria-label="กรอกเวลาเข้าที่ว่าง" />)}</span>
+                    <span className="history-timecard__stamp">{record?.manualOut&&<small aria-label="กรอกย้อนหลัง">*</small>}{record?.checkOut ?? (isFuture || (account&&(loading||!!error||!uid)) ? '—' : <Pencil size={16} aria-label="กรอกเวลาออกที่ว่าง" />)}</span>
                   </>}
                 </button>
               );
@@ -282,13 +294,13 @@ function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:
       </section>
 
       <p className="history-tap-hint">แตะวันที่บนบัตรเพื่อดูรายละเอียดเวลาเข้า–ออกงาน{!account?' (ข้อมูลตัวอย่าง)':''}</p>
-      <p className="history-footer-note">{account?'แสดงเวลาตอกบัตรจริงตามวันที่เริ่มงาน':'ตัวเลขและสถานะทั้งหมดเป็นข้อมูลจำลอง ไม่ใช่ประวัติการทำงานจริง'}</p>
+      <p className="history-footer-note">{account?'* เวลาที่กรอกย้อนหลัง · แก้ไขเวลาที่บันทึกแล้วไม่ได้':'ตัวเลขและสถานะทั้งหมดเป็นข้อมูลจำลอง ไม่ใช่ประวัติการทำงานจริง'}</p>
 
       {selectedDay !== null && (
         <div
           className="history-popup-overlay"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSelectedDay(null);
+            if (!saveLock.current&&event.target === event.currentTarget) setSelectedDay(null);
           }}
         >
           <section
@@ -311,7 +323,7 @@ function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:
                 type="button"
                 ref={closeButtonRef}
                 aria-label="ปิดรายละเอียด"
-                onClick={() => setSelectedDay(null)}
+                disabled={saving} onClick={() => setSelectedDay(null)}
               >
                 <X size={21} />
               </button>
@@ -319,7 +331,7 @@ function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:
 
             <div className={'history-popup__status history-popup__status--' + selectedStatus}>
               <span className="history-popup__status-dot" aria-hidden="true" />
-              {selectedEntry ? (account&&selectedEntry.status==='work'&&!selectedEntry.checkOut?'ยังไม่ได้ตอกออก':statusLabels[selectedStatus as DayStatus]) : 'ยังไม่มีข้อมูล'}
+              {selectedEntry ? (account&&selectedEntry.status==='work'&&(!selectedEntry.checkIn||!selectedEntry.checkOut)?'ข้อมูลเวลาไม่ครบ':statusLabels[selectedStatus as DayStatus]) : 'ยังไม่มีข้อมูล'}
             </div>
 
             {selectedEntry?.checkIn || selectedEntry?.checkOut ? (
@@ -348,10 +360,10 @@ function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:
             )}
             {canEditSelected && (!selectedEntry?.checkIn || !selectedEntry?.checkOut) && (
               <div className="history-edit-preview">
-                <p>แตะกรอกได้เฉพาะช่องที่ยังว่าง · การกรอกนี้เป็นเพียงการทดลอง</p>
+                <p>{account?'กรอกได้เฉพาะช่องที่ว่าง · HR ตรวจสอบได้ภายหลัง':'แตะกรอกได้เฉพาะช่องที่ยังว่าง · การกรอกนี้เป็นเพียงการทดลอง'}</p>
                 <div className="history-edit-preview__actions">
-                  {!selectedEntry?.checkIn && <button type="button" onClick={() => { setEditing('checkIn'); setEditError(''); }}>กรอกเวลาเข้า <Pencil size={14} /></button>}
-                  {!selectedEntry?.checkOut && <button type="button" onClick={() => { setEditing('checkOut'); setEditError(''); }}>กรอกเวลาออก <Pencil size={14} /></button>}
+                  {!selectedEntry?.checkIn && <button type="button" disabled={saving} onClick={() => { setEditing('checkIn'); setEditError(''); }}>กรอกเวลาเข้า <Pencil size={14} /></button>}
+                  {!selectedEntry?.checkOut && <button type="button" disabled={saving} onClick={() => { setEditing('checkOut'); setEditError(''); }}>กรอกเวลาออก <Pencil size={14} /></button>}
                 </div>
                 {editing && <div className="history-edit-preview__form">
                   <label>{editing === 'checkIn' ? 'เวลาเข้างาน' : 'เวลาออกงาน'}
@@ -360,12 +372,12 @@ function HistoryPage({onBack,account,records=[],loading=false,error=''}:{onBack:
                   {editing === 'checkOut' && <label className="history-edit-preview__next">
                     <input type="checkbox" checked={outNextDay} onChange={event => setOutNextDay(event.target.checked)} /> เวลาออกเป็นวันถัดไป
                   </label>}
-                  <button type="button" disabled={!editTime} onClick={saveManualTime}>บันทึกทดลอง</button>
+                  <button type="button" disabled={!editTime||saving} onClick={()=>void saveManualTime()}>{saving?'กำลังบันทึก...':account?'บันทึก':'บันทึกทดลอง'}</button>
                 </div>}
               </div>
             )}
             {editError && <p className="history-edit-preview__feedback" role="status">{editError}</p>}
-            <button className="history-popup__done" type="button" onClick={() => setSelectedDay(null)}>
+            <button className="history-popup__done" type="button" disabled={saving} onClick={() => setSelectedDay(null)}>
               ปิดรายละเอียด
             </button>
           </section>
