@@ -54,18 +54,12 @@ sampleEntries[25] = {
 
 const weekdays = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 
-const thaiMonth = new Intl.DateTimeFormat('th-TH', {
+const thaiMonth = new Intl.DateTimeFormat('th-TH-u-ca-gregory', {
   month: 'long',
   year: 'numeric',
   timeZone: 'UTC',
 });
-const thaiFullDate = new Intl.DateTimeFormat('th-TH', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+const thaiFullDate = new Intl.DateTimeFormat('en-GB', {day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'});
 
 function todayInBangkok() {
   const parts = new Intl.DateTimeFormat('en-GB', {
