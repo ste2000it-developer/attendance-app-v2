@@ -22,7 +22,6 @@ export type Employee = {
   department: string;
   position: string;
   startDate: string;
-  scheduleType: 'morning' | 'afternoon' | 'night' | 'byJob';
   workPattern: EmployeeWorkPattern;
   active: boolean;
 };
