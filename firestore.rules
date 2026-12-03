@@ -13,9 +13,12 @@ service cloud.firestore {
     function isAdmin() {
       return googleUser() && account().role == 'admin' && account().active == true;
     }
+    function isDev() {
+      return googleUser() && account().role == 'dev' && account().active == true;
+    }
     function activeUser() {
       return googleUser() && account().active == true
-        && account().role in ['employee', 'admin'];
+        && account().role in ['employee', 'admin', 'dev'];
     }
     function textField(v, min, max) {
       return v is string && v.size() >= min && v.size() <= max;
@@ -43,7 +46,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid is string
         && (request.resource.data.uid == request.auth.uid || isAdmin())
-        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.role == 'employee'
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.role in ['employee','dev']
         && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.code == code;
       allow update, delete: if false;
     }
@@ -59,21 +62,21 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && profileValid(request.resource.data);
       allow update: if (
-        isAdmin() && resource.data.role == 'employee'
+        isAdmin() && resource.data.role in ['employee','dev']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','code','firstName','lastName','nickname','department','position','startDate','workPattern','scheduleType'])
         && request.resource.data.active is bool
         && (!request.resource.data.keys().hasAny(['scheduleType']) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['scheduleType']))
         && profileValid(request.resource.data)
         && (request.resource.data.code == resource.data.code || codeOwnedAfter(uid, request.resource.data.code))
       ) || (
-        own(uid) && resource.data.role == 'employee' && resource.data.active == true
+        own(uid) && resource.data.role in ['employee','dev'] && resource.data.active == true
         && resource.data.get('code', '') == ''
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['code'])
         && codeOwnedAfter(uid, request.resource.data.code)
       ) || (
         // One-time migration: a signed-in active account may delete only its obsolete schedule field.
         own(uid) && resource.data.active == true
-        && resource.data.role in ['employee','admin']
+        && resource.data.role in ['employee','admin','dev']
         && resource.data.keys().hasAny(['scheduleType'])
         && !request.resource.data.keys().hasAny(['scheduleType'])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['scheduleType'])
@@ -93,7 +96,7 @@ service cloud.firestore {
       allow delete: if false;
     }
     function employeeOwner(uid) {
-      return own(uid) && account().role == 'employee' && account().active == true
+      return own(uid) && account().role in ['employee','dev'] && account().active == true
         && validCode(account().code);
     }
     function twoDigits(n) {
@@ -128,14 +131,15 @@ service cloud.firestore {
     }
     match /workSites/{siteId} {
       allow read: if activeUser();
-      allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['name','point','radiusMeters','enabled','kind'])
+      allow create, update: if isDev()
+        && request.resource.data.keys().hasOnly(['name','point','radiusMeters','enabled','kind','archived'])
         && textField(request.resource.data.name, 1, 150)
         && request.resource.data.point is latlng
         && request.resource.data.radiusMeters is number
         && request.resource.data.radiusMeters >= 20 && request.resource.data.radiusMeters <= 5000
         && request.resource.data.enabled is bool
-        && request.resource.data.kind in ['office','site'];
+        && request.resource.data.kind in ['office','site']
+        && (!request.resource.data.keys().hasAny(['archived']) || (request.resource.data.archived == true && request.resource.data.enabled == false));
       allow delete: if false;
     }
     match /attendanceState/{uid} {
