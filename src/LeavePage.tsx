@@ -65,14 +65,11 @@ const filterOptions: { id: LeaveFilter; label: string }[] = [
   { id: 'rejected', label: 'ไม่อนุมัติ' },
 ];
 const weekdays = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'] as const;
-const thaiDay = new Intl.DateTimeFormat('th-TH', {
-  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
-});
-const thaiMonth = new Intl.DateTimeFormat('th-TH', {
+const thaiMonth = new Intl.DateTimeFormat('th-TH-u-ca-gregory', {
   month: 'long', year: 'numeric', timeZone: 'UTC',
 });
 function formatDate(iso: string) {
-  return thaiDay.format(new Date(iso + 'T12:00:00Z'));
+  return iso.split('-').reverse().join('/');
 }
 function formatRange(start: string, end: string) {
   return start === end ? formatDate(start) : formatDate(start) + ' – ' + formatDate(end);
