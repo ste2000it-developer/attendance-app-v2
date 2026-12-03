@@ -7,7 +7,8 @@ import {
 import './profile.css';
 import DevSitesSheet from './DevSitesSheet';
 import { useState } from 'react';
-import { MapPin } from 'lucide-react';
+import { MapPin, Bell } from 'lucide-react';
+import { enableEmployeePush, disableEmployeePush, pushEnabledHere, testEmployeePush } from './employeePush';
 
 type ProfilePageProps = {
   account?: LiveAccount;
@@ -32,6 +33,10 @@ export default function ProfilePage({
   authUser, authReady, authBusy, authError, onGoogleSignIn, onGoogleSignOut,
 }: ProfilePageProps) {
   const [showSites,setShowSites]=useState(false);
+  const [pushOn,setPushOn]=useState(()=>!!authUser&&pushEnabledHere(authUser.uid));
+  const [pushBusy,setPushBusy]=useState(false);
+  const [pushNote,setPushNote]=useState('');
+  const changePush=async(test=false)=>{if(!authUser||pushBusy)return;setPushBusy(true);setPushNote('');try{if(test){const result=await testEmployeePush();setPushNote(result.sent?'ส่งการแจ้งเตือนทดสอบแล้ว':'ยังไม่มีอุปกรณ์ที่รับการแจ้งเตือนได้');}else if(pushOn){await disableEmployeePush(authUser.uid);setPushOn(false);setPushNote('ปิดการแจ้งเตือนอุปกรณ์นี้แล้ว');}else{await enableEmployeePush(authUser.uid);setPushOn(true);setPushNote('เปิดการแจ้งเตือนแล้ว');}}catch(e){setPushNote(e instanceof Error?e.message:'ดำเนินการไม่สำเร็จ');}finally{setPushBusy(false);}};
   return (
     <main className="profile-page">
       <header className="profile-heading">
@@ -134,6 +139,7 @@ export default function ProfilePage({
         </div>
       </section>
       {account?.role==='dev'&&showSites&&<DevSitesSheet onDismiss={()=>setShowSites(false)}/>}
+      {account&&authUser&&<section className="profile-section" aria-label="การแจ้งเตือน"><div className="profile-section__heading"><div className="profile-section__title"><Bell size={19}/><h2>การแจ้งเตือน</h2></div></div><div className="profile-details"><div className="profile-details__row"><span>Push Notification</span><strong>{pushOn?'เปิดบนอุปกรณ์นี้':'ปิด'}</strong></div><button type="button" className="profile-google-auth__button" disabled={pushBusy} onClick={()=>void changePush()}>{pushBusy?'กำลังดำเนินการ...':pushOn?'ปิดการแจ้งเตือน':'เปิดการแจ้งเตือน'}</button>{pushOn&&<button type="button" className="profile-google-auth__button" style={{marginTop:8}} disabled={pushBusy} onClick={()=>void changePush(true)}>ทดสอบการแจ้งเตือน</button>}<p style={{fontSize:12,lineHeight:1.5}} role="status">{pushNote||'แจ้งเตือนตอกบัตรและงานที่ได้รับมอบหมาย · iPhone/iPad ให้เพิ่มแอปบนหน้าจอโฮมก่อน'}</p></div></section>}
       <div className="profile-security">
         <ShieldCheck size={19} strokeWidth={1.8} aria-hidden="true" />
         <div>
