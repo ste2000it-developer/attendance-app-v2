@@ -47,7 +47,7 @@ export async function disableEmployeePush(uid:string){
   if(await isSupported())await unregister(getMessaging(firebaseApp));
   localStorage.removeItem(key);localStorage.removeItem(key+'-fid');
 }
-export async function testEmployeePush(){return (await httpsCallable<unknown,{sent:number}>(functions,'testEmployeePush')({})).data;}
+export async function testEmployeePush(){return (await httpsCallable<unknown,{sent:number;devices?:number;errors?:string[]}>(functions,'testEmployeePush')({})).data;}
 export async function listenEmployeePush(callback:(title:string,body:string)=>void){
   if(!await isSupported())return ()=>{};
   return onMessage(getMessaging(firebaseApp),payload=>callback(payload.notification?.title||payload.data?.title||'Attendance',payload.notification?.body||payload.data?.body||'มีการแจ้งเตือนใหม่'));
