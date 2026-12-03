@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
-import { collection, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteField, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { db, bangkokYear, type LiveAccount } from './liveAccount';
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
 import { readCompanyHolidays } from './companyCalendar';
@@ -16,7 +16,7 @@ function fields(data: FormData) {
   return { code: normalizeCode(field(data,'code')), firstName: field(data, 'firstName'), lastName: field(data, 'lastName'),
     nickname: field(data, 'nickname'), department: field(data, 'department'),
     position: field(data, 'position'), startDate: field(data, 'startDate'),
-    workPattern: field(data, 'workPattern'), scheduleType: 'byJob' };
+    workPattern: field(data, 'workPattern') };
 }
 function errorMessage(error: unknown) {
   const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
@@ -124,7 +124,7 @@ function Admin({ user, onSignOut, authBusy }: Props) {
         const claim=await tx.get(codeRef);
         if(claim.exists()&&claim.data().uid!==editing.uid)throw new Error('รหัสพนักงานนี้ถูกใช้งานแล้ว');
         if(!claim.exists())tx.set(codeRef,{uid:editing.uid});
-        tx.update(userRef,values);
+        tx.update(userRef,{...values,...('scheduleType' in old.data()?{scheduleType:deleteField()}: {})});
       });
       setEditing(null);setNotice('บันทึกข้อมูลพนักงานแล้ว');
     });
@@ -172,6 +172,11 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
       setReady(true);setError('');
     },e=>{setError(errorMessage(e));setReady(true);});
   },[user.uid,retry]);
+  useEffect(()=>{
+    if(!ready || error || !account?.active || !('scheduleType' in account))return;
+    // Remove only the obsolete field from an existing account; never rewrite the profile.
+    void updateDoc(doc(db,'users',user.uid),{scheduleType:deleteField()}).catch(e=>console.warn('Legacy schedule cleanup:',e));
+  },[ready,error,account,user.uid]);
   if(ready && !error && account?.active===true && account.role==='admin') return <Admin user={user} onSignOut={onSignOut} authBusy={authBusy}/>;
   const missingCode=account?.active===true && account.role==='employee' && !account.code;
   if(ready && !error && account?.active===true && account.role==='employee' && !missingCode) return <App account={account}/>;
