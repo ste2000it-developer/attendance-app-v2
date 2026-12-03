@@ -1,4 +1,4 @@
-import { getMessaging, isSupported, onRegistered, onMessage, register, unregister } from 'firebase/messaging';
+import { getMessaging, isSupported, getToken, deleteToken, onMessage } from 'firebase/messaging';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { firebaseApp, auth } from './firebase';
 import { doc, getDocFromServer } from 'firebase/firestore';
@@ -6,7 +6,7 @@ import { db } from './liveAccount';
 
 const functions=getFunctions(firebaseApp,'asia-southeast1');
 const key='attendance-v2-push-owner';
-export function pushEnabledHere(uid:string){try{return localStorage.getItem(key)===uid&&typeof Notification!=='undefined'&&Notification.permission==='granted';}catch{return false;}}
+export function pushEnabledHere(uid:string){try{return localStorage.getItem(key)===uid&&!!localStorage.getItem(key+'-token')&&typeof Notification!=='undefined'&&Notification.permission==='granted';}catch{return false;}}
 function limited<T>(promise:Promise<T>,ms:number,label:string):Promise<T>{
   return new Promise((resolve,reject)=>{
     const timer=window.setTimeout(()=>reject(new Error(label+' — หมดเวลารอ กรุณาลองใหม่')),ms);
@@ -30,22 +30,28 @@ export async function enableEmployeePush(uid:string,ask=true,progress:(message:s
   if(!registration.active)await limited(navigator.serviceWorker.ready,10000,'Service Worker ยังไม่พร้อม');
   progress('กำลังลงทะเบียนกับ Firebase Messaging...');
   const messaging=getMessaging(firebaseApp);
-  const fid=await new Promise<string>((resolve,reject)=>{
-    const timer=window.setTimeout(()=>{stop();reject(new Error('Firebase Messaging ไม่ตอบกลับ กรุณาตรวจ FCM Registration API'));},15000);
-    const stop=onRegistered(messaging,id=>{window.clearTimeout(timer);stop();resolve(id);});
-    void register(messaging,{vapidKey,serviceWorkerRegistration:registration}).catch(e=>{window.clearTimeout(timer);stop();reject(e);});
-  });
+  const previousFid=localStorage.getItem(key+'-fid');
+  const previousToken=localStorage.getItem(key+'-token');
+  const previousOwner=localStorage.getItem(key);
+  if(previousFid&&!previousToken){
+    progress('กำลังล้างการลงทะเบียนเดิม...');
+    // FID sends were rejected. Remove local FID registration before token fallback.
+    await limited(deleteToken(messaging),10000,'ล้างการลงทะเบียนเดิมไม่สำเร็จ');
+  }
+  progress('กำลังลงทะเบียน FCM Token...');
+  const token=await limited(getToken(messaging,{vapidKey,serviceWorkerRegistration:registration}),18000,'ลงทะเบียน FCM Token ไม่สำเร็จ');
+  if(!token)throw new Error('Firebase ไม่ส่ง Token กลับมา');
   if(auth.currentUser?.uid!==uid)throw new Error('บัญชีเปลี่ยนระหว่างลงทะเบียน');
   progress('กำลังบันทึกอุปกรณ์กับเซิร์ฟเวอร์...');
-  await limited(httpsCallable(functions,'registerEmployeeDevice',{timeout:12000})({fid}),13000,'เซิร์ฟเวอร์ลงทะเบียนอุปกรณ์ไม่ตอบกลับ');
-  localStorage.setItem(key,uid);localStorage.setItem(key+'-fid',fid);
+  await limited(httpsCallable(functions,'registerEmployeeDevice',{timeout:15000})({token,previousFid:previousOwner===uid?previousFid:null,previousToken:previousOwner===uid?previousToken:null}),16000,'เซิร์ฟเวอร์ลงทะเบียนอุปกรณ์ไม่ตอบกลับ');
+  localStorage.setItem(key,uid);localStorage.setItem(key+'-token',token);localStorage.removeItem(key+'-fid');
 }
 export async function disableEmployeePush(uid:string){
   if(auth.currentUser?.uid!==uid)throw new Error('กรุณาเข้าสู่ระบบใหม่');
-  const fid=localStorage.getItem(key+'-fid');
-  if(fid&&localStorage.getItem(key)===uid)await httpsCallable(functions,'disableEmployeeDevice')({fid});
-  if(await isSupported())await unregister(getMessaging(firebaseApp));
-  localStorage.removeItem(key);localStorage.removeItem(key+'-fid');
+  const token=localStorage.getItem(key+'-token'),fid=localStorage.getItem(key+'-fid');
+  if((token||fid)&&localStorage.getItem(key)===uid)await limited(httpsCallable(functions,'disableEmployeeDevice',{timeout:12000})({token,fid}),13000,'ยกเลิกอุปกรณ์ไม่สำเร็จ');
+  if(await isSupported())await limited(deleteToken(getMessaging(firebaseApp)),12000,'ยกเลิกการลงทะเบียน FCM ไม่สำเร็จ');
+  localStorage.removeItem(key);localStorage.removeItem(key+'-fid');localStorage.removeItem(key+'-token');
 }
 export async function testEmployeePush(){return (await httpsCallable<unknown,{sent:number;devices?:number;errors?:string[]}>(functions,'testEmployeePush')({})).data;}
 export async function listenEmployeePush(callback:(title:string,body:string)=>void){
