@@ -54,6 +54,8 @@ export function useGoogleAuth() {
     setAuthBusy(true);
     setAuthError(null);
     try {
+      const uid=auth.currentUser?.uid;
+      if(uid){const push=await import('./employeePush');if(push.pushEnabledHere(uid))await push.disableEmployeePush(uid);}
       await signOut(auth);
     } catch {
       setAuthError('ออกจากระบบไม่สำเร็จ กรุณาลองใหม่');
