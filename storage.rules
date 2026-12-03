@@ -1,0 +1,35 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function googleUser() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function account() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+    }
+    function employeeOwner(uid) {
+      return googleUser() && request.auth.uid == uid && account().active == true
+        && account().role in ['employee','dev'];
+    }
+    function admin() {
+      return googleUser() && account().active == true && account().role == 'admin';
+    }
+    function linked(uid, id) {
+      let d = firestore.get(/databases/(default)/documents/leaveRequests/$(id)).data;
+      return d.employeeId == uid && d.attachmentName is string;
+    }
+    match /leaveAttachments/{uid}/{id}/document {
+      allow get: if (employeeOwner(uid) || admin()) && linked(uid,id);
+      allow create: if employeeOwner(uid)
+        && !firestore.exists(/databases/(default)/documents/leaveRequests/$(id))
+        && request.resource.size > 0 && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg','image/png','application/pdf'];
+      allow delete: if employeeOwner(uid)
+        && !firestore.exists(/databases/(default)/documents/leaveRequests/$(id));
+      allow update, list: if false;
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}
