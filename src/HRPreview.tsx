@@ -472,7 +472,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
             </form>
           </section>}
         </>}
-        {live&&tab==='schedules'&&<section className="hr-card"><h3>เวลาทำงานประจำ</h3><div className="hr-detail-grid"><div><span>สำนักงาน</span><strong>จันทร์–ศุกร์</strong></div><div><span>ภาคสนาม</span><strong>จันทร์–เสาร์</strong></div><div><span>เวลางาน</span><strong>08:00–17:00</strong></div><div><span>พัก / OT</span><strong>17:00–19:00 / เริ่ม 19:00</strong></div></div><p>วันหยุดบริษัทจะอัปเดตเมื่อเชื่อมปฏิทินแล้ว</p></section>}
+        {live&&tab==='schedules'&&<section className="hr-card"><h3>เวลาทำงานประจำ</h3><div className="hr-detail-grid"><div><span>สำนักงาน</span><strong>จันทร์–ศุกร์</strong></div><div><span>ภาคสนาม</span><strong>จันทร์–เสาร์</strong></div><div><span>เวลางาน</span><strong>08:00–17:00</strong></div><div><span>เวลาเริ่ม OT</span><strong>19:00 น.</strong></div></div><p>วันหยุดบริษัทจะอัปเดตเมื่อเชื่อมปฏิทินแล้ว</p></section>}
         {live&&tab==='schedules'&&<LiveSitesPanel/>}
         {live&&tab==='reports'&&<LivePunchReport employees={employees}/>}
         {live&&['holidays','leave'].includes(tab)&&<section className="hr-card hr-empty-state"><Info size={25}/><strong>{tab==='holidays'?'รอเชื่อมปฏิทินบริษัท':'ยังไม่เชื่อมข้อมูลจริง'}</strong><p>{tab==='holidays'?'พักการเชื่อม Google Calendar ไว้ก่อน':'ยังไม่เปิดให้บันทึกข้อมูลในส่วนนี้ เพื่อป้องกันการใช้ข้อมูลทดลองปะปนกับข้อมูลจริง'}</p></section>}
