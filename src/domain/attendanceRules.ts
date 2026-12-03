@@ -46,6 +46,7 @@ export type AttendanceRecord = {
   manualIn?: boolean;
   manualOut?: boolean;
   hrReviewed?: boolean;
+  lateExemptionReason?: string;
 };
 export type BackfillField = 'checkIn' | 'checkOut';
 export type BackfillAudit = {
