@@ -358,10 +358,11 @@ function App({ account }: { account?: LiveAccount } = {}) {
               </div>
               {finished&&<p className="v1-work-duration">เวลาทำงาน {workHours}</p>}
             </div>
-            <div className="v1-location-row" role="status">
-              <MapPin size={25} fill="#d80000" stroke="#fff" strokeWidth={1.5} aria-hidden="true"/>
-              <span>สถานที่: {siteLabel}</span>
-            </div>
+            <button type="button" className="v1-location-row" title={siteLabel} aria-label={'สถานที่: '+siteLabel} onClick={()=>openInfo('สถานที่ตอกบัตร',siteLabel)}>
+              <span className="v1-location-pin"><MapPin size={22} strokeWidth={2} aria-hidden="true"/></span>
+              <span className="v1-location-text"><small>สถานที่</small><strong>{locationDecision?.status==='allowed'?siteLabel.replace(/^บริษัท\s*/,'').replace(/\s*จำกัด\s*(\(มหาชน\))?$/,''):siteLabel}</strong></span>
+              <ChevronRight size={17} aria-hidden="true"/>
+            </button>
             <button type="button" className={'v1-main-action v1-main-action--'+state}
               onClick={()=>void openClockInfo()} disabled={punchBusy||loadingPunch||finished}
               aria-busy={punchBusy||loadingPunch} aria-label={cardTitle}>
