@@ -893,3 +893,29 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .app-shell[data-view="home"] .work-section{margin-top:12px}
 @media(max-height:770px){.app-shell[data-view="home"] .v1-home-content{padding-top:4px}.v1-home-shell{padding:14px 14px 14px;border-radius:26px}.v1-time-card{padding:16px 10px 13px;border-radius:22px}.v1-time-heading{font-size:18px;gap:8px}.v1-clock-time{margin-top:17px}.v1-time-divider{margin:17px auto 13px}.v1-work-times{margin-top:10px;font-size:15px}.v1-date{font-size:16px}.v1-location-row{margin-top:15px}.v1-main-action{margin-top:15px;min-height:65px;padding:12px;font-size:24px}}
 @media(max-height:680px){.v1-home-shell{padding:10px}.v1-time-card{padding:12px 8px 10px}.v1-clock-time{margin-top:12px;font-size:clamp(32px,10vw,45px)}.v1-time-divider{margin:12px auto 8px}.v1-work-times{margin-top:7px;gap:12px}.v1-location-row{margin-top:9px;font-size:13px}.v1-main-action{min-height:54px;margin-top:9px;font-size:21px}.app-shell[data-view="home"] .work-section{margin-top:7px}}
+
+/* V1 home: real safe-area spacing, no old sky sampling overlay over header. */
+.app-shell[data-view="home"] .status-bar-tint{display:none;pointer-events:none}
+.app-shell[data-view="home"] .v1-home-header .app-header{padding:calc(max(16px,env(safe-area-inset-top,0px)) + 9px) 18px 8px;overflow:visible}
+.app-shell[data-view="home"] .v1-home-header .header-actions{gap:8px;min-height:44px;align-items:center}
+.app-shell[data-view="home"] .v1-home-header .header-icon{width:42px;height:42px;flex:0 0 42px;overflow:visible}
+.app-shell[data-view="home"] .v1-home-content{padding-top:5px}
+.v1-home-shell{padding-top:16px}
+.v1-time-card{padding-top:18px;padding-bottom:14px}
+.v1-clock-time{margin-top:20px}
+.v1-time-divider{margin-top:20px;margin-bottom:15px}
+.v1-work-times{margin-top:12px}
+.app-shell .v1-location-row{display:flex;width:100%;margin:15px 0 0;padding:8px 10px;gap:10px;min-height:52px;text-align:left;background:#f7f8fa;border:1px solid #e5e8ed;border-radius:14px;color:#525d6a}
+.v1-location-pin{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:10px;background:#ffebeb;color:#cf2027}
+.v1-location-text{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0;overflow:hidden}
+.v1-location-text small{font-size:11px;line-height:1.3;color:#707985}
+.v1-location-text strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;line-height:1.45;font-weight:500;color:#323b45}
+.app-shell .v1-main-action{margin-top:14px}
+.app-shell[data-view="home"] .work-section{margin-top:10px}
+.app-shell[data-view="home"] .work-today-card{min-height:88px;padding:12px 13px;gap:12px;border-radius:17px}
+.app-shell[data-view="home"] .work-today-card__icon{width:46px;height:46px;flex-basis:46px;background:#eaf0fa;color:#0b3188}
+.app-shell[data-view="home"] .work-today-card__content{gap:4px}
+.app-shell[data-view="home"] .work-today-card__content strong{font-size:18px}
+.app-shell[data-view="home"] .work-today-card__content>span{font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media(max-height:770px){.app-shell[data-view="home"] .v1-home-header .app-header{padding-bottom:5px}.v1-home-shell{padding:12px}.v1-time-card{padding:13px 10px 10px}.v1-clock-time{margin-top:14px}.v1-time-divider{margin:13px auto 10px}.v1-work-times{margin-top:8px}.app-shell .v1-location-row{margin-top:10px;min-height:48px;padding:5px 8px}.app-shell .v1-main-action{min-height:58px;margin-top:10px}.app-shell[data-view="home"] .work-today-card{min-height:74px;padding:8px 11px}.app-shell[data-view="home"] .work-today-card__content strong{font-size:17px}.app-shell[data-view="home"] .work-today-card__content>span{font-size:13px}}
+@media(max-height:680px){.app-shell[data-view="home"] .v1-home-header .app-header{padding-top:calc(max(12px,env(safe-area-inset-top,0px)) + 4px)}.v1-home-shell{padding:9px}.v1-time-card{padding:10px 7px 8px}.v1-time-heading{font-size:16px}.v1-clock-time{margin-top:9px}.v1-time-divider{margin:9px auto 6px}.v1-work-times{margin-top:5px}.app-shell .v1-location-row{margin-top:7px;min-height:42px;padding:3px 7px}.app-shell .v1-main-action{min-height:49px;margin-top:8px}.app-shell[data-view="home"] .work-today-card{min-height:65px;padding:7px 10px}.app-shell[data-view="home"] .work-today-card__icon{width:36px;height:36px;flex-basis:36px}.app-shell[data-view="home"] .work-section{margin-top:6px}}
