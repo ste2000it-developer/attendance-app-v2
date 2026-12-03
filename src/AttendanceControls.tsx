@@ -5,7 +5,7 @@ import { useSheetSwipe } from './useSheetSwipe';
 import './attendance-controls.css';
 
 type Change = { target: { value: string } };
-type FieldProps = { name?: string; value?: string; defaultValue?: string; onChange?: (event: Change) => void; required?: boolean; disabled?: boolean; 'aria-label'?: string };
+type FieldProps = { name?: string; value?: string; defaultValue?: string; onChange?: (event: Change) => void; required?: boolean; disabled?: boolean; 'aria-label'?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string };
 type Option = { value?: string; disabled?: boolean; children?: ReactNode };
 
 function Sheet({ title, children, onDismiss, onConfirm }: { title: string; children: (close: () => void) => ReactNode; onDismiss: () => void; onConfirm?: () => void }) {
@@ -34,7 +34,7 @@ function Sheet({ title, children, onDismiss, onConfirm }: { title: string; child
     </div>
   </dialog>, document.body);
 }
-export function AttendanceSelect({name,value,defaultValue,onChange,required,disabled,children,'aria-label':ariaLabel}:FieldProps&{children:ReactNode}) {
+export function AttendanceSelect({name,value,defaultValue,onChange,required,disabled,children,'aria-label':ariaLabel,'aria-invalid':invalid,'aria-describedby':describedBy}:FieldProps&{children:ReactNode}) {
   const options=Children.toArray(children).filter((c):c is ReactElement<Option>=>isValidElement<Option>(c)).map(c=>({value:c.props.value??String(c.props.children??''),label:c.props.children,disabled:c.props.disabled}));
   const [local,setLocal]=useState(defaultValue??options[0]?.value??'');
   const current=value??local;
@@ -43,7 +43,7 @@ export function AttendanceSelect({name,value,defaultValue,onChange,required,disa
   const choose=(next:string)=>{if(value===undefined)setLocal(next);onChange?.({target:{value:next}});};
   return <div className="attendance-picker">
     {name&&<input type="hidden" name={name} value={current} disabled={disabled}/>}
-    <button type="button" className="attendance-picker-trigger" disabled={disabled} aria-label={ariaLabel} aria-haspopup="dialog" aria-expanded={open} aria-required={required} onClick={()=>setOpen(true)}>
+    <button type="button" className="attendance-picker-trigger" disabled={disabled} aria-label={ariaLabel} aria-haspopup="dialog" aria-expanded={open} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} onClick={()=>setOpen(true)}>
       <span>{chosen?.label??'เลือก'}</span><ChevronDown size={18} aria-hidden="true"/>
     </button>
     {open&&<Sheet title={ariaLabel??'เลือกรายการ'} onDismiss={()=>setOpen(false)}>
@@ -62,7 +62,7 @@ function dateParts(iso: string): NumericDate {
   if (!Number.isInteger(year)||year<1900||year>2100||!Number.isInteger(month)||month<1||month>12) return dateParts(nowDate());
   return {year,month,day:Math.max(1,Math.min(Number.isInteger(day)?day:1,daysInMonth(year,month)))};
 }
-export function AttendanceDate({name,value,defaultValue,onChange,required,disabled,mode='date','aria-label':ariaLabel}:FieldProps&{mode?:'date'|'month'}) {
+export function AttendanceDate({name,value,defaultValue,onChange,required,disabled,mode='date','aria-label':ariaLabel,'aria-invalid':invalid,'aria-describedby':describedBy}:FieldProps&{mode?:'date'|'month'}) {
   const [local,setLocal]=useState(defaultValue??'');
   const current=value??local;
   const [open,setOpen]=useState(false);
@@ -94,7 +94,7 @@ export function AttendanceDate({name,value,defaultValue,onChange,required,disabl
   const display=current?(mode==='month'?current.slice(5,7)+'/'+current.slice(0,4):current.split('-').reverse().join('/')):(mode==='month'?'ดด/ปปปป':'วว/ดด/ปปปป');
   return <div className="attendance-picker">
     {name&&<input type="hidden" name={name} value={current} disabled={disabled}/>}
-    <button type="button" className="attendance-picker-trigger" disabled={disabled} aria-label={ariaLabel??(mode==='month'?'เลือกเดือน':'เลือกวันที่')} aria-haspopup="dialog" aria-expanded={open} aria-required={required} onClick={()=>{setDraft(dateParts(current||nowDate()));setPart(null);setOpen(true);}}><span>{display}</span><CalendarDays size={18} aria-hidden="true"/></button>
+    <button type="button" className="attendance-picker-trigger" disabled={disabled} aria-label={ariaLabel??(mode==='month'?'เลือกเดือน':'เลือกวันที่')} aria-haspopup="dialog" aria-expanded={open} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} onClick={()=>{setDraft(dateParts(current||nowDate()));setPart(null);setOpen(true);}}><span>{display}</span><CalendarDays size={18} aria-hidden="true"/></button>
     {open&&<Sheet title={mode==='month'?'เลือกเดือน':'เลือกวันที่'} onDismiss={()=>{setOpen(false);setPart(null);}} onConfirm={confirm}>
       {()=><><div className={'attendance-date-parts'+(mode==='month'?' is-month':'')}>
         {parts.map(key=><div className="attendance-date-part" key={key}><span>{partLabels[key]}</span><button type="button" className="attendance-date-dropdown" aria-label={partLabels[key]+' '+(key==='year'?draft[key]:pad(draft[key]))} aria-expanded={part===key} aria-controls={part===key?listId:undefined} onClick={()=>setPart(old=>old===key?null:key)}><strong>{key==='year'?draft[key]:pad(draft[key])}</strong><ChevronDown size={16} aria-hidden="true"/></button></div>)}
