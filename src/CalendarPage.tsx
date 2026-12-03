@@ -48,12 +48,10 @@ const sampleSchedules: Record<number, WorkEvent[]> = {
 };
 
 const weekdays = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'] as const;
-const monthFormatter = new Intl.DateTimeFormat('th-TH', {
+const monthFormatter = new Intl.DateTimeFormat('th-TH-u-ca-gregory', {
   month: 'long', year: 'numeric', timeZone: 'UTC',
 });
-const dateFormatter = new Intl.DateTimeFormat('th-TH', {
-  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
-});
+const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 function bangkokParts(date: Date) {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Bangkok',
@@ -244,7 +242,7 @@ export default function CalendarPage({ now, onClose, live = false }: { now: Date
               <div className="calendar-agenda__item" key={event.id}>
                 <span className="calendar-agenda__date">
                   <strong>{String(day).padStart(2, '0')}</strong>
-                  <small>{month + 1}/{year + 543}</small>
+                  <small>{String(month + 1).padStart(2,'0')}/{year}</small>
                 </span>
                 <div className="calendar-agenda__content">
                   <strong>{event.title}</strong>
