@@ -117,14 +117,12 @@ export function effectiveShift(date: string, pattern: EmployeeWorkPattern,
   parseDate(date);
   if (override) {
     if (override.date !== date) throw new Error('วันที่ตารางงานไม่ตรงกัน');
-    return override;
+    return override.kind === 'work' ? { ...override, startTime: '08:00', endTime: '17:00' } : override;
   }
   if (!isScheduledWorkday(date, pattern, companyHolidays)) {
     return { date, kind: companyHolidays.has(date) ? 'holiday' : 'off' };
   }
-  return pattern === 'office'
-    ? { date, kind: 'work', startTime: '08:00', endTime: '17:00', title: 'งานออฟฟิศ' }
-    : { date, kind: 'work', title: 'รอกำหนดเวลาตามงาน' };
+  return { date, kind: 'work', startTime: '08:00', endTime: '17:00', title: pattern === 'office' ? 'งานออฟฟิศ' : 'งานภาคสนาม' };
 }
 export function shiftInstants(shift: DayShift): { start: number; end: number } | null {
   if (shift.kind !== 'work' || !shift.startTime || !shift.endTime) return null;
