@@ -930,3 +930,112 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .app-shell[data-view="profile"] .profile-page{--pf-bg:#efefef;--pf-surface:#fff;--pf-ink:#20242c;--pf-muted:#67717f;--pf-line:#e2e6ed;--pf-soft:#eaf0fa;--pf-accent:var(--employee-primary)}
 .app-shell[data-view="profile"] .profile-hero{box-shadow:0 8px 18px #00000014;background:#fff;color:#20242c}
 .app-shell[data-view="profile"] .profile-shortcut__body strong{font-size:16px}.app-shell[data-view="profile"] .profile-shortcut__body small{font-size:13px}
+
+/* STE employee visual system */
+.app-shell {
+  --ste-ui-radius: 20px;
+  --ste-control-radius: 12px;
+  --ste-sheet-radius: 24px;
+  --ste-ui-border: #e1e5ed;
+  --ste-ui-muted: #67717f;
+  --ste-ui-font: 'Kanit','Noto Sans Thai',system-ui,sans-serif;
+  font-family: var(--ste-ui-font);
+}
+/* Keep approved home geometry and the clock's distinct typeface. */
+.app-shell[data-view="profile"] { --status-bar-edge: #efefef; color-scheme: light; }
+.app-shell[data-view="profile"] .bottom-nav { --subtext: #67717f; }
+.app-shell :is(.history-heading,.leave-heading,.profile-heading) {
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.app-shell :is(.history-heading,.leave-heading,.profile-heading) h1 {
+  font-size: 23px; font-weight: 600; line-height: 1.4;
+}
+.app-shell :is(.history-heading,.leave-heading,.profile-heading) p {
+  font-size: 13px; font-weight: 400;
+}
+.app-shell :is(.history-heading__back,.leave-heading__back,.profile-heading__back) {
+  width:44px; height:44px; flex:0 0 44px;
+  padding:0; border-radius:50%; color:var(--accent);
+}
+.app-shell :is(.history-heading__icon,.leave-heading__icon,.profile-heading__icon) { display:none; }
+.app-shell:not([data-period="night"]) :is(.history-page,.leave-page) {
+  --history-text:#20242c; --history-card-ink:#20242c;
+  --history-muted:var(--ste-ui-muted); --history-card-muted:var(--ste-ui-muted);
+  --history-panel-line:var(--ste-ui-border); --history-card-line:var(--ste-ui-border);
+  --history-rule:var(--ste-ui-border);
+  --lv-ink:#20242c; --lv-muted:var(--ste-ui-muted); --lv-line:var(--ste-ui-border);
+}
+.app-shell:not([data-period="night"]) .calendar-page {
+  --cal-ink:#20242c; --cal-muted:var(--ste-ui-muted); --cal-panel-line:var(--ste-ui-border);
+}
+.app-shell:not([data-period="night"]) :is(.history-heading__back,.leave-heading__back,.profile-heading__back) {
+  background:#fff; border-color:var(--ste-ui-border);
+}
+.app-shell :is(.leave-hero,.leave-overview,.leave-request,.history-timecard,.calendar-month-card,.calendar-agenda__list) {
+  border-radius:var(--ste-ui-radius);
+  box-shadow:none;
+}
+.app-shell :is(.leave-request,.leave-overview,.history-timecard,.calendar-month-card,.calendar-agenda__list) {
+  min-width:0;
+}
+.app-shell .leave-hero { background:var(--employee-primary); }
+.app-shell .leave-hero h2 { font-weight:600; }
+.app-shell .leave-request__main strong { font-weight:500; font-size:15px; }
+.app-shell .leave-request__main small { font-size:12px; }
+.app-shell .leave-section-heading h2 { font-weight:600; }
+.app-shell :is(.history-demo-notice,.calendar-demo-notice,.leave-feedback) {
+  border-radius:var(--ste-control-radius);
+  font-weight:400;
+}
+.app-shell :is(.history-month-select button,.leave-picker__month button,.calendar-month-nav button) {
+  border-radius:var(--ste-control-radius);
+}
+.app-shell :is(.leave-modal,.leave-picker,.leave-type-sheet,.leave-confirm-sheet,.calendar-popup,.calendar-day-popup,.history-popup) {
+  font-family:var(--ste-ui-font);
+  border-radius:var(--ste-sheet-radius) var(--ste-sheet-radius) 0 0;
+}
+.app-shell :is(.leave-modal__handle,.leave-picker__handle,.calendar-popup__handle,.calendar-day-popup__handle,.history-popup__handle) {
+  width:38px; height:4px; border-radius:8px;
+}
+.app-shell :is(.leave-modal__head h2,.leave-picker__head h3,.leave-type-sheet__header h3,.history-popup__heading h2,.calendar-day-popup__heading h2) {
+  font-weight:600;
+}
+.app-shell :is(.leave-modal__close,.leave-picker__close,.leave-type-sheet__back,.calendar-close,.calendar-day-popup__close,.history-popup__close) {
+  border-radius:50%;
+}
+.app-shell :is(.leave-modal__primary,.history-popup__done,.calendar-day-popup__done,.history-edit-preview__form button,.app-update-sheet__primary) {
+  border-radius:14px; background:var(--employee-primary); color:#fff; font-weight:500;
+}
+.app-shell :is(.history-timecard__stamp svg,.history-edit-preview__actions button) {
+  color:var(--employee-primary);
+}
+.app-shell .history-edit-preview { border-color:var(--history-rule); }
+.app-shell .history-edit-preview p { color:var(--history-muted); font-size:13px; }
+.app-shell .history-edit-preview__actions button {
+  border-color:var(--history-panel-line); background:var(--history-action);
+  color:var(--history-accent); border-radius:var(--ste-control-radius); font-weight:500;
+}
+.app-shell .history-edit-preview__form {
+  border-radius:var(--ste-control-radius); background:var(--history-action);
+}
+.app-shell .history-edit-preview__form label { color:var(--history-text); font-weight:500; }
+.app-shell .history-edit-preview__form input[type="time"] {
+  background:var(--history-panel); color:var(--history-text);
+  border-color:var(--history-panel-line); border-radius:var(--ste-control-radius);
+}
+.app-shell .history-edit-preview__feedback { color:var(--history-accent); font-weight:500; }
+.app-shell[data-period="night"] .history-timecard__stamp svg { color:var(--history-accent); }
+.app-shell[data-period="night"] .history-popup__heading h2 { color:var(--history-title); }
+.app-shell .bottom-nav__item span { font-weight:400; }
+.app-shell .bottom-nav__item--active span { font-weight:600; }
+.app-shell .bottom-nav__item:active { background:var(--employee-primary-soft); }
+.login-screen,.live-register { font-family:'Kanit','Noto Sans Thai',system-ui,sans-serif; }
+.login-screen .login-google { border-radius:14px; border-color:#e1e5ed; font-weight:500; }
+.login-screen .login-google:not(:disabled):active { background:var(--employee-primary-soft); }
+.live-register :is(input,select,button,.attendance-picker-trigger) { border-radius:12px; }
+.live-register :is(input,select) { font-size:16px; }
+@media(max-width:355px) {
+  .app-shell :is(.history-heading,.leave-heading,.profile-heading) h1 { font-size:20px; }
+  .app-shell :is(.history-heading,.leave-heading,.profile-heading) { gap:9px; }
+}
