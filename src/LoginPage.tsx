@@ -32,7 +32,7 @@ export default function LoginPage() {
     <main ref={shellRef} className="login-screen" aria-label="เข้าสู่ระบบ Attendance">
       <div className="login-inner">
         <div className="login-brand">
-          <img src={import.meta.env.BASE_URL + 'brand-mark.svg'} alt="" width="150" height="113" />
+          <img src={import.meta.env.BASE_URL + 'brand-mark.svg?v=ste1'} alt="STE" width="150" height="46" />
           <h1>Attendance</h1>
           <p>ระบบบันทึกเวลาทำงาน</p>
         </div>
