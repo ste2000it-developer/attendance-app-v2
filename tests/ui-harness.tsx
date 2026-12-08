@@ -1,0 +1,21 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import type {User} from 'firebase/auth';
+import ProfilePage from '../src/ProfilePage';
+import {AttendanceSelect,AttendanceDate} from '../src/AttendanceControls';
+import '../src/live-access.css';
+import '../src/styles.css';
+const noop=()=>{};
+const role={role:'dev' as const,active:true,code:'QA',firstName:'ทดสอบ',lastName:'ระบบ'};
+const user={uid:'ui-qa-fixture',email:'qa@example.invalid'} as User;
+document.documentElement.dataset.view='profile';document.documentElement.dataset.period='night';
+const isForm=location.search.includes('form=1');
+createRoot(document.getElementById('root')!).render(isForm?
+ <main className="live-access"><section className="live-panel live-register"><div className="live-fields">
+ <label>ชื่อ<input id="qa-name" placeholder="ชื่อ"/></label>
+ <label>ผิดพลาด<input id="qa-invalid" aria-invalid="true" defaultValue=""/></label>
+ <label>ปิดใช้งาน<input id="qa-disabled" disabled/></label>
+ <label>ประเภท<AttendanceSelect aria-label="ประเภทพื้นที่" defaultValue="site"><option value="site">ไซต์งาน</option><option value="office">สำนักงาน</option></AttendanceSelect></label>
+ <label>วันที่<AttendanceDate aria-label="วันที่เริ่มงาน" defaultValue="2026-12-08"/></label>
+ </div></section></main>:
+ <div className="app-shell" data-view="profile" data-period="night"><div className="app-scroll"><ProfilePage account={role} authUser={user} authReady authBusy={false} authError={null} onBack={noop} onHistory={noop} onLeave={noop} onGoogleSignIn={noop} onGoogleSignOut={noop}/></div></div>);

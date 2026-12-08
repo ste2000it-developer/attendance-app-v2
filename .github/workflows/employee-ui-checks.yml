@@ -1,0 +1,24 @@
+name: Employee UI browser checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Run real component browser checks
+        run: |
+          npm run dev -- --port 4175 > /tmp/ste-ui.log 2>&1 &
+          for i in {1..60}; do curl -fsS http://127.0.0.1:4175/attendance-app-v2/ >/dev/null && break; sleep 1; done
+          node tests/ui-browser.mjs
