@@ -4,6 +4,7 @@ const {onDocumentWritten}=require("firebase-functions/v2/firestore");
 const {initializeApp}=require("firebase-admin/app");
 const {getFirestore,FieldValue}=require("firebase-admin/firestore");
 const {getMessaging}=require("firebase-admin/messaging");
+const {getStorage}=require("firebase-admin/storage");
 const {createHash}=require("node:crypto");
 initializeApp();
 const db=getFirestore(), region="asia-southeast1";
@@ -127,4 +128,31 @@ exports.employeeAttendanceReminders=onSchedule({region,schedule:"*/5 * * * *",ti
       await once(uid,date+"-"+slot,"เตือนตอกบัตรออก",slot==="out"?"ถึงเวลาออกงานแล้ว":"ยังไม่ได้ตอกบัตรออก กรุณาตรวจสอบ");
     }
   }
+});
+
+// Explicit self-reset for a Dev test account only; shared and identity data are untouched.
+exports.resetDevTestData=onCall({region,timeoutSeconds:60},async request=>{
+  const uid=await employee(request);
+  if(request.data?.confirm!=="RESET_MY_TEST_DATA")throw new HttpsError("invalid-argument","กรุณายืนยันการล้างข้อมูล");
+  const cleared=await db.runTransaction(async tx=>{
+    const profile=await tx.get(db.doc("users/"+uid));
+    if(profile.data()?.active!==true||profile.data()?.role!=="dev")throw new HttpsError("permission-denied","เฉพาะ Dev เท่านั้น");
+    const [days,leaves,state]=await Promise.all([
+      tx.get(db.collection("attendance/"+uid+"/days").limit(451)),
+      tx.get(db.collection("leaveRequests").where("employeeId","==",uid).limit(451)),
+      tx.get(db.doc("attendanceState/"+uid))
+    ]);
+    if(days.size+leaves.size+1>450)throw new HttpsError("failed-precondition","ข้อมูลมากเกินขอบเขตทดสอบ กรุณาติดต่อผู้ดูแลระบบ");
+    for(const row of days.docs)tx.delete(row.ref);
+    for(const row of leaves.docs)tx.delete(row.ref);
+    if(state.exists)tx.delete(state.ref);
+    return {attendance:days.size,leaves:leaves.size,attachments:leaves.docs.filter(row=>typeof row.data().attachmentName==="string").map(row=>row.id)};
+  });
+  const bucket=getStorage().bucket("attendance-app-v2-b0133.firebasestorage.app");
+  let attachmentErrors=0;
+  for(const id of cleared.attachments){
+    try{await bucket.file("leaveAttachments/"+uid+"/"+id+"/document").delete({ignoreNotFound:true});}
+    catch(e){attachmentErrors++;console.warn("Dev reset attachment cleanup failed",e.code||"unknown");}
+  }
+  return {attendance:cleared.attendance,leaves:cleared.leaves,attachmentErrors};
 });

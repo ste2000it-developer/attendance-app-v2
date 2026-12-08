@@ -1,4 +1,4 @@
-import { collection, doc, GeoPoint, getDocFromServer, onSnapshot, runTransaction, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { collection, doc, GeoPoint, onSnapshot, runTransaction, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import { db } from './liveAccount';
 import { bangkokInstant, toThaiDate, validateCheckIn, type BackfillField, type GeoReading, type Worksite, type AttendanceRecord } from './domain/attendanceRules';
@@ -46,16 +46,10 @@ export function useAttendance(uid:string|undefined){
   },[uid]);
   // Update the action immediately after the transaction is acknowledged.
   // Exact timestamp values still come from Firestore, never from the device clock.
-  const confirmPunch=async(result:CommittedPunch)=>{
+  const confirmPunch=(result:CommittedPunch)=>{
     if(!uid)return;
     setState({date:result.date,open:result.open});setStateReady(true);
-    try{
-      const snapshot=await Promise.race([getDocFromServer(doc(db,'attendance',uid,'days',result.date)),new Promise<never>((_,reject)=>window.setTimeout(()=>reject(new Error('sync timeout')),5000))]);
-      if(snapshot.exists()){
-        const record=decodeRecord(uid,result.date,snapshot.data() as PunchData);
-        if(record)setRecords(prev=>[...prev.filter(r=>r.date!==record.date),record]);
-      }
-    }catch{/* Confirmed write is not a failed punch. The listener will sync the timestamp. */}
+    // The active snapshot listener supplies the exact server timestamp.
   };
   return {records,state,ready:recordsReady&&stateReady,error,confirmPunch};
 }
@@ -110,7 +104,7 @@ export function useForegroundLocation(enabled:boolean){
 export function readLocation():Promise<GeoReading>{
   return new Promise((resolve,reject)=>{
     if(!navigator.geolocation){reject(new Error('อุปกรณ์นี้ไม่รองรับ GPS'));return;}
-    navigator.geolocation.getCurrentPosition(p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracyMeters:p.coords.accuracy}),e=>reject(new Error(e.code===1?'กรุณาอนุญาตตำแหน่งในเบราว์เซอร์':'ตรวจตำแหน่งไม่สำเร็จ กรุณาลองใหม่')),{enableHighAccuracy:true,maximumAge:0,timeout:18000});
+    navigator.geolocation.getCurrentPosition(p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracyMeters:p.coords.accuracy}),e=>reject(new Error(e.code===1?'กรุณาอนุญาตตำแหน่งในเบราว์เซอร์':'ตรวจตำแหน่งไม่สำเร็จ กรุณาลองใหม่')),{enableHighAccuracy:true,maximumAge:5000,timeout:12000});
   });
 }
 export async function punch(uid:string,checkout:boolean,sites:LiveSite[],fieldWorker:boolean,onProgress:(message:string)=>void=()=>{}){
@@ -128,7 +122,8 @@ export async function punch(uid:string,checkout:boolean,sites:LiveSite[],fieldWo
   onProgress('กำลังบันทึกเวลา');
   const result=await runTransaction(db,async tx=>{
     const stateRef=doc(db,'attendanceState',uid);
-    const current=await tx.get(stateRef);
+    const todayRef=doc(db,'attendance',uid,'days',today);
+    const [current,todayRow]=await Promise.all([tx.get(stateRef),checkout?Promise.resolve(null):tx.get(todayRef)]);
     const state=current.data() as State|undefined;
     if(checkout){
       if(!state?.open)throw new Error('ไม่มีรายการเข้างานที่รอตอกออก');
@@ -140,9 +135,8 @@ export async function punch(uid:string,checkout:boolean,sites:LiveSite[],fieldWo
       return {siteId,date:state.date,open:false};
     }else{
       if(state?.open)throw new Error('กรุณาตอกออกจากรายการเดิมก่อน');
-      const recordRef=doc(db,'attendance',uid,'days',today);
-      const old=await tx.get(recordRef);
-      if(old.exists())throw new Error('วันนี้มีรายการตอกบัตรแล้ว');
+      const recordRef=todayRef;
+      if(todayRow?.exists())throw new Error('วันนี้มีรายการตอกบัตรแล้ว');
       tx.set(recordRef,{checkIn:serverTimestamp(),checkOut:null,inPoint:point,inAccuracy:geo.accuracyMeters,inSiteId:siteId});
       tx.set(stateRef,{date:today,open:true});
       return {siteId,date:today,open:true};

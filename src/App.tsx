@@ -138,9 +138,13 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const checkOut=account?(shownRecord?.checkOut?timeFormatter.format(new Date(shownRecord.checkOut)):'--:--'):finished?'17:45':'--:--';
   const elapsed=shownRecord?.checkIn&&shownRecord.checkOut?Math.max(0,Math.floor((Date.parse(shownRecord.checkOut)-Date.parse(shownRecord.checkIn))/60000)):null;
   const workHours=account?(elapsed===null?'--':Math.floor(elapsed/60)+' ชม. '+elapsed%60+' นาที'):finished?'9 ชม. 13 นาที':active?'ตัวอย่าง':'--';
+  const localMinute=new Date(now.getTime()+7*3600000).getUTCHours()*60+new Date(now.getTime()+7*3600000).getUTCMinutes();
+  const checkoutLocked=!!account&&active&&!previousOpenDate&&localMinute>=361&&localMinute<720;
+  const noonRemaining=Math.max(0,Math.ceil((Date.parse(today+'T12:00:00+07:00')-now.getTime())/1000));
+  const checkoutCountdown=[Math.floor(noonRemaining/3600),Math.floor(noonRemaining%3600/60),noonRemaining%60].map(n=>String(n).padStart(2,'0')).join(':');
   const loadingPunch=!!account&&(!live.ready||!sites.ready)&&!live.error&&!sites.error;
-  const cardTitle=punchBusy?(punchStage||'กำลังบันทึกเวลา'):loadingPunch?'กำลังโหลดข้อมูล':finished?'เลิกงานแล้ว':previousOpenDate?'เลิกงาน (ข้ามวัน)':active?'เลิกงาน':'เข้างาน';
-  const statusLabel=account?(live.error||sites.error||(!live.ready||!sites.ready?'กำลังโหลดข้อมูล':finished?'สิ้นสุดการทำงานวันนี้':previousOpenDate?'ค้างจาก '+previousOpenLabel+' · แตะเพื่อแก้ไข':active?'กำลังทำงาน':'ยังไม่ได้เข้างาน')):finished?'สิ้นสุดการทำงานวันนี้ (สาธิต)':active?'กำลังทำงาน (สาธิต)':'ยังไม่ได้เชื่อมข้อมูลการลงเวลา';
+  const cardTitle=punchBusy?(punchStage||'กำลังบันทึกเวลา'):loadingPunch?'กำลังโหลดข้อมูล':checkoutLocked?checkoutCountdown:finished?'เลิกงานแล้ว':previousOpenDate?'เลิกงาน (ข้ามวัน)':active?'เลิกงาน':'เข้างาน';
+  const statusLabel=account?(live.error||sites.error||(!live.ready||!sites.ready?'กำลังโหลดข้อมูล':finished?'สิ้นสุดการทำงานวันนี้':previousOpenDate?'ค้างจาก '+previousOpenLabel+' · แตะเพื่อแก้ไข':checkoutLocked?'เข้างานแล้ว · เลิกงานได้ตั้งแต่ 12:00':active?'กำลังทำงาน':'ยังไม่ได้เข้างาน')):finished?'สิ้นสุดการทำงานวันนี้ (สาธิต)':active?'กำลังทำงาน (สาธิต)':'ยังไม่ได้เชื่อมข้อมูลการลงเวลา';
   const eligibleSites=sites.sites.filter(s=>s.enabled&&(!active||account?.workPattern!=='field'||s.kind==='site'));
   const locationDecision=location.reading?validateCheckIn(location.reading,eligibleSites):null;
   const siteLabel=!account?'สถานที่ตัวอย่าง':sites.error?'โหลดพื้นที่ไม่สำเร็จ':!sites.ready?'กำลังโหลดพื้นที่...':location.error||(!eligibleSites.length?'ยังไม่มีพื้นที่ตอกบัตร':!locationDecision?(location.checking?'กำลังตรวจตำแหน่ง...':'แตะเพื่อตรวจตำแหน่ง'):locationDecision.status==='allowed'?locationDecision.site?.name||'อยู่ในพื้นที่ที่อนุญาต':locationDecision.status==='outside'?'นอกพื้นที่ที่อนุญาต':locationDecision.note);
@@ -206,7 +210,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
 
   useEffect(() => {
     const tick = () => setNow(new Date());
-    const timer = window.setInterval(tick, 15_000);
+    const timer = window.setInterval(tick, checkoutLocked?1000:15000);
     document.addEventListener('visibilitychange', tick);
     window.addEventListener('focus', tick);
     return () => {
@@ -214,7 +218,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
       document.removeEventListener('visibilitychange', tick);
       window.removeEventListener('focus', tick);
     };
-  }, []);
+  }, [checkoutLocked]);
 
   useEffect(() => {
     // Pixel-art sky colors belong only to Home.
@@ -292,6 +296,11 @@ function App({ account }: { account?: LiveAccount } = {}) {
     if(punchLock.current)return;
     if(live.error||sites.error||!live.ready||!sites.ready||!authUser){openInfo('ยังไม่พร้อมตอกบัตร',live.error||sites.error||'กรุณารอโหลดข้อมูล');return;}
     if(finished){openInfo('เลิกงานแล้ว','วันนี้บันทึกเวลาเรียบร้อยแล้ว');return;}
+    if(checkoutLocked){openInfo('ยังไม่ถึงเวลาเลิกงาน','สามารถกดเลิกงานได้ตั้งแต่ 12:00 น.');return;}
+    if(active&&!confirmedPrevious&&!previousOpenDate){
+      setDialog({title:'ยืนยันการเลิกงาน',description:'คุณต้องการบันทึกเวลาเลิกงานใช่ไหม',actionLabel:'ยืนยันเลิกงาน',action:()=>{setDialog(null);void openClockInfo(true);}});
+      return;
+    }
     if(previousOpenDate&&!confirmedPrevious){
       setDialog({title:'ยังมีรายการเข้างานค้าง',description:'รายการวันที่ '+previousOpenLabel+' ยังไม่มีเวลาออก หากลืมตอกออก ให้กรอกเวลาจริงในประวัติการทำงาน หากยังทำงานต่อเนื่องจริงจึงกดยืนยันเลิกงาน',actionLabel:'ยืนยันเลิกงานตอนนี้',action:()=>{setDialog(null);void openClockInfo(true);}});
       return;
@@ -300,7 +309,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
     try{
       const result=await punch(authUser.uid,active,sites.sites,account.workPattern==='field',setPunchStage);
       setPunchStage('กำลังอัปเดตข้อมูล');
-      await live.confirmPunch(result);
+      live.confirmPunch(result);
       setNow(new Date());
       openInfo(result.open?'บันทึกเวลาเข้าสำเร็จ':'บันทึกเวลาเลิกงานสำเร็จ',sites.sites.find(s=>s.id===result.siteId)?.name??'บันทึกแล้ว');
     }catch(e){openInfo('ไม่สามารถบันทึกเวลาได้',e instanceof Error?e.message:'กรุณาลองใหม่');}
@@ -370,7 +379,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
               <ChevronRight size={17} aria-hidden="true"/>
             </button>
             <button type="button" className={'v1-main-action v1-main-action--'+state}
-              onClick={()=>void openClockInfo()} disabled={punchBusy||loadingPunch||finished}
+              onClick={()=>void openClockInfo()} disabled={punchBusy||loadingPunch||finished||checkoutLocked||dialog!==null}
               aria-busy={punchBusy||loadingPunch} aria-label={cardTitle}>
               {cardTitle}{(punchBusy||loadingPunch)&&<LoaderCircle className="attendance-card__spinner" size={22} strokeWidth={2.5} aria-hidden="true"/>}
             </button>

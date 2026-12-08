@@ -13,16 +13,31 @@ function limited<T>(promise:Promise<T>,ms:number,label:string):Promise<T>{
     promise.then(v=>{window.clearTimeout(timer);resolve(v);},e=>{window.clearTimeout(timer);reject(new Error(label+' — '+(e instanceof Error?e.message:String(e))));});
   });
 }
+let vapidCache:string|undefined;
 async function preparePushWorker(progress:(message:string)=>void=()=>{}){
-  progress('กำลังอ่าน Web Push Key...');
-  const config=(await limited(getDocFromServer(doc(db,'appConfig','push')),8000,'อ่าน Web Push Key ไม่สำเร็จ')).data();
-  const vapidKey=config?.vapidKey;
-  if(typeof vapidKey!=='string'||vapidKey.length<40)throw new Error('ระบบยังไม่ได้ตั้งค่า Web Push Key');
   const sw=new URL(import.meta.env.BASE_URL+'firebase-messaging-sw.js',location.origin);
   for(const [k,v] of Object.entries(firebaseApp.options))if(typeof v==='string')sw.searchParams.set(k,v);
-  progress('กำลังเปิดระบบรับแจ้งเตือนบนอุปกรณ์...');
-  const registration=await limited(navigator.serviceWorker.register(sw.href,{scope:import.meta.env.BASE_URL,updateViaCache:'none'}),12000,'ติดตั้ง Service Worker ไม่สำเร็จ');
-  if(!registration.active)await limited(navigator.serviceWorker.ready,10000,'Service Worker ยังไม่พร้อม');
+  const scope=new URL(import.meta.env.BASE_URL,location.origin).href;
+  progress('กำลังเตรียมระบบแจ้งเตือน...');
+  const readKey=async()=>{
+    if(vapidCache)return vapidCache;
+    const config=(await limited(getDocFromServer(doc(db,'appConfig','push')),8000,'อ่าน Web Push Key ไม่สำเร็จ')).data();
+    const value=config?.vapidKey;
+    if(typeof value!=='string'||value.length<40)throw new Error('ระบบยังไม่ได้ตั้งค่า Web Push Key');
+    vapidCache=value;return value;
+  };
+  const prepareWorker=async()=>{
+    const existing=await navigator.serviceWorker.getRegistration(scope);
+    if(existing?.scope===scope&&existing.active?.scriptURL===sw.href)return existing;
+    const registration=await limited(navigator.serviceWorker.register(sw.href,{scope:import.meta.env.BASE_URL,updateViaCache:'none'}),12000,'ติดตั้ง Service Worker ไม่สำเร็จ');
+    if(!registration.active){
+      const ready=await limited(navigator.serviceWorker.ready,10000,'Service Worker ยังไม่พร้อม');
+      if(ready.scope!==scope)throw new Error('Service Worker ไม่ตรงกับแอป');
+      return ready;
+    }
+    return registration;
+  };
+  const [vapidKey,registration]=await Promise.all([readKey(),prepareWorker()]);
   return {registration,vapidKey};
 }
 export async function enableEmployeePush(uid:string,ask=true,progress:(message:string)=>void=()=>{}){
@@ -77,8 +92,6 @@ export async function testEmployeePush(){
   receiptListeners.add(receive);
   let timer:number|undefined;
   try{
-    const registration=await navigator.serviceWorker.getRegistration(new URL(import.meta.env.BASE_URL,location.origin).href);
-    if(registration)await limited(registration.update(),8000,'ตรวจเวอร์ชันระบบแจ้งเตือน').catch(()=>{});
     const result=(await httpsCallable<unknown,{sent:number;devices?:number;errors?:string[]}>(functions,'testEmployeePush',{timeout:20000})({})).data;
     if(!result.sent)return {...result,received:false,displayed:false};
     const actual=await Promise.race([receipt,new Promise<null>(resolve=>{timer=window.setTimeout(()=>resolve(null),15000);})]);
@@ -112,4 +125,9 @@ export async function listenEmployeePush(callback:(title:string,body:string)=>vo
     });
   }catch{/* Custom worker receipts remain available. */}
   return ()=>{navigator.serviceWorker?.removeEventListener('message',onWorker);stop();};
+}
+
+export async function resetDevTestData(uid:string){
+  if(auth.currentUser?.uid!==uid)throw new Error('กรุณาเข้าสู่ระบบใหม่');
+  return (await httpsCallable<{confirm:string},{attendance:number;leaves:number;attachmentErrors:number}>(functions,'resetDevTestData',{timeout:60000})({confirm:'RESET_MY_TEST_DATA'})).data;
 }
