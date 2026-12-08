@@ -130,29 +130,39 @@ exports.employeeAttendanceReminders=onSchedule({region,schedule:"*/5 * * * *",ti
   }
 });
 
-// Explicit self-reset for a Dev test account only; shared and identity data are untouched.
+// Dev-only destructive test reset. No arbitrary collection names or target UIDs.
 exports.resetDevTestData=onCall({region,timeoutSeconds:60},async request=>{
   const uid=await employee(request);
-  if(request.data?.confirm!=="RESET_MY_TEST_DATA")throw new HttpsError("invalid-argument","กรุณายืนยันการล้างข้อมูล");
+  const scope=request.data?.scope??"self";
+  const expected=scope==="all"?"RESET ALL":scope==="self"?"RESET_MY_TEST_DATA":null;
+  if(!expected||request.data?.confirm!==expected)throw new HttpsError("invalid-argument","กรุณายืนยันขอบเขตการล้างข้อมูล");
+  const all=scope==="all";
   const cleared=await db.runTransaction(async tx=>{
     const profile=await tx.get(db.doc("users/"+uid));
     if(profile.data()?.active!==true||profile.data()?.role!=="dev")throw new HttpsError("permission-denied","เฉพาะ Dev เท่านั้น");
-    const [days,leaves,state]=await Promise.all([
-      tx.get(db.collection("attendance/"+uid+"/days").limit(451)),
-      tx.get(db.collection("leaveRequests").where("employeeId","==",uid).limit(451)),
-      tx.get(db.doc("attendanceState/"+uid))
+    const [days,leaves,states,assignments,roots,tests]=await Promise.all([
+      tx.get((all?db.collectionGroup("days"):db.collection("attendance/"+uid+"/days")).limit(451)),
+      tx.get((all?db.collection("leaveRequests"):db.collection("leaveRequests").where("employeeId","==",uid)).limit(451)),
+      tx.get(all?db.collection("attendanceState").limit(451):db.doc("attendanceState/"+uid)),
+      all?tx.get(db.collection("assignments").limit(451)):Promise.resolve(null),
+      all?tx.get(db.collection("attendance").limit(451)):Promise.resolve(null),
+      all?tx.get(db.collection("employeePushTest").limit(451)):Promise.resolve(null)
     ]);
-    if(days.size+leaves.size+1>450)throw new HttpsError("failed-precondition","ข้อมูลมากเกินขอบเขตทดสอบ กรุณาติดต่อผู้ดูแลระบบ");
-    for(const row of days.docs)tx.delete(row.ref);
-    for(const row of leaves.docs)tx.delete(row.ref);
-    if(state.exists)tx.delete(state.ref);
-    return {attendance:days.size,leaves:leaves.size,attachments:leaves.docs.filter(row=>typeof row.data().attachmentName==="string").map(row=>row.id)};
+    if(days.docs.some(row=>!/^attendance\/[^/]+\/days\/[^/]+$/.test(row.ref.path)))throw new HttpsError("failed-precondition","พบโครงสร้างข้อมูลนอกขอบเขต กรุณาติดต่อผู้ดูแลระบบ");
+    const stateRows=all?states.docs:states.exists?[states]:[];
+    const rows=[...days.docs,...leaves.docs,...stateRows,...(assignments?.docs??[]),...(roots?.docs??[]),...(tests?.docs??[])];
+    if(rows.length>450)throw new HttpsError("failed-precondition","ข้อมูลเกิน 450 รายการ ระบบยังไม่ได้ลบข้อมูลใด กรุณาให้ผู้ดูแลสำรองข้อมูลและล้างผ่าน Console");
+    for(const row of rows)tx.delete(row.ref);
+    return {attendance:days.size,leaves:leaves.size,states:stateRows.length,assignments:assignments?.size??0,tests:tests?.size??0,attachments:leaves.docs.filter(row=>typeof row.data().attachmentName==="string"&&typeof row.data().employeeId==="string").map(row=>({uid:row.data().employeeId,id:row.id}))};
   });
   const bucket=getStorage().bucket("attendance-app-v2-b0133.firebasestorage.app");
   let attachmentErrors=0;
-  for(const id of cleared.attachments){
-    try{await bucket.file("leaveAttachments/"+uid+"/"+id+"/document").delete({ignoreNotFound:true});}
-    catch(e){attachmentErrors++;console.warn("Dev reset attachment cleanup failed",e.code||"unknown");}
+  // Firestore deletion is atomic; attachment cleanup is separately reported.
+  for(let offset=0;offset<cleared.attachments.length;offset+=10){
+    await Promise.all(cleared.attachments.slice(offset,offset+10).map(async ({uid:owner,id})=>{
+      try{await bucket.file("leaveAttachments/"+owner+"/"+id+"/document").delete({ignoreNotFound:true});}
+      catch(e){attachmentErrors++;console.warn("Dev reset attachment cleanup failed",e.code||"unknown");}
+    }));
   }
-  return {attendance:cleared.attendance,leaves:cleared.leaves,attachmentErrors};
+  return {attendance:cleared.attendance,leaves:cleared.leaves,states:cleared.states,assignments:cleared.assignments,tests:cleared.tests,attachmentErrors};
 });

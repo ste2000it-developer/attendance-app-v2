@@ -127,7 +127,7 @@ export async function listenEmployeePush(callback:(title:string,body:string)=>vo
   return ()=>{navigator.serviceWorker?.removeEventListener('message',onWorker);stop();};
 }
 
-export async function resetDevTestData(uid:string){
+export async function resetDevTestData(uid:string,scope:'self'|'all',confirmation:string){
   if(auth.currentUser?.uid!==uid)throw new Error('กรุณาเข้าสู่ระบบใหม่');
-  return (await httpsCallable<{confirm:string},{attendance:number;leaves:number;attachmentErrors:number}>(functions,'resetDevTestData',{timeout:60000})({confirm:'RESET_MY_TEST_DATA'})).data;
+  return (await httpsCallable<{scope:'self'|'all';confirm:string},{attendance:number;leaves:number;states:number;assignments:number;tests:number;attachmentErrors:number}>(functions,'resetDevTestData',{timeout:65000})({scope,confirm:scope==='all'?confirmation:'RESET_MY_TEST_DATA'})).data;
 }
