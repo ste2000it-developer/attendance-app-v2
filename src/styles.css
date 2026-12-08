@@ -1052,3 +1052,67 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .app-shell[data-period="night"] .app-dialog--confirm .dialog-icon{background:#29455f;color:#b0c9ff}
 .app-shell[data-period="night"] .dialog-confirm-actions .dialog-secondary{background:#29455f;border-color:#496078;color:#e8f2fa}
 @media(max-width:355px){.app-shell .app-dialog--confirm{padding:20px 14px 16px}.dialog-confirm-actions{gap:8px}.app-shell .dialog-confirm-actions button{font-size:14px}}
+
+/* Final employee UI consistency pass. Keep the approved clock and home layout. */
+.app-shell .status-strip span:nth-child(2){min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:400}
+.app-shell .v1-main-action{min-width:0;line-height:1.3;overflow-wrap:anywhere}
+.app-shell .v1-main-action svg,.app-shell .v1-location-row>svg{flex:none}
+.app-shell .work-today-card__content,.app-shell .profile-details__row>*,.app-shell .history-heading>div{min-width:0}
+.app-shell .work-today-card__content>span,.app-shell .leave-request__main small,.app-shell .profile-shortcut__body small{overflow-wrap:anywhere}
+.app-shell .bottom-nav__item{min-width:0}
+.app-shell .dialog-backdrop{z-index:110;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.app-shell .app-dialog{min-width:0;max-height:calc(100dvh - max(16px,env(safe-area-inset-top,0px)) - max(16px,env(safe-area-inset-bottom,0px)));overflow-wrap:anywhere;overscroll-behavior:contain}
+.app-shell .dialog-icon{background:#eaf0fa;color:var(--employee-primary)}
+.app-shell .app-dialog h2{font-weight:600}
+.app-shell .dialog-primary{background:var(--employee-primary);color:#fff;font-weight:500}
+.app-shell[data-period=night] .dialog-icon{background:#29455f;color:#b0c9ff}
+.app-shell[data-period=night] .dialog-primary{background:var(--employee-primary);color:#fff}
+.app-shell .theme-options button.is-selected,.app-shell .state-options button.is-selected{background:#eaf0fa;color:var(--employee-primary);border-color:var(--employee-primary)}
+.app-shell .state-options button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.app-shell .calendar-day-popup{--cal-work:#eab308;--cal-ink:#20242c}
+.app-shell[data-period=night] .calendar-day-popup{--cal-ink:#f0f6ff;--cal-work:#facc15}
+.app-shell .calendar-event__heading strong,.app-shell .calendar-event__meta span,.app-shell .calendar-event__note,.app-shell .calendar-agenda__content strong,.app-shell .calendar-agenda__content span{min-width:0;overflow-wrap:anywhere}
+.app-shell .calendar-popup .calendar-heading h1{overflow-wrap:anywhere}
+.app-shell :is(.history-popup,.calendar-day-popup,.leave-modal,.leave-picker,.leave-type-sheet,.leave-confirm-sheet){max-height:min(91dvh,calc(100dvh - env(safe-area-inset-top,0px) - 8px));overscroll-behavior:contain;overflow-x:hidden}
+.app-shell .leave-type-overlay--popup .leave-type-sheet--popup{max-height:min(88dvh,calc(100dvh - env(safe-area-inset-top,0px) - 8px))}
+.app-shell :is(.history-popup__heading,.calendar-day-popup__heading,.leave-modal__head,.leave-picker__head)>div{min-width:0;overflow-wrap:anywhere}
+.app-shell :is(.history-popup__close,.calendar-day-popup__close,.leave-modal__close,.leave-picker__close){flex:none}
+.app-shell .leave-confirm__actions{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.app-shell .leave-confirm__actions button{width:100%;min-width:0;margin:0;min-height:48px;line-height:1.4}
+.app-shell .leave-confirm__summary strong{font-size:14px;font-weight:500}
+.app-shell .leave-simple-reason{font-family:inherit;font-size:16px}
+.app-shell .leave-simple-date strong{overflow-wrap:anywhere;min-width:0}
+.app-shell .leave-simple-date span{padding-inline-end:17px}
+.app-shell .leave-request__arrow{flex:none}
+.app-shell .history-edit-preview__actions button{flex:1 1 125px;min-width:0;white-space:normal}
+.app-shell .history-edit-preview__form input[type=time]{min-width:0;font-size:16px}
+.app-shell .history-popup__times>div{min-width:0}
+.app-shell .history-popup__times strong{font-variant-numeric:tabular-nums}
+.app-shell[data-view=profile] .profile-heading__back{color:var(--employee-primary);background:#fff;border-color:#e1e5ed}
+.app-shell .profile-details__row strong{max-width:65%;overflow-wrap:anywhere}
+.app-shell .profile-google-auth__button{line-height:1.45;white-space:normal}
+.dev-sites-sheet,.attendance-picker-sheet{max-height:min(91dvh,calc(100dvh - env(safe-area-inset-top,0px) - 8px));overflow-wrap:anywhere}
+.dev-sites-sheet__inner{max-height:min(91dvh,calc(100dvh - env(safe-area-inset-top,0px) - 8px))}
+.dev-sites-sheet__heading>div{min-width:0}
+.dev-sites-sheet .attendance-picker-trigger{font-size:16px;font-weight:400;border-color:#e1e5ed;border-radius:12px}
+:root[data-view=home] .app-update-sheet{background:#fff;color:#20242c;color-scheme:light}
+:root[data-view=home] .app-update-sheet .app-update-sheet__body p{color:#67717f}
+:root[data-view=home] .app-update-sheet .app-update-sheet__icon,:root[data-view=home] .app-update-sheet .app-update-sheet__later{background:#eaf0fa;color:var(--employee-primary)}
+@supports selector(:has(*)){
+  .app-shell:has(:is(.calendar-popup-overlay,.calendar-day-overlay,.leave-modal-overlay,.leave-picker-overlay,.leave-type-overlay,.leave-confirm-overlay,.history-popup-overlay,.dialog-backdrop)) .app-scroll{overflow-y:hidden;overscroll-behavior:none}
+  .app-shell:has(:is(.calendar-popup-overlay,.calendar-day-overlay,.leave-modal-overlay,.leave-picker-overlay,.leave-type-overlay,.leave-confirm-overlay,.history-popup-overlay,.dialog-backdrop)) .bottom-nav{pointer-events:none}
+  body:has(:is(.dev-sites-sheet[open],.attendance-picker-sheet[open])) .app-scroll{overflow:hidden;overscroll-behavior:none}
+  .app-shell:has(:is(.leave-picker-overlay,.leave-type-overlay,.leave-confirm-overlay)) .leave-modal{overflow-y:hidden}
+}
+@media(max-width:355px){
+  .app-shell .leave-request{gap:7px;padding:10px 8px}
+  .app-shell .leave-request__icon{width:36px;height:36px;flex-basis:36px}
+  .app-shell .leave-request__main strong{font-size:14px}
+  .app-shell .leave-status{padding:5px 6px}
+  .app-shell .profile-details__row strong{font-size:14px}
+  .app-shell .bottom-nav__item span{font-size:12px}
+}
+@media(max-height:680px) and (max-width:539px){
+  .app-shell[data-view=home] .status-strip{margin-top:7px;min-height:40px;padding-block:6px}
+  .app-shell[data-view=home] .preview-notice{display:none}
+}

@@ -419,3 +419,15 @@
 }
 .history-edit-preview__form button:disabled { opacity:.5; }
 .history-edit-preview__feedback { color:#08766e; font-size:12px; line-height:1.5; font-weight:750; }
+
+/* History details use the same slide gesture as Calendar/Leave. */
+.history-popup-overlay{animation:history-backdrop-in 220ms ease-out backwards}
+.history-popup{animation:history-sheet-in 335ms cubic-bezier(.19,.85,.24,1) backwards}
+.history-popup-overlay.is-closing{animation:history-backdrop-out 280ms ease-in forwards}
+.history-popup-overlay.is-closing .history-popup{animation:history-sheet-out 280ms cubic-bezier(.4,0,.95,.65) forwards}
+.history-popup__handle,.history-popup__heading[data-sheet-drag]{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+@keyframes history-sheet-in{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes history-sheet-out{from{transform:translateY(var(--calendar-drag-start,0px))}to{transform:translateY(100%)}}
+@keyframes history-backdrop-in{from{opacity:0}to{opacity:1}}
+@keyframes history-backdrop-out{from{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.history-popup-overlay,.history-popup,.history-popup-overlay.is-closing,.history-popup-overlay.is-closing .history-popup{animation:none}}

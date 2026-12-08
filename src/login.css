@@ -42,3 +42,9 @@
 @media (prefers-reduced-motion: reduce) { .login-spinner { animation: none; } }
 :root[data-employee-rotation="landscape"] .login-screen { display: none; }
 :root[data-employee-rotation="recovering"] .login-screen { visibility: hidden; pointer-events: none; }
+
+/* Preserve a usable login on small screens and with larger text. */
+.login-screen{height:100dvh;min-height:0;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain}
+.login-inner{flex:0 1 400px;min-height:min-content;margin:auto 0}
+.login-google{white-space:normal;overflow-wrap:anywhere}
+@media(max-height:650px){.login-inner{gap:20px}.login-brand{padding:14px 0}.login-brand h1{font-size:30px}.login-actions{padding-bottom:0}}

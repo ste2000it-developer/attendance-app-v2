@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import './history.css';
+import { useSheetSwipe } from './useSheetSwipe';
 import type { LiveAccount } from './liveAccount';
 import { saveBackfill } from './liveAttendance';
 import { bangkokInstant, fillEmptyPunch, type AttendanceRecord } from './domain/attendanceRules';
@@ -99,6 +100,10 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
   const [editError, setEditError] = useState('');
   const [saving,setSaving]=useState(false);
   const saveLock=useRef(false);
+  const [dayClosing,setDayClosing]=useState(false);
+  const closeDay=()=>{if(!saveLock.current)setDayClosing(true);};
+  const swipe=useSheetSwipe(closeDay,dayClosing||saving);
+  useEffect(()=>{if(!dayClosing)return;const timer=window.setTimeout(()=>{setSelectedDay(null);setDayClosing(false);},window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:280);return()=>window.clearTimeout(timer);},[dayClosing]);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -166,13 +171,19 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
   useEffect(() => {
     if (selectedDay === null) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!saveLock.current&&event.key === 'Escape') setSelectedDay(null);
+      if (!saveLock.current&&event.key === 'Escape'){event.preventDefault();closeDay();return;}
+      if(event.key!=='Tab')return;
+      const panel=closeButtonRef.current?.closest('.history-popup');
+      const controls=Array.from(panel?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),[tabindex="0"]')??[]).filter(el=>el.getClientRects().length>0);
+      if(!controls.length)return;
+      const first=controls[0],last=controls[controls.length-1];
+      if(!panel?.contains(document.activeElement)||(event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last)){event.preventDefault();(event.shiftKey?last:first).focus({preventScroll:true});}
     };
     document.addEventListener('keydown', onKeyDown);
-    closeButtonRef.current?.focus();
+    closeButtonRef.current?.focus({preventScroll:true});
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      previousFocusRef.current?.focus();
+      previousFocusRef.current?.focus({preventScroll:true});
     };
   }, [selectedDay]);
 
@@ -298,9 +309,9 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
 
       {selectedDay !== null && (
         <div
-          className="history-popup-overlay"
+          className={'history-popup-overlay'+(dayClosing?' is-closing':'')}
           onMouseDown={(event) => {
-            if (!saveLock.current&&event.target === event.currentTarget) setSelectedDay(null);
+            if (!saveLock.current&&event.target === event.currentTarget) closeDay();
           }}
         >
           <section
@@ -309,9 +320,10 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
             aria-modal="true"
             aria-labelledby="history-popup-title"
             aria-describedby="history-popup-description"
+            {...swipe}
           >
-            <div className="history-popup__handle" aria-hidden="true" />
-            <div className="history-popup__heading">
+            <div className="history-popup__handle" data-sheet-drag aria-hidden="true" />
+            <div className="history-popup__heading" data-sheet-drag>
               <div>
                 <h2 id="history-popup-title">
                   {thaiFullDate.format(new Date(Date.UTC(year, month, selectedDay)))}
@@ -323,7 +335,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
                 type="button"
                 ref={closeButtonRef}
                 aria-label="ปิดรายละเอียด"
-                disabled={saving} onClick={() => setSelectedDay(null)}
+                disabled={saving||dayClosing} onClick={closeDay}
               >
                 <X size={21} />
               </button>
@@ -377,7 +389,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
               </div>
             )}
             {editError && <p className="history-edit-preview__feedback" role="status">{editError}</p>}
-            <button className="history-popup__done" type="button" disabled={saving} onClick={() => setSelectedDay(null)}>
+            <button className="history-popup__done" type="button" disabled={saving||dayClosing} onClick={closeDay}>
               ปิดรายละเอียด
             </button>
           </section>

@@ -23,3 +23,11 @@
 .attendance-date-options button{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;text-align:left;min-height:42px}
 .attendance-date-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 .attendance-picker-sheet .attendance-date-actions button{min-height:46px;width:100%;margin:0;font-weight:700}
+
+:root:is([data-view=home],[data-view=profile],[data-view=history],[data-view=leave]) .attendance-picker-sheet,body:has(.live-register) .attendance-picker-sheet{font-family:'Kanit','Noto Sans Thai',system-ui,sans-serif}
+:root:is([data-view=home],[data-view=profile],[data-view=history],[data-view=leave]) .attendance-picker-sheet button:is([aria-pressed=true],.is-selected,[aria-expanded=true]),body:has(.live-register) .attendance-picker-sheet button:is([aria-pressed=true],.is-selected,[aria-expanded=true]){background:#eaf0fa;color:var(--employee-primary);border-color:#b4c8ef}
+.attendance-picker-trigger span,.attendance-picker-option span{min-width:0;overflow-wrap:anywhere}
+.attendance-picker-option svg{flex:none}
+.attendance-date-part{min-width:0}
+.attendance-date-dropdown{min-width:0}
+@media(max-width:355px){.attendance-picker-inner{padding-inline:12px}.attendance-date-parts{gap:6px}.attendance-picker-sheet .attendance-date-dropdown{padding-inline:7px;font-size:16px}}

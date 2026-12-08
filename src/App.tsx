@@ -242,14 +242,22 @@ function App({ account }: { account?: LiveAccount } = {}) {
   useEffect(() => {
     if (!dialog) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeRef.current?.focus();
+    closeRef.current?.focus({preventScroll:true});
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setDialog(null);
+      if (event.key === 'Escape') {event.preventDefault();setDialog(null);return;}
+      if(event.key!=='Tab')return;
+      const panel=closeRef.current?.closest('.app-dialog');
+      const controls=Array.from(panel?.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),[tabindex="0"]')??[]).filter(el=>el.getClientRects().length>0);
+      if(!controls.length)return;
+      const first=controls[0],last=controls[controls.length-1];
+      if(!panel?.contains(document.activeElement)||(event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last)){
+        event.preventDefault();(event.shiftKey?last:first).focus({preventScroll:true});
+      }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      previousFocus?.focus();
+      previousFocus?.focus({preventScroll:true});
     };
   }, [dialog]);
 
@@ -322,7 +330,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
       {/* Remount the fixed color source when theme OR screen changes so iOS
           resamples it without changing the hero or safe-area layout. */}
       <div key={period + '-' + activeTab + (calendarOpen ? '-dimmed' : '')} className="status-bar-tint" aria-hidden="true" />
-      <div className="app-scroll" ref={scrollRef}>
+      <div className="app-scroll" ref={scrollRef} inert={dialog!==null||calendarOpen?true:undefined}>
         {activeTab === 'home' ? (
           <>
         <section className="hero v1-home-header" aria-label="เมนูหน้าหลัก">
@@ -440,7 +448,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
         )}
       </div>
 
-      <nav className="bottom-nav" aria-label="เมนูหลัก">
+      <nav className="bottom-nav" aria-label="เมนูหลัก" inert={dialog!==null||calendarOpen?true:undefined}>
         {navigation.map(({ key, label, Icon }) => (
           <button
             key={key}

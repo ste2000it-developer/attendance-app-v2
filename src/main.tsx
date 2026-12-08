@@ -13,7 +13,7 @@ const showEmployeePreview = previewParams.get('employee-preview') === '1';
 // adding a fixed delay after the application has loaded.
 const MIN_SPLASH_MS = 1800;
 function installPressFeedback(){
-  const selector='.app-shell button,.login-screen button,.live-register button,.app-update-sheet button,.dev-sites-sheet button';
+  const selector='.app-shell button,.login-screen button,.live-register button,.app-update-sheet button,.dev-sites-sheet button,.attendance-picker-sheet button';
   const pressed=new Map<number,{el:HTMLElement;at:number}>();
   const timers=new Map<HTMLElement,number>();
   const down=(event:PointerEvent)=>{
