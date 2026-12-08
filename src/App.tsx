@@ -112,6 +112,14 @@ function App({ account }: { account?: LiveAccount } = {}) {
     if (calendarOpen && !calendarClosing) setCalendarClosing(true);
   };
   const calendarSwipe = useSheetSwipe(closeCalendar, calendarClosing);
+  // React 18 does not reliably forward a boolean inert attribute.
+  // Apply it to the actual DOM nodes, leaving the dialogs interactive.
+  useLayoutEffect(()=>{
+    const nodes=[scrollRef.current,shellRef.current?.querySelector('.bottom-nav')];
+    for(const node of nodes)node?.toggleAttribute('inert',dialog!==null||calendarOpen);
+    return()=>{for(const node of nodes)node?.removeAttribute('inert');};
+  },[dialog,calendarOpen]);
+
 
   useEffect(() => {
     if (!calendarClosing) return;
@@ -330,7 +338,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
       {/* Remount the fixed color source when theme OR screen changes so iOS
           resamples it without changing the hero or safe-area layout. */}
       <div key={period + '-' + activeTab + (calendarOpen ? '-dimmed' : '')} className="status-bar-tint" aria-hidden="true" />
-      <div className="app-scroll" ref={scrollRef} inert={dialog!==null||calendarOpen?true:undefined}>
+      <div className="app-scroll" ref={scrollRef}>
         {activeTab === 'home' ? (
           <>
         <section className="hero v1-home-header" aria-label="เมนูหน้าหลัก">
@@ -448,7 +456,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
         )}
       </div>
 
-      <nav className="bottom-nav" aria-label="เมนูหลัก" inert={dialog!==null||calendarOpen?true:undefined}>
+      <nav className="bottom-nav" aria-label="เมนูหลัก">
         {navigation.map(({ key, label, Icon }) => (
           <button
             key={key}
