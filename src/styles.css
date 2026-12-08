@@ -1039,3 +1039,16 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
   .app-shell :is(.history-heading,.leave-heading,.profile-heading) h1 { font-size:20px; }
   .app-shell :is(.history-heading,.leave-heading,.profile-heading) { gap:9px; }
 }
+
+/* Checkout confirmation: independent actions, centered content, no redundant close icon. */
+.app-shell .app-dialog--confirm{width:min(100%,380px);padding:24px 20px 20px;text-align:center;border-radius:24px;overflow-wrap:anywhere}
+.app-shell .app-dialog--confirm .dialog-icon{margin:0 auto 14px;background:#eaf0fa;color:var(--employee-primary);width:56px;height:56px;border-radius:18px}
+.app-shell .app-dialog--confirm h2{font-size:22px;font-weight:600;line-height:1.4;margin-bottom:8px}
+.app-shell .app-dialog--confirm .dialog-description{font-size:15px;line-height:1.6;margin:0 0 22px}
+.dialog-confirm-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:10px;align-items:stretch}
+.app-shell .dialog-confirm-actions button{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:50px;padding:10px 7px;border-radius:13px;font-size:15px;font-weight:500;line-height:1.4;white-space:normal}
+.app-shell .dialog-confirm-actions .dialog-secondary{background:#f3f5f8;color:#536171;border:1px solid #e1e5ed}
+.app-shell .dialog-confirm-actions .dialog-primary{background:var(--employee-primary);color:#fff;border:1px solid var(--employee-primary)}
+.app-shell[data-period="night"] .app-dialog--confirm .dialog-icon{background:#29455f;color:#b0c9ff}
+.app-shell[data-period="night"] .dialog-confirm-actions .dialog-secondary{background:#29455f;border-color:#496078;color:#e8f2fa}
+@media(max-width:355px){.app-shell .app-dialog--confirm{padding:20px 14px 16px}.dialog-confirm-actions{gap:8px}.app-shell .dialog-confirm-actions button{font-size:14px}}

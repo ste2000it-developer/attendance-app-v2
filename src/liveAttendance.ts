@@ -1,13 +1,13 @@
 import { collection, doc, documentId, GeoPoint, onSnapshot, query, runTransaction, serverTimestamp, Timestamp, where } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import { db } from './liveAccount';
-import { bangkokInstant, toThaiDate, validateCheckIn, type BackfillField, type GeoReading, type Worksite, type AttendanceRecord } from './domain/attendanceRules';
+import { bangkokInstant, toThaiDate, validateCheckIn, validateCheckOut, type BackfillField, type GeoReading, type Worksite, type AttendanceRecord } from './domain/attendanceRules';
 
 export type LiveSite=Worksite & {kind:'office'|'site'};
 type SiteData={name:string;point:GeoPoint;radiusMeters:number;enabled:boolean;kind:'office'|'site'};
-type PunchData={checkIn:Timestamp|null;checkOut:Timestamp|null;inSiteId?:string;outSiteId?:string;manualIn?:boolean;manualOut?:boolean;hrReviewed?:boolean;lateExemptionReason?:string};
+type PunchData={checkIn:Timestamp|null;checkOut:Timestamp|null;inSiteId?:string;outSiteId?:string|null;manualIn?:boolean;manualOut?:boolean;hrReviewed?:boolean;lateExemptionReason?:string};
 type State={date:string;open:boolean};
-export type CommittedPunch={siteId:string;date:string;open:boolean};
+export type CommittedPunch={siteId:string|null;date:string;open:boolean};
 function decodeRecord(uid:string,date:string,v:PunchData):AttendanceRecord|null{
   if(!v.checkIn?.toDate&&!v.checkOut?.toDate)return null;
   return {id:date,employeeId:uid,date,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId,manualIn:v.manualIn===true,manualOut:v.manualOut===true,hrReviewed:v.hrReviewed===true,lateExemptionReason:v.lateExemptionReason};
@@ -117,16 +117,20 @@ export function readLocation():Promise<GeoReading>{
     navigator.geolocation.getCurrentPosition(p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracyMeters:p.coords.accuracy}),e=>reject(new Error(e.code===1?'กรุณาอนุญาตตำแหน่งในเบราว์เซอร์':'ตรวจตำแหน่งไม่สำเร็จ กรุณาลองใหม่')),{enableHighAccuracy:true,maximumAge:5000,timeout:12000});
   });
 }
-export async function punch(uid:string,checkout:boolean,sites:LiveSite[],fieldWorker:boolean,onProgress:(message:string)=>void=()=>{}){
-  const eligible=sites.filter(s=>s.enabled&&(!checkout||!fieldWorker||s.kind==='site'));
-  if(!eligible.length)throw new Error('ยังไม่มีพื้นที่ตอกบัตรที่เปิดใช้งาน กรุณาติดต่อแอดมิน');
+export async function punch(uid:string,checkout:boolean,sites:LiveSite[],_fieldWorker:boolean,onProgress:(message:string)=>void=()=>{}){
+  const eligible=sites.filter(s=>s.enabled);
+  if(!checkout&&!eligible.length)throw new Error('ยังไม่มีพื้นที่ตอกบัตรที่เปิดใช้งาน กรุณาติดต่อแอดมิน');
   const cached=foregroundFix;
   const age=cached?Date.now()-cached.at:Infinity;
-  const usable=cached&&document.visibilityState==='visible'&&age>=0&&age<=5000&&validateCheckIn(cached.reading,eligible).status==='allowed';
+  const usable=cached&&document.visibilityState==='visible'&&age>=0&&age<=5000&&(checkout?validateCheckOut(cached.reading).allowed:validateCheckIn(cached.reading,eligible).status==='allowed');
   const geo=usable?cached.reading:await readLocation();
   const decision=validateCheckIn(geo,eligible);
-  if(decision.status!=='allowed'||!decision.site)throw new Error(decision.note);
-  const siteId=decision.site.id;
+  if(checkout){
+    const result=validateCheckOut(geo);
+    if(!result.allowed)throw new Error(result.note);
+  }else if(decision.status!=='allowed'||!decision.site)throw new Error(decision.note);
+  // A site is optional on checkout. Coordinates are always recorded.
+  const siteId=decision.status==='allowed'?decision.site?.id??null:null;
   const point=new GeoPoint(geo.latitude,geo.longitude);
   const today=toThaiDate(new Date());
   onProgress('กำลังบันทึกเวลา');
@@ -144,6 +148,7 @@ export async function punch(uid:string,checkout:boolean,sites:LiveSite[],fieldWo
       tx.set(stateRef,{date:state.date,open:false});
       return {siteId,date:state.date,open:false};
     }else{
+      if(!siteId)throw new Error('ต้องอยู่ในพื้นที่ตอกบัตรที่อนุญาต');
       if(state?.open)throw new Error('กรุณาตอกออกจากรายการเดิมก่อน');
       const recordRef=todayRef;
       if(todayRow?.exists())throw new Error('วันนี้มีรายการตอกบัตรแล้ว');

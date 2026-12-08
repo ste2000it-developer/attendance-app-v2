@@ -142,12 +142,12 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const checkoutLocked=!!account&&active&&!previousOpenDate&&localMinute>=361&&localMinute<720;
   const noonRemaining=Math.max(0,Math.ceil((Date.parse(today+'T12:00:00+07:00')-now.getTime())/1000));
   const checkoutCountdown=[Math.floor(noonRemaining/3600),Math.floor(noonRemaining%3600/60),noonRemaining%60].map(n=>String(n).padStart(2,'0')).join(':');
-  const loadingPunch=!!account&&(!live.ready||!sites.ready)&&!live.error&&!sites.error;
+  const loadingPunch=!!account&&(!live.ready||(!active&&!sites.ready))&&!live.error&&(active||!sites.error);
   const cardTitle=punchBusy?(punchStage||'กำลังบันทึกเวลา'):loadingPunch?'กำลังโหลดข้อมูล':checkoutLocked?checkoutCountdown:finished?'เลิกงานแล้ว':previousOpenDate?'เลิกงาน (ข้ามวัน)':active?'เลิกงาน':'เข้างาน';
-  const statusLabel=account?(live.error||sites.error||(!live.ready||!sites.ready?'กำลังโหลดข้อมูล':finished?'สิ้นสุดการทำงานวันนี้':previousOpenDate?'ค้างจาก '+previousOpenLabel+' · แตะเพื่อแก้ไข':checkoutLocked?'เข้างานแล้ว · เลิกงานได้ตั้งแต่ 12:00':active?'กำลังทำงาน':'ยังไม่ได้เข้างาน')):finished?'สิ้นสุดการทำงานวันนี้ (สาธิต)':active?'กำลังทำงาน (สาธิต)':'ยังไม่ได้เชื่อมข้อมูลการลงเวลา';
-  const eligibleSites=sites.sites.filter(s=>s.enabled&&(!active||account?.workPattern!=='field'||s.kind==='site'));
+  const statusLabel=account?(live.error||(!active&&sites.error)||(!live.ready||(!active&&!sites.ready)?'กำลังโหลดข้อมูล':finished?'สิ้นสุดการทำงานวันนี้':previousOpenDate?'ค้างจาก '+previousOpenLabel+' · แตะเพื่อแก้ไข':checkoutLocked?'เข้างานแล้ว · เลิกงานได้ตั้งแต่ 12:00':active?'กำลังทำงาน':'ยังไม่ได้เข้างาน')):finished?'สิ้นสุดการทำงานวันนี้ (สาธิต)':active?'กำลังทำงาน (สาธิต)':'ยังไม่ได้เชื่อมข้อมูลการลงเวลา';
+  const eligibleSites=sites.sites.filter(s=>s.enabled);
   const locationDecision=location.reading?validateCheckIn(location.reading,eligibleSites):null;
-  const siteLabel=!account?'สถานที่ตัวอย่าง':sites.error?'โหลดพื้นที่ไม่สำเร็จ':!sites.ready?'กำลังโหลดพื้นที่...':location.error||(!eligibleSites.length?'ยังไม่มีพื้นที่ตอกบัตร':!locationDecision?(location.checking?'กำลังตรวจตำแหน่ง...':'แตะเพื่อตรวจตำแหน่ง'):locationDecision.status==='allowed'?locationDecision.site?.name||'อยู่ในพื้นที่ที่อนุญาต':locationDecision.status==='outside'?'นอกพื้นที่ที่อนุญาต':locationDecision.note);
+  const siteLabel=!account?'สถานที่ตัวอย่าง':active?(location.error||(location.reading?(locationDecision?.status==='allowed'?locationDecision.site?.name||'ตรวจพบตำแหน่ง':'ตำแหน่งปัจจุบัน · เลิกงานได้ทุกที่'):(location.checking?'กำลังตรวจตำแหน่ง...':'แตะเพื่อตรวจตำแหน่ง'))):sites.error?'โหลดพื้นที่ไม่สำเร็จ':!sites.ready?'กำลังโหลดพื้นที่...':location.error||(!eligibleSites.length?'ยังไม่มีพื้นที่ตอกบัตร':!locationDecision?(location.checking?'กำลังตรวจตำแหน่ง...':'แตะเพื่อตรวจตำแหน่ง'):locationDecision.status==='allowed'?locationDecision.site?.name||'อยู่ในพื้นที่ที่อนุญาต':locationDecision.status==='outside'?'นอกพื้นที่ที่อนุญาต':locationDecision.note);
 
   useEffect(() => {
     // Apply to every employee screen and popup, not just the Home scroller.
@@ -294,7 +294,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const openClockInfo=async(confirmedPrevious=false)=>{
     if(!account){openInfo('ระบบตอกบัตรยังไม่เปิดใช้งาน','นี่คือหน้าออกแบบสำหรับทดลองใช้งาน');return;}
     if(punchLock.current)return;
-    if(live.error||sites.error||!live.ready||!sites.ready||!authUser){openInfo('ยังไม่พร้อมตอกบัตร',live.error||sites.error||'กรุณารอโหลดข้อมูล');return;}
+    if(live.error||!live.ready||(!active&&(sites.error||!sites.ready))||!authUser){openInfo('ยังไม่พร้อมตอกบัตร',live.error||(!active&&sites.error)||'กรุณารอโหลดข้อมูล');return;}
     if(finished){openInfo('เลิกงานแล้ว','วันนี้บันทึกเวลาเรียบร้อยแล้ว');return;}
     if(checkoutLocked){openInfo('ยังไม่ถึงเวลาเลิกงาน','สามารถกดเลิกงานได้ตั้งแต่ 12:00 น.');return;}
     if(active&&!confirmedPrevious&&!previousOpenDate){
@@ -307,11 +307,11 @@ function App({ account }: { account?: LiveAccount } = {}) {
     }
     punchLock.current=true;setPunchBusy(true);setPunchStage('กำลังตรวจตำแหน่ง');
     try{
-      const result=await punch(authUser.uid,active,sites.sites,account.workPattern==='field',setPunchStage);
+      const result=await punch(authUser.uid,active,sites.ready&&!sites.error?sites.sites:[],account.workPattern==='field',setPunchStage);
       setPunchStage('กำลังอัปเดตข้อมูล');
       live.confirmPunch(result);
       setNow(new Date());
-      openInfo(result.open?'บันทึกเวลาเข้าสำเร็จ':'บันทึกเวลาเลิกงานสำเร็จ',sites.sites.find(s=>s.id===result.siteId)?.name??'บันทึกแล้ว');
+      openInfo(result.open?'บันทึกเวลาเข้าสำเร็จ':'บันทึกเวลาเลิกงานสำเร็จ',sites.sites.find(s=>s.id===result.siteId)?.name??(result.open?'บันทึกแล้ว':'บันทึกพิกัดเลิกงานแล้ว'));
     }catch(e){openInfo('ไม่สามารถบันทึกเวลาได้',e instanceof Error?e.message:'กรุณาลองใหม่');}
     finally{punchLock.current=false;setPunchBusy(false);setPunchStage('');}
   };
@@ -493,10 +493,10 @@ function App({ account }: { account?: LiveAccount } = {}) {
         <div className="dialog-backdrop" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setDialog(null);
         }}>
-          <section className="app-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
-            <button className="dialog-close" ref={closeRef} onClick={() => setDialog(null)} aria-label="ปิดหน้าต่าง" type="button">
+          <section className={'app-dialog'+(dialog!=='preview'&&dialog.action?' app-dialog--confirm':'')} role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+            {(dialog==='preview'||!dialog.action)&&<button className="dialog-close" ref={closeRef} onClick={() => setDialog(null)} aria-label="ปิดหน้าต่าง" type="button">
               <X size={23} />
-            </button>
+            </button>}
             {dialog === 'preview' ? (
               <>
                 <div className="dialog-icon" aria-hidden="true"><Palette size={28} /></div>
@@ -525,8 +525,10 @@ function App({ account }: { account?: LiveAccount } = {}) {
                 <div className="dialog-icon" aria-hidden="true"><Clock3 size={28} /></div>
                 <h2 id="dialog-title">{dialog.title}</h2>
                 <p className="dialog-description">{dialog.description}</p>
-                {dialog.action&&<button className="dialog-primary" type="button" onClick={dialog.action}>{dialog.actionLabel}</button>}
-                <button className="dialog-primary" type="button" onClick={() => setDialog(null)}>{dialog.action?'ยกเลิก':'เข้าใจแล้ว'}</button>
+                {dialog.action?<div className="dialog-confirm-actions">
+                  <button className="dialog-secondary" ref={closeRef} type="button" onClick={()=>setDialog(null)}>ยกเลิก</button>
+                  <button className="dialog-primary" type="button" onClick={dialog.action}>{dialog.actionLabel}</button>
+                </div>:<button className="dialog-primary" type="button" onClick={()=>setDialog(null)}>เข้าใจแล้ว</button>}
               </>
             )}
           </section>

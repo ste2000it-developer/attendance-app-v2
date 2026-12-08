@@ -115,6 +115,11 @@ service cloud.firestore {
         && point.distance(site.point) <= site.radiusMeters
         && (!checkout || account().workPattern != 'field' || site.kind == 'site');
     }
+    // Clock-out requires a coordinate, but not membership in a geofence.
+    function checkoutLocationValid(row) {
+      return row.outPoint is latlng && row.outAccuracy is number && row.outAccuracy >= 0
+        && (row.outSiteId == null || siteValid(row.outSiteId,row.outPoint,row.outAccuracy,false));
+    }
     function stateAfter(uid, date, open) {
       let s = getAfter(/databases/$(database)/documents/attendanceState/$(uid)).data;
       return s.date == date && s.open == open;
@@ -207,7 +212,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkOut','outPoint','outAccuracy','outSiteId'])
         && request.resource.data.checkOut == request.time
         && request.resource.data.checkOut >= resource.data.checkIn
-        && siteValid(request.resource.data.outSiteId,request.resource.data.outPoint,request.resource.data.outAccuracy,true)
+        && checkoutLocationValid(request.resource.data)
         && get(/databases/$(database)/documents/attendanceState/$(uid)).data.open == true
         && get(/databases/$(database)/documents/attendanceState/$(uid)).data.date == date
         && stateAfter(uid,date,false);
