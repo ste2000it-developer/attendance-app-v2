@@ -18,13 +18,17 @@ export default function LoginPage() {
   const { authUser, authReady, authBusy, authError, handleGoogleSignIn, handleGoogleSignOut } = useGoogleAuth();
   const shellRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#ffffff');
-    const root = document.documentElement;
+    // Do not overwrite the startup theme while restoring the saved session.
+    if(!authReady||authUser)return;
+    const root=document.documentElement;
+    delete root.dataset.bootTheme;
     delete root.dataset.view;
     delete root.dataset.period;
     delete root.dataset.calendarOpen;
+    root.style.removeProperty('--calendar-chrome-color');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content','#ffffff');
     return shellRef.current ? installRotationRecovery(shellRef.current) : undefined;
-  }, []);
+  }, [authReady,authUser]);
 
   if (authReady && authUser) return <LiveAccess key={authUser.uid} user={authUser} onSignOut={handleGoogleSignOut} authBusy={authBusy}/>;
 

@@ -1255,3 +1255,30 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .dev-sites-sheet .dev-site-actions .dev-site-edit{color:var(--field-focus)}
 .dev-sites-sheet .dev-site-actions>button{flex:1 1 0;min-width:0;white-space:normal;padding-inline:6px}
 .dev-sites-sheet .dev-site-panel__back{color:var(--field-focus)}
+
+/* Launch canvas stays consistent through auth restoration. The installed
+   browser owns the actual system status bar; expose a solid top edge too. */
+:root[data-boot-theme=night]{--device-canvas:#0e233b;color-scheme:dark}
+:root[data-boot-theme=night] :is(.login-screen,.live-access){background:#0e233b;color:#f0f6ff;color-scheme:dark}
+:root[data-boot-theme=night] .live-register{background:#182e47;border-color:#35516e;color:#f0f6ff}
+:root[data-boot-theme=night] :is(.login-loading,.login-brand p,.login-note,.live-loading-content,.live-loading-content p){color:#b1c4d5}
+:root[data-boot-theme=night] .login-brand img{filter:brightness(0) invert(1)}
+@media(max-width:539px){
+  .app-shell[data-view=home] .status-bar-tint{display:block;background:var(--status-bar-edge);pointer-events:auto}
+  .app-shell[data-calendar-open=true] .status-bar-tint{background:var(--calendar-chrome-color)}
+}
+/* Dev site cards and actions have their own palette, regardless of Admin CSS. */
+:root[data-period=night] .dev-sites-sheet .dev-site-panel .hr-employee-account{
+  background:#203b55;color:#f0f6ff;border-color:#496078;
+}
+:root[data-period=night] .dev-sites-sheet .dev-site-panel .dev-site-actions{border-color:#496078}
+:root[data-period=night] .dev-sites-sheet .dev-site-panel :is(.hr-secondary,.dev-site-panel__back){
+  background:#29455f;color:#dbe9ff;border-color:#496078;box-shadow:none;
+}
+:root[data-period=night] .dev-sites-sheet .dev-site-panel .dev-site-actions .dev-site-edit{color:#b0c9ff}
+:root[data-period=night] .dev-sites-sheet .dev-site-panel .hr-primary{background:var(--employee-primary);color:#fff;border-color:var(--employee-primary);box-shadow:none}
+.dev-sites-sheet .dev-site-panel__toolbar{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.dev-sites-sheet .dev-site-panel__toolbar>div{flex:1 1 auto;min-width:0}
+.dev-sites-sheet .dev-site-panel__toolbar>div strong{white-space:nowrap;font-weight:500}
+.dev-sites-sheet .dev-site-panel__toolbar>.hr-primary{width:auto;flex:0 0 auto;min-width:104px;padding-inline:16px;box-shadow:none}
+.dev-sites-sheet .dev-site-panel .dev-site-actions>button{font-weight:500}

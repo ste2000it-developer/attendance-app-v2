@@ -230,12 +230,12 @@ body:has(.dev-sites-sheet[open]) .app-scroll{overflow:hidden!important;overscrol
 .profile-dev__danger-text{color:#b42318}
 .profile-dev__result{margin:9px 3px 0;font-size:13px;line-height:1.5;color:var(--pf-muted);overflow-wrap:anywhere}
 .dev-sites-sheet{font-family:'Kanit','Noto Sans Thai',system-ui,sans-serif;color-scheme:light}
-:root[data-view=profile] .dev-sites-sheet{background:#fff;color:#20242c}
-:root[data-view=profile] .dev-sites-sheet :is(.dev-sites-sheet__icon,.dev-site-panel__pin,.dev-site-panel__empty,.hr-message){background:#eaf0fa;color:var(--employee-primary);border-color:#e1e5ed}
-:root[data-view=profile] .dev-sites-sheet :is(.hr-employee-account,.hr-form-grid input:not([type=hidden]),.hr-secondary){background:#fff;color:#20242c;border-color:#e1e5ed}
-:root[data-view=profile] .dev-sites-sheet :is(.dev-sites-sheet__heading p,.dev-site-panel__identity span,.dev-site-panel__identity small,.dev-site-panel__toolbar small){color:#67717f}
-:root[data-view=profile] .dev-sites-sheet .dev-site-panel__identity strong{color:#20242c}
-:root[data-view=profile] .dev-sites-sheet .dev-sites-sheet__footer button{background:#eaf0fa;color:var(--employee-primary);border-color:#e1e5ed}
+:root[data-view=profile]:not([data-period=night]) .dev-sites-sheet{background:#fff;color:#20242c}
+:root[data-view=profile]:not([data-period=night]) .dev-sites-sheet :is(.dev-sites-sheet__icon,.dev-site-panel__pin,.dev-site-panel__empty,.hr-message){background:#eaf0fa;color:var(--employee-primary);border-color:#e1e5ed}
+:root[data-view=profile]:not([data-period=night]) .dev-sites-sheet :is(.hr-employee-account,.hr-form-grid input:not([type=hidden]),.hr-secondary){background:#fff;color:#20242c;border-color:#e1e5ed}
+:root[data-view=profile]:not([data-period=night]) .dev-sites-sheet :is(.dev-sites-sheet__heading p,.dev-site-panel__identity span,.dev-site-panel__identity small,.dev-site-panel__toolbar small){color:#67717f}
+:root[data-view=profile]:not([data-period=night]) .dev-sites-sheet .dev-site-panel__identity strong{color:#20242c}
+:root[data-view=profile]:not([data-period=night]) .dev-sites-sheet .dev-sites-sheet__footer button{background:#eaf0fa;color:var(--employee-primary);border-color:#e1e5ed}
 .dev-sites-sheet__heading h2{font-weight:600}
 .dev-sites-sheet .dev-site-panel__identity strong{font-size:16px;font-weight:500}
 .dev-sites-sheet .dev-site-actions>button{min-width:0;min-height:44px;font-weight:500}

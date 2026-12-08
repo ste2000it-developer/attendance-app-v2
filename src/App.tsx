@@ -228,22 +228,28 @@ function App({ account }: { account?: LiveAccount } = {}) {
     };
   }, [checkoutLocked]);
 
-  useEffect(() => {
-    // Pixel-art sky colors belong only to Home.
+  useLayoutEffect(() => {
+    // Synchronize the browser chrome before the employee screen paints.
     // Other screens use a white system bar in light mode and the app's
     // dark background in night mode, regardless of the time-of-day sky.
     const chromeColor = period === 'night' ? '#0e233b'
       : (activeTab === 'home' || activeTab === 'profile' ? '#efefef' : '#ffffff');
     const visibleChromeColor = calendarOpen ? dimForCalendar(chromeColor) : chromeColor;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', visibleChromeColor);
-    document.documentElement.dataset.period = period;
-    document.documentElement.dataset.view = activeTab;
-    document.documentElement.dataset.calendarOpen = calendarOpen ? 'true' : 'false';
-    if (calendarOpen) {
-      document.documentElement.style.setProperty('--calendar-chrome-color', visibleChromeColor);
-    } else {
-      document.documentElement.style.removeProperty('--calendar-chrome-color');
-    }
+    const root=document.documentElement;
+    const sync=()=>{
+      delete root.dataset.bootTheme;
+      root.dataset.period=period;root.dataset.view=activeTab;root.dataset.calendarOpen=calendarOpen?'true':'false';
+      if(calendarOpen)root.style.setProperty('--calendar-chrome-color',visibleChromeColor);
+      else root.style.removeProperty('--calendar-chrome-color');
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content',visibleChromeColor);
+    };
+    sync();
+    // Safari may apply the initial theme after restoring the standalone window.
+    const frame=requestAnimationFrame(sync);
+    const retry=window.setTimeout(sync,350);
+    const visible=()=>{if(document.visibilityState==='visible')sync();};
+    window.addEventListener('pageshow',sync);document.addEventListener('visibilitychange',visible);
+    return()=>{cancelAnimationFrame(frame);clearTimeout(retry);window.removeEventListener('pageshow',sync);document.removeEventListener('visibilitychange',visible);};
   }, [period, activeTab, calendarOpen]);
 
   useEffect(() => {

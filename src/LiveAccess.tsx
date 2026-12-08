@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useLayoutEffect, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { User } from 'firebase/auth';
 import { collection, deleteField, doc, onSnapshot, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
@@ -144,9 +144,17 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
     // Remove only the obsolete field from an existing account; never rewrite the profile.
     void updateDoc(doc(db,'users',user.uid),{scheduleType:deleteField()}).catch(e=>console.warn('Legacy schedule cleanup:',e));
   },[ready,error,account,user.uid]);
-  if(ready && !error && account?.active===true && account.role==='admin') return <Admin user={user} onSignOut={onSignOut} authBusy={authBusy}/>;
   const missingCode=account?.active===true && (account.role==='employee'||account.role==='dev') && !account.code;
-  if(ready && !error && account?.active===true && (account.role==='employee'||account.role==='dev') && !missingCode) return <App account={account}/>;
+  const employeeReady=ready&&!error&&account?.active===true&&(account.role==='employee'||account.role==='dev')&&!missingCode;
+  useLayoutEffect(()=>{
+    if(!ready||employeeReady)return;
+    // A completed lookup that stays on registration/error/admin is a light surface.
+    const root=document.documentElement;
+    delete root.dataset.bootTheme;delete root.dataset.view;delete root.dataset.period;delete root.dataset.calendarOpen;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content','#ffffff');
+  },[ready,employeeReady]);
+  if(ready && !error && account?.active===true && account.role==='admin') return <Admin user={user} onSignOut={onSignOut} authBusy={authBusy}/>;
+  if(employeeReady&&account) return <App account={account}/>;
   const submit=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
     if(saveLock.current||!user.email||!user.emailVerified) return;
