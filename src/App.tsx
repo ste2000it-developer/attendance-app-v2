@@ -96,7 +96,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
   }, []);
   const [activeTab, setActiveTab] = useState<'home' | 'history' | 'leave' | 'profile'>('home');
   const { authUser, authReady, authBusy, authError, handleGoogleSignIn, handleGoogleSignOut } = useGoogleAuth();
-  const live=useAttendance(account?authUser?.uid:undefined);
+  const live=useAttendance(account?authUser?.uid:undefined,toThaiDate(now),activeTab==='history');
   const sites=useSites(!!account);
   const location=useForegroundLocation(!!account&&!!authUser);
   const updateAvailable=useAppUpdate(!!account);

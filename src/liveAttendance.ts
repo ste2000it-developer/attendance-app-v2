@@ -1,4 +1,4 @@
-import { collection, doc, GeoPoint, onSnapshot, runTransaction, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { collection, doc, documentId, GeoPoint, onSnapshot, query, runTransaction, serverTimestamp, Timestamp, where } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import { db } from './liveAccount';
 import { bangkokInstant, toThaiDate, validateCheckIn, type BackfillField, type GeoReading, type Worksite, type AttendanceRecord } from './domain/attendanceRules';
@@ -25,33 +25,43 @@ export function useSites(enabled:boolean){
   },[enabled]);
   return {sites,ready,error};
 }
-export function useAttendance(uid:string|undefined){
+export function useAttendance(uid:string|undefined,today:string,history=false){
   const [records,setRecords]=useState<AttendanceRecord[]>([]);
   const [state,setState]=useState<State|null>(null);
-  const [recordsReady,setRecordsReady]=useState(false);
-  const [stateReady,setStateReady]=useState(false);
-  const [error,setError]=useState('');
+  const [stateOwner,setStateOwner]=useState<string|undefined>(undefined);
+  const [loadedKey,setLoadedKey]=useState('');
+  const [stateError,setStateError]=useState('');
+  const [recordError,setRecordError]=useState('');
+  const stateReady=!!uid&&stateOwner===uid;
+  const openDate=stateReady&&state?.open?state.date:undefined;
+  const dates=openDate&&openDate!==today?[today,openDate]:[today];
+  const recordKey=uid?uid+':'+(history?'history':dates.join(',')):'';
   useEffect(()=>{
-    setRecords([]);setState(null);setRecordsReady(false);setStateReady(false);setError('');
+    setState(null);setStateOwner(undefined);setStateError('');
     if(!uid)return;
-    const fail=()=>setError('ไม่สามารถโหลดข้อมูลเวลาได้ กรุณาตรวจสอบการเชื่อมต่อและสิทธิ์');
-    const stop=onSnapshot(collection(db,'attendance',uid,'days'),{includeMetadataChanges:true},snap=>{
-      // Keep the last confirmed snapshot while a local write is pending.
+    return onSnapshot(doc(db,'attendanceState',uid),{includeMetadataChanges:true},snap=>{
+      if(snap.metadata.hasPendingWrites||snap.metadata.fromCache)return;
+      setState(snap.exists()?snap.data() as State:null);setStateOwner(uid);setStateError('');
+    },()=>setStateError('ไม่สามารถโหลดสถานะการตอกบัตรได้ กรุณาตรวจสอบอินเทอร์เน็ตและสิทธิ์'));
+  },[uid]);
+  useEffect(()=>{
+    setLoadedKey('');setRecordError('');
+    if(!uid){setRecords([]);return;}
+    const all=collection(db,'attendance',uid,'days');
+    const source=history?all:query(all,where(documentId(),'in',dates));
+    return onSnapshot(source,{includeMetadataChanges:true},snap=>{
       if(snap.metadata.hasPendingWrites||snap.metadata.fromCache)return;
       setRecords(snap.docs.flatMap(d=>{const row=decodeRecord(uid,d.id,d.data() as PunchData);return row?[row]:[];}));
-      setRecordsReady(true);
-    },fail);
-    const stopState=onSnapshot(doc(db,'attendanceState',uid),{includeMetadataChanges:true},snap=>{if(snap.metadata.hasPendingWrites||snap.metadata.fromCache)return;setState(snap.exists()?snap.data() as State:null);setStateReady(true);},fail);
-    return ()=>{stop();stopState();};
-  },[uid]);
-  // Update the action immediately after the transaction is acknowledged.
-  // Exact timestamp values still come from Firestore, never from the device clock.
+      setLoadedKey(recordKey);setRecordError('');
+    },()=>setRecordError('ไม่สามารถโหลดข้อมูลเวลาได้ กรุณาตรวจสอบอินเทอร์เน็ตและสิทธิ์'));
+    // recordKey encodes the UID and requested dates (or full history).
+  },[recordKey]);
   const confirmPunch=(result:CommittedPunch)=>{
     if(!uid)return;
-    setState({date:result.date,open:result.open});setStateReady(true);
-    // The active snapshot listener supplies the exact server timestamp.
+    setState({date:result.date,open:result.open});setStateOwner(uid);
+    // Do not wait for a second server read; the active listener supplies timestamps.
   };
-  return {records,state,ready:recordsReady&&stateReady,error,confirmPunch};
+  return {records,state:stateReady?state:null,ready:stateReady&&loadedKey===recordKey,error:stateError||recordError,confirmPunch};
 }
 // Position is held in memory only while the employee app is visible.
 // A fresh accurate fix can be reused for the actual punch, never logged continuously.
