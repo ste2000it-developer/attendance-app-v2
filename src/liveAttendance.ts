@@ -25,7 +25,7 @@ export function useSites(enabled:boolean){
   },[enabled]);
   return {sites,ready,error};
 }
-export function useAttendance(uid:string|undefined,today:string,history=false){
+export function useAttendance(uid:string|undefined,today:string=toThaiDate(new Date()),history=true){
   const [records,setRecords]=useState<AttendanceRecord[]>([]);
   const [state,setState]=useState<State|null>(null);
   const [stateOwner,setStateOwner]=useState<string|undefined>(undefined);
