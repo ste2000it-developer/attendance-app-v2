@@ -833,7 +833,7 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .app-shell .bottom-nav__item:focus-visible,
 .app-shell :is(.history-page,.calendar-page,.leave-page,.profile-page) button:focus-visible,
 .app-shell [role="dialog"] :is(button,input,select,textarea):focus-visible {
-  outline: 2px solid var(--accent, var(--employee-primary)); outline-offset: 2px;
+  outline: 2px solid var(--accent, var(--employee-primary)); outline-offset: -3px;
 }
 .app-shell [role="dialog"] { overscroll-behavior: contain; }
 .app-shell :is(.calendar-popup-overlay,.calendar-day-overlay,.leave-modal-overlay,
@@ -1186,3 +1186,14 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
   .dev-reset-sheet__phrase input{padding-inline:10px}
   .dev-reset-sheet__check{font-size:13px}
 }
+
+/* Preserve the error state even when the input is active. Match the
+   specificity of the shared input selector rather than stacking outlines. */
+:is(.app-shell,.live-register,.dev-sites-sheet) :is(input,textarea,select):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden])[aria-invalid=true],
+:is(.app-shell,.live-register,.dev-sites-sheet) :is(input,textarea,select):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden])[aria-invalid=true]:focus,
+:is(.app-shell,.live-register,.dev-sites-sheet) .attendance-picker .attendance-picker-trigger[aria-invalid=true]{
+  border-color:var(--field-error);box-shadow:inset 0 0 0 1px var(--field-error);outline:none;
+}
+.app-shell .leave-form--simple textarea:focus-visible{outline:none;box-shadow:inset 0 0 0 1px var(--field-focus)}
+.app-shell :is(.history-page,.calendar-page,.leave-page,.profile-page) button:focus-visible,
+.app-shell [role=dialog] button:focus-visible{outline-offset:-3px}

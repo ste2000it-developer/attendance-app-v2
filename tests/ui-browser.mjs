@@ -51,6 +51,24 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await check(page,'.attendance-date-options');
   await page.locator('.attendance-date-actions button').first().click();
   await page.locator('.attendance-picker-sheet').waitFor({state:'hidden'});
+  await page.goto(base+'?employee-preview=1');
+  await page.locator('.v1-main-action').waitFor({state:'visible'});
+  await page.locator('.v1-main-action').click();
+  await check(page,'.app-dialog');await page.locator('.app-dialog .dialog-primary').click();
+  await page.getByRole('button',{name:'ปฏิทิน',exact:true}).click();await check(page,'.calendar-popup');
+  await page.locator('.calendar-close').click();await page.locator('.calendar-popup').waitFor({state:'hidden'});
+  await page.locator('.header-icon--history').click();await check(page,'.history-page');
+  await page.locator('.history-timecard__row--entry').first().click();await check(page,'.history-popup');
+  const edit=page.locator('.history-edit-preview__actions button').first();
+  if(await edit.count()){await edit.click();await focusCheck(page,'.history-edit-preview__form input[type=time]');}
+  await page.locator('.history-popup__done').click();await page.locator('.history-popup').waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'การลา',exact:true}).click();await check(page,'.leave-page');
+  await page.locator('.leave-new-request').click();await check(page,'.leave-modal');
+  await focusCheck(page,'.leave-simple-reason');
+  await page.getByRole('button',{name:'เลือกประเภทการลา',exact:true}).click();await check(page,'.leave-type-sheet');
+  await page.locator('.leave-type-option').first().click();await page.locator('.leave-type-sheet').waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'เลือกวันเริ่มลา',exact:true}).click();await check(page,'.leave-picker');
+  await page.locator('.leave-picker__close').click();await page.locator('.leave-picker').waitFor({state:'hidden'});
   await context.close();
   console.log('PASS '+engine+' '+viewport.width+'x'+viewport.height);
  }}finally{await browser.close();}
