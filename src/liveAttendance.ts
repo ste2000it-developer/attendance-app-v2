@@ -1,5 +1,5 @@
 import { collection, doc, GeoPoint, getDocFromServer, onSnapshot, runTransaction, serverTimestamp, Timestamp } from 'firebase/firestore';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { db } from './liveAccount';
 import { bangkokInstant, toThaiDate, validateCheckIn, type BackfillField, type GeoReading, type Worksite, type AttendanceRecord } from './domain/attendanceRules';
 
@@ -65,33 +65,47 @@ let foregroundFix:{reading:GeoReading;at:number}|null=null;
 export function useForegroundLocation(enabled:boolean){
   const [reading,setReading]=useState<GeoReading|null>(null);
   const [error,setError]=useState('');
+  const [checking,setChecking]=useState(false);
+  const requestRef=useRef<()=>void>(()=>{});
   useEffect(()=>{
+    setReading(null);setError('');setChecking(false);
     if(!enabled)return;
     if(!navigator.geolocation){setError('อุปกรณ์ไม่รองรับ GPS');return;}
-    let watch:number|null=null,disposed=false,requested=false,generation=0;
+    let watch:number|null=null,disposed=false,generation=0;
     const stop=()=>{generation++;if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;foregroundFix=null;};
-    const start=async()=>{
-      if(disposed||document.visibilityState!=='visible'||watch!==null)return;
+    const visible=()=>!disposed&&document.visibilityState==='visible';
+    const startWatch=()=>{
+      if(!visible()||watch!==null)return;
       const ticket=++generation;
-      let permission:PermissionState|undefined;
-      try{permission=(await navigator.permissions?.query({name:'geolocation'})).state;}catch{/* Safari may not expose permissions. */}
-      if(disposed||ticket!==generation||document.visibilityState!=='visible'||watch!==null)return;
-      if(permission==='denied'){setError('ยังไม่ได้อนุญาต GPS');return;}
-      if(requested&&permission==='prompt')return;
-      requested=true;setError('');
+      setError('');setChecking(true);
       watch=navigator.geolocation.watchPosition(p=>{
-        if(disposed||document.visibilityState!=='visible'||ticket!==generation)return;
+        if(!visible()||ticket!==generation)return;
         foregroundFix={reading:{latitude:p.coords.latitude,longitude:p.coords.longitude,accuracyMeters:p.coords.accuracy},at:p.timestamp};
-        setReading(foregroundFix.reading);setError('');
-      },e=>{foregroundFix=null;setReading(null);setError(e.code===1?'ยังไม่ได้อนุญาต GPS':'ตรวจตำแหน่งไม่สำเร็จ');},{enableHighAccuracy:true,maximumAge:0,timeout:18000});
+        setReading(foregroundFix.reading);setError('');setChecking(false);
+      },e=>{
+        if(!visible()||ticket!==generation)return;
+        stop();setReading(null);setChecking(false);
+        setError(e.code===1?'แตะเพื่อตรวจตำแหน่ง · กรุณาอนุญาต GPS':'ตรวจตำแหน่งไม่สำเร็จ · แตะเพื่อลองใหม่');
+      },{enableHighAccuracy:true,maximumAge:0,timeout:18000});
     };
-    const visibility=()=>{if(document.visibilityState==='visible')void start();else{stop();setReading(null);}};
+    const startIfGranted=async()=>{
+      if(!visible()||watch!==null)return;
+      const ticket=generation;
+      let permission:PermissionState|undefined;
+      try{permission=(await navigator.permissions?.query({name:'geolocation'}))?.state;}catch{/* No reliable permission API: wait for a user action. */}
+      if(!visible()||ticket!==generation||watch!==null)return;
+      if(permission==='granted')startWatch();
+      // Never initiate a permission prompt on app launch or resume.
+    };
+    requestRef.current=()=>{if(!visible())return;stop();setReading(null);startWatch();};
+    const suspend=()=>{stop();setReading(null);setChecking(false);};
+    const visibility=()=>{if(document.visibilityState==='visible')void startIfGranted();else suspend();};
     document.addEventListener('visibilitychange',visibility);
-    window.addEventListener('pagehide',stop);window.addEventListener('pageshow',visibility);
-    void start();
-    return()=>{disposed=true;stop();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',stop);window.removeEventListener('pageshow',visibility);};
+    window.addEventListener('pagehide',suspend);window.addEventListener('pageshow',visibility);
+    void startIfGranted();
+    return()=>{disposed=true;stop();requestRef.current=()=>{};document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',suspend);window.removeEventListener('pageshow',visibility);};
   },[enabled]);
-  return {reading,error};
+  return {reading,error,checking,request:()=>requestRef.current()};
 }
 export function readLocation():Promise<GeoReading>{
   return new Promise((resolve,reject)=>{

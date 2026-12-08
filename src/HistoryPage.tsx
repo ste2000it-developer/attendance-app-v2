@@ -86,12 +86,12 @@ function formatPunchDuration(minutes: number) {
   return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
 }
 
-function HistoryPage({onBack,account,uid,records=[],loading=false,error=''}:{onBack:()=>void;account?:LiveAccount;uid?:string;records?:AttendanceRecord[];loading?:boolean;error?:string}) {
+function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initialDate}:{initialDate?:string;onBack:()=>void;account?:LiveAccount;uid?:string;records?:AttendanceRecord[];loading?:boolean;error?:string}) {
   const [monthDate, setMonthDate] = useState(() => {
     const today = todayInBangkok();
-    return new Date(Date.UTC(today.year, today.month, 1));
+    return initialDate?new Date(initialDate.slice(0,7)+'-01T12:00:00Z'):new Date(Date.UTC(today.year, today.month, 1));
   });
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [selectedDay, setSelectedDay] = useState<number | null>(()=>initialDate?Number(initialDate.slice(-2)):null);
   const [manualTimes, setManualTimes] = useState<Record<string, { checkIn?: string; checkOut?: string; outNextDay?: boolean }>>({});
   const [editing, setEditing] = useState<'checkIn' | 'checkOut' | null>(null);
   const [editTime, setEditTime] = useState('');

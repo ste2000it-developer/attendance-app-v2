@@ -38,7 +38,7 @@ import {
   type DayPeriod,
 } from './theme';
 
-type InfoDialog = { title: string; description: string };
+type InfoDialog = { title: string; description: string; action?:()=>void; actionLabel?:string };
 type Dialog = InfoDialog | 'preview' | null;
 type ThemeSelection = DayPeriod | null;
 
@@ -126,6 +126,8 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const today=toThaiDate(now);
   const assignments=useAssignments(!!account&&!!authUser?.uid,authUser?.uid);
   const todaysWork=assignments.rows.filter(r=>r.date===today&&r.status==='assigned');
+  const previousOpenDate=account&&live.state?.open&&live.state.date<today?live.state.date:undefined;
+  const previousOpenLabel=previousOpenDate?.split('-').reverse().join('/');
   const shownRecord=live.records.find(r=>r.date===(live.state?.open?live.state.date:today));
   const state: AttendanceDisplayState = account ? (live.state?.open?'working':(live.state?.date===today&&live.state.open===false)||shownRecord?.checkOut?'finished':'before') : previewAttendance??'before';
   const isPreviewingAttendance = !account && previewAttendance !== null;
@@ -137,11 +139,11 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const elapsed=shownRecord?.checkIn&&shownRecord.checkOut?Math.max(0,Math.floor((Date.parse(shownRecord.checkOut)-Date.parse(shownRecord.checkIn))/60000)):null;
   const workHours=account?(elapsed===null?'--':Math.floor(elapsed/60)+' ชม. '+elapsed%60+' นาที'):finished?'9 ชม. 13 นาที':active?'ตัวอย่าง':'--';
   const loadingPunch=!!account&&(!live.ready||!sites.ready)&&!live.error&&!sites.error;
-  const cardTitle=punchBusy?(punchStage||'กำลังบันทึกเวลา'):loadingPunch?'กำลังโหลดข้อมูล':finished?'เลิกงานแล้ว':active?'เลิกงาน':'เข้างาน';
-  const statusLabel=account?(live.error||sites.error||(!live.ready||!sites.ready?'กำลังโหลดข้อมูล':finished?'สิ้นสุดการทำงานวันนี้':active?'กำลังทำงาน':'ยังไม่ได้เข้างาน')):finished?'สิ้นสุดการทำงานวันนี้ (สาธิต)':active?'กำลังทำงาน (สาธิต)':'ยังไม่ได้เชื่อมข้อมูลการลงเวลา';
+  const cardTitle=punchBusy?(punchStage||'กำลังบันทึกเวลา'):loadingPunch?'กำลังโหลดข้อมูล':finished?'เลิกงานแล้ว':previousOpenDate?'เลิกงาน (ข้ามวัน)':active?'เลิกงาน':'เข้างาน';
+  const statusLabel=account?(live.error||sites.error||(!live.ready||!sites.ready?'กำลังโหลดข้อมูล':finished?'สิ้นสุดการทำงานวันนี้':previousOpenDate?'ค้างจาก '+previousOpenLabel+' · แตะเพื่อแก้ไข':active?'กำลังทำงาน':'ยังไม่ได้เข้างาน')):finished?'สิ้นสุดการทำงานวันนี้ (สาธิต)':active?'กำลังทำงาน (สาธิต)':'ยังไม่ได้เชื่อมข้อมูลการลงเวลา';
   const eligibleSites=sites.sites.filter(s=>s.enabled&&(!active||account?.workPattern!=='field'||s.kind==='site'));
   const locationDecision=location.reading?validateCheckIn(location.reading,eligibleSites):null;
-  const siteLabel=!account?'สถานที่ตัวอย่าง':sites.error?'โหลดพื้นที่ไม่สำเร็จ':!sites.ready?'กำลังโหลดพื้นที่...':location.error||(!eligibleSites.length?'ยังไม่มีพื้นที่ตอกบัตร':!locationDecision?'กำลังตรวจตำแหน่ง...':locationDecision.status==='allowed'?locationDecision.site?.name||'อยู่ในพื้นที่ที่อนุญาต':locationDecision.status==='outside'?'นอกพื้นที่ที่อนุญาต':locationDecision.note);
+  const siteLabel=!account?'สถานที่ตัวอย่าง':sites.error?'โหลดพื้นที่ไม่สำเร็จ':!sites.ready?'กำลังโหลดพื้นที่...':location.error||(!eligibleSites.length?'ยังไม่มีพื้นที่ตอกบัตร':!locationDecision?(location.checking?'กำลังตรวจตำแหน่ง...':'แตะเพื่อตรวจตำแหน่ง'):locationDecision.status==='allowed'?locationDecision.site?.name||'อยู่ในพื้นที่ที่อนุญาต':locationDecision.status==='outside'?'นอกพื้นที่ที่อนุญาต':locationDecision.note);
 
   useEffect(() => {
     // Apply to every employee screen and popup, not just the Home scroller.
@@ -285,11 +287,15 @@ function App({ account }: { account?: LiveAccount } = {}) {
   }, [calendarOpen]);
 
   const openInfo = (title: string, description: string) => setDialog({ title, description });
-  const openClockInfo=async()=>{
+  const openClockInfo=async(confirmedPrevious=false)=>{
     if(!account){openInfo('ระบบตอกบัตรยังไม่เปิดใช้งาน','นี่คือหน้าออกแบบสำหรับทดลองใช้งาน');return;}
     if(punchLock.current)return;
     if(live.error||sites.error||!live.ready||!sites.ready||!authUser){openInfo('ยังไม่พร้อมตอกบัตร',live.error||sites.error||'กรุณารอโหลดข้อมูล');return;}
     if(finished){openInfo('เลิกงานแล้ว','วันนี้บันทึกเวลาเรียบร้อยแล้ว');return;}
+    if(previousOpenDate&&!confirmedPrevious){
+      setDialog({title:'ยังมีรายการเข้างานค้าง',description:'รายการวันที่ '+previousOpenLabel+' ยังไม่มีเวลาออก หากลืมตอกออก ให้กรอกเวลาจริงในประวัติการทำงาน หากยังทำงานต่อเนื่องจริงจึงกดยืนยันเลิกงาน',actionLabel:'ยืนยันเลิกงานตอนนี้',action:()=>{setDialog(null);void openClockInfo(true);}});
+      return;
+    }
     punchLock.current=true;setPunchBusy(true);setPunchStage('กำลังตรวจตำแหน่ง');
     try{
       const result=await punch(authUser.uid,active,sites.sites,account.workPattern==='field',setPunchStage);
@@ -358,7 +364,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
               </div>
               {finished&&<p className="v1-work-duration">เวลาทำงาน {workHours}</p>}
             </div>
-            <button type="button" className="v1-location-row" title={siteLabel} aria-label={'สถานที่: '+siteLabel} onClick={()=>openInfo('สถานที่ตอกบัตร',siteLabel)}>
+            <button type="button" className="v1-location-row" title={siteLabel} aria-label={'สถานที่: '+siteLabel} onClick={()=>{if(account&&!locationDecision){if(!location.checking)location.request();}else openInfo('สถานที่ตอกบัตร',siteLabel);}}>
               <span className="v1-location-pin"><MapPin size={22} strokeWidth={2} aria-hidden="true"/></span>
               <span className="v1-location-text"><small>สถานที่</small><strong>{locationDecision?.status==='allowed'?siteLabel.replace(/^บริษัท\s*/,'').replace(/\s*จำกัด\s*(\(มหาชน\))?$/,''):siteLabel}</strong></span>
               <ChevronRight size={17} aria-hidden="true"/>
@@ -373,7 +379,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
           <button
             className="status-strip"
             type="button"
-            onClick={() => openInfo('สถานะวันนี้',statusLabel)}
+            onClick={() => previousOpenDate?setActiveTab('history'):openInfo('สถานะวันนี้',statusLabel)}
           >
             <span className={'status-strip__indicator status-strip__indicator--' + state} aria-hidden="true" />
             <span>{statusLabel}</span>
@@ -406,7 +412,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
         </main>
           </>
         ) : activeTab === 'history' ? (
-          <HistoryPage onBack={() => setActiveTab('home')} account={account} uid={authUser?.uid} records={live.records} loading={!!account&&!live.ready} error={live.error}/>
+          <HistoryPage initialDate={previousOpenDate} onBack={() => setActiveTab('home')} account={account} uid={authUser?.uid} records={live.records} loading={!!account&&!live.ready} error={live.error}/>
         ) : activeTab === 'leave' ? (
           <LeavePage now={now} onBack={() => setActiveTab('home')} live={!!account} uid={authUser?.uid}/>
         ) : (
@@ -510,7 +516,8 @@ function App({ account }: { account?: LiveAccount } = {}) {
                 <div className="dialog-icon" aria-hidden="true"><Clock3 size={28} /></div>
                 <h2 id="dialog-title">{dialog.title}</h2>
                 <p className="dialog-description">{dialog.description}</p>
-                <button className="dialog-primary" type="button" onClick={() => setDialog(null)}>เข้าใจแล้ว</button>
+                {dialog.action&&<button className="dialog-primary" type="button" onClick={dialog.action}>{dialog.actionLabel}</button>}
+                <button className="dialog-primary" type="button" onClick={() => setDialog(null)}>{dialog.action?'ยกเลิก':'เข้าใจแล้ว'}</button>
               </>
             )}
           </section>
