@@ -7,7 +7,9 @@ import {
 import './profile.css';
 import DevSitesSheet from './DevSitesSheet';
 import { useEffect, useRef, useState } from 'react';
-import { MapPin, Bell, Trash2 } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { useSheetSwipe } from './useSheetSwipe';
+import { MapPin, Bell, Trash2, Wrench, Database, ShieldAlert, LoaderCircle } from 'lucide-react';
 import { enableEmployeePush, disableEmployeePush, pushEnabledHere, testEmployeePush, resetDevTestData } from './employeePush';
 
 type ProfilePageProps = {
@@ -40,13 +42,17 @@ export default function ProfilePage({
   const resetLock=useRef(false);
   const resetDialog=useRef<HTMLDialogElement>(null);
   const [resetBusy,setResetBusy]=useState(false);
+  const [resetClosing,setResetClosing]=useState(false);
   const [resetNote,setResetNote]=useState('');
   const [resetConfirmed,setResetConfirmed]=useState(false);
   const [resetScope,setResetScope]=useState<'self'|'all'>('self');
   const [resetPhrase,setResetPhrase]=useState('');
   const canReset=resetConfirmed&&(resetScope==='self'||resetPhrase==='RESET ALL');
-  const openReset=(scope:'self'|'all')=>{setResetScope(scope);setResetConfirmed(false);setResetPhrase('');setResetNote('');resetDialog.current?.showModal();};
-  const resetData=async()=>{if(!authUser||account?.role!=='dev'||!canReset||resetLock.current)return;resetLock.current=true;setResetBusy(true);setResetNote('');try{const result=await resetDevTestData(authUser.uid,resetScope,resetPhrase);setResetNote('ล้างข้อมูลแล้ว: เวลา '+result.attendance+' รายการ · ใบลา '+result.leaves+' รายการ'+(resetScope==='all'?' · งาน '+result.assignments+' รายการ':'')+(result.attachmentErrors?' · ไฟล์แนบบางส่วนยังลบไม่ได้':''));resetDialog.current?.close();setResetConfirmed(false);}catch(e){setResetNote(e instanceof Error?e.message:'ล้างข้อมูลไม่สำเร็จ');}finally{resetLock.current=false;setResetBusy(false);}};
+  const openReset=(scope:'self'|'all')=>{if(resetLock.current||resetClosing)return;setResetScope(scope);setResetConfirmed(false);setResetPhrase('');setResetNote('');resetDialog.current?.showModal();};
+  const closeReset=()=>{if(!resetLock.current)setResetClosing(true);};
+  const resetSwipe=useSheetSwipe(closeReset,resetBusy||resetClosing);
+  useEffect(()=>{if(!resetClosing)return;const timer=window.setTimeout(()=>{resetDialog.current?.close();setResetClosing(false);setResetConfirmed(false);setResetPhrase('');},window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:280);return()=>window.clearTimeout(timer);},[resetClosing]);
+  const resetData=async()=>{if(!authUser||account?.role!=='dev'||!canReset||resetLock.current)return;resetLock.current=true;setResetBusy(true);setResetNote('');try{const result=await resetDevTestData(authUser.uid,resetScope,resetPhrase);setResetNote('ล้างข้อมูลแล้ว: เวลา '+result.attendance+' รายการ · ใบลา '+result.leaves+' รายการ'+(resetScope==='all'?' · งาน '+result.assignments+' รายการ':'')+(result.attachmentErrors?' · ไฟล์แนบบางส่วนยังลบไม่ได้':''));setResetClosing(true);}catch(e){setResetNote(e instanceof Error?e.message:'ล้างข้อมูลไม่สำเร็จ');}finally{resetLock.current=false;setResetBusy(false);}};
   useEffect(()=>()=>{resetDialog.current?.close();},[]);
   const changePush=async(test=false)=>{if(!authUser||pushLock.current)return;pushLock.current=true;setPushBusy(true);setPushNote('');try{if(test){setPushNote('กำลังส่งและรอยืนยันการรับจากอุปกรณ์นี้...');const result=await testEmployeePush();setPushNote(result.sent?(result.received?(result.displayed?'อุปกรณ์นี้ได้รับข้อความและสั่งแสดงแจ้งเตือนแล้ว':'อุปกรณ์นี้ได้รับข้อความ แต่ไม่สามารถแสดงแจ้งเตือนระบบได้'):'Firebase รับคำขอส่งแล้ว แต่ยังไม่ได้รับการยืนยันจากเครื่องนี้ กรุณาตรวจสิทธิ์แจ้งเตือนและลองอีกครั้ง'):result.devices===0?'เซิร์ฟเวอร์ไม่พบอุปกรณ์ที่ลงทะเบียน กรุณาปิดและเปิดการแจ้งเตือนใหม่':result.errors?.includes('messaging/registration-token-not-registered')||result.errors?.includes('messaging/installation-id-not-registered')?'ทะเบียนอุปกรณ์หมดอายุ กรุณาปิดและเปิดการแจ้งเตือนใหม่':result.errors?.length?'Firebase ส่งไม่สำเร็จ ('+result.devices+' อุปกรณ์): '+result.errors.join(', '):'ส่งไม่สำเร็จ กรุณาตรวจสอบการลงทะเบียนอุปกรณ์');}else if(pushOn){await disableEmployeePush(authUser.uid);setPushOn(false);setPushNote('ปิดการแจ้งเตือนอุปกรณ์นี้แล้ว');}else{await enableEmployeePush(authUser.uid,true,setPushNote);setPushOn(true);setPushNote('เปิดการแจ้งเตือนแล้ว');}}catch(e){setPushNote(e instanceof Error?e.message:'ดำเนินการไม่สำเร็จ');}finally{pushLock.current=false;setPushBusy(false);}};
   return (
@@ -131,22 +137,44 @@ export default function ProfilePage({
             </span>
             <ChevronRight size={19} aria-hidden="true" />
           </button>
-          {account?.role==='dev'&&<button type="button" className="profile-shortcut" aria-haspopup="dialog" aria-expanded={showSites} onClick={()=>setShowSites(true)}><span className="profile-shortcut__icon"><MapPin size={21}/></span><span className="profile-shortcut__body"><strong>จัดการจุดตอกบัตร</strong><small>เพิ่มหรือลบพื้นที่ที่อนุญาต</small></span><ChevronRight size={19}/></button>}
+
         </div>
       </section>
       {account?.role==='dev'&&showSites&&<DevSitesSheet onDismiss={()=>setShowSites(false)}/>}
       {account&&authUser&&<section className="profile-section" aria-label="การแจ้งเตือน"><div className="profile-section__heading"><div className="profile-section__title"><Bell size={19}/><h2>การแจ้งเตือน</h2></div></div><div className="profile-details"><div className="profile-details__row"><span>Push Notification</span><strong>{pushOn?'เปิดบนอุปกรณ์นี้':'ปิด'}</strong></div><button type="button" className="profile-google-auth__button" disabled={pushBusy} onClick={()=>void changePush()}>{pushBusy?'กำลังดำเนินการ...':pushOn?'ปิดการแจ้งเตือน':'เปิดการแจ้งเตือน'}</button>{pushOn&&<button type="button" className="profile-google-auth__button" style={{marginTop:8}} disabled={pushBusy} onClick={()=>void changePush(true)}>ทดสอบการแจ้งเตือน</button>}<p style={{fontSize:12,lineHeight:1.5}} role="status">{pushNote||'แจ้งเตือนตอกบัตรและงานที่ได้รับมอบหมาย · iPhone/iPad ให้เพิ่มแอปบนหน้าจอโฮมก่อน'}</p></div></section>}
-      {account?.role==='dev'&&authUser&&<section className="profile-section" aria-label="เครื่องมือ Dev">
-        <div className="profile-section__heading"><div className="profile-section__title"><Trash2 size={19}/><h2>เครื่องมือ Dev</h2></div></div>
-        <div className="profile-details"><button type="button" className="profile-google-auth__button" style={{color:'#b42318',borderColor:'#e9b7b2'}} disabled={resetBusy||pushBusy} onClick={()=>openReset('self')}>ล้างข้อมูลทดสอบของฉัน</button><button type="button" className="profile-google-auth__button" style={{marginTop:8,color:'#fff',background:'#b42318',borderColor:'#b42318'}} disabled={resetBusy||pushBusy} onClick={()=>openReset('all')}>ล้างข้อมูลทดสอบทุกคน</button><p role="status">{resetNote||'ล้างข้อมูลลงเวลา ใบลา และงานที่ได้รับมอบหมาย โดยไม่ลบบัญชี จุดตอกบัตร วันหยุด หรือการตั้งค่า Push'}</p></div>
-        <dialog ref={resetDialog} aria-label="ยืนยันล้างข้อมูลทดสอบ" onCancel={e=>{if(resetLock.current)e.preventDefault();}} style={{width:'min(90%,420px)',border:'1px solid #dfe5ef',borderRadius:20,padding:20,background:'#fff',color:'#20242c',fontFamily:'Kanit,sans-serif'}}>
-          <h2 style={{fontSize:21,margin:'0 0 12px'}}>{resetScope==='all'?'ล้างข้อมูลทดสอบทุกคน?':'ล้างข้อมูลทดสอบของฉัน?'}</h2><p>{resetScope==='all'?'เวลาเข้า–ออก สถานะค้าง ใบลา งานที่ได้รับมอบหมาย และประวัติทดสอบ Push ของพนักงานทุกคนจะถูกลบถาวร กรุณาหยุดการทดสอบบนเครื่องอื่นก่อนดำเนินการ':'เวลาเข้า–ออกทั้งหมดและใบลาของบัญชีนี้จะถูกลบถาวร รวมถึงรายการที่ค้างอยู่'}</p><p>ไม่ลบบัญชีผู้ใช้ จุดตอกบัตร วันหยุด หรือการตั้งค่าแจ้งเตือน</p>
-          <label style={{display:'flex',gap:10,alignItems:'center',margin:'16px 0'}}><input type="checkbox" checked={resetConfirmed} disabled={resetBusy} onChange={e=>setResetConfirmed(e.target.checked)}/> ยืนยันว่าข้อมูลในขอบเขตที่เลือกเป็นข้อมูลทดสอบทั้งหมด</label>
-          {resetScope==='all'&&<label style={{display:'grid',gap:6,marginBottom:12}}>พิมพ์ RESET ALL เพื่อยืนยัน<input value={resetPhrase} onChange={e=>setResetPhrase(e.target.value)} disabled={resetBusy} autoComplete="off" spellCheck={false} placeholder="RESET ALL" style={{padding:12,fontSize:16,border:'1px solid #dfe5ef',borderRadius:10}}/></label>}
-          {resetNote&&<p role="alert">{resetNote}</p>}
-          <button type="button" className="profile-google-auth__button" disabled={resetBusy||!canReset} onClick={()=>void resetData()} style={{background:'#b42318',color:'#fff',borderColor:'#b42318'}}>{resetBusy?'กำลังล้างข้อมูล...':'ยืนยันล้างข้อมูล'}</button>
-          <button type="button" className="profile-google-auth__button" disabled={resetBusy} onClick={()=>resetDialog.current?.close()}>ยกเลิก</button>
-        </dialog>
+      {account?.role==='dev'&&authUser&&<section className="profile-section profile-dev" aria-labelledby="profile-dev-title">
+        <div className="profile-section__heading"><div className="profile-section__title"><Wrench size={19}/><h2 id="profile-dev-title">เครื่องมือ Dev</h2></div><span className="profile-dev__tag">DEV</span></div>
+        <div className="profile-shortcuts__list profile-dev__list">
+          <button type="button" className="profile-shortcut" disabled={resetBusy} aria-haspopup="dialog" aria-expanded={showSites} onClick={()=>setShowSites(true)}>
+            <span className="profile-shortcut__icon"><MapPin size={21}/></span><span className="profile-shortcut__body"><strong>จัดการจุดตอกบัตร</strong><small>เพิ่ม เปิด–ปิด หรือลบพื้นที่</small></span><ChevronRight size={19}/>
+          </button>
+          <button type="button" className="profile-shortcut" disabled={resetBusy||pushBusy} aria-haspopup="dialog" onClick={()=>openReset('self')}>
+            <span className="profile-shortcut__icon profile-dev__danger-icon"><Trash2 size={21}/></span><span className="profile-shortcut__body"><strong>ล้างข้อมูลของฉัน</strong><small>เวลาเข้างาน–ออกงานและใบลา</small></span><ChevronRight size={19}/>
+          </button>
+          <button type="button" className="profile-shortcut" disabled={resetBusy||pushBusy} aria-haspopup="dialog" onClick={()=>openReset('all')}>
+            <span className="profile-shortcut__icon profile-dev__danger-icon"><Database size={21}/></span><span className="profile-shortcut__body"><strong className="profile-dev__danger-text">ล้างข้อมูลทุกคน</strong><small>ข้อมูลทดสอบทั้งบริษัท</small></span><ChevronRight size={19}/>
+          </button>
+        </div>
+        {resetNote&&<p className="profile-dev__result" role="status">{resetNote}</p>}
+        {createPortal(<dialog ref={resetDialog} className={'dev-sites-sheet dev-reset-sheet'+(resetClosing?' is-closing':'')} aria-labelledby="dev-reset-title" onCancel={e=>{e.preventDefault();closeReset();}} onClick={e=>{if(e.target===e.currentTarget)closeReset();}} {...resetSwipe}>
+          <div className="dev-sites-sheet__inner">
+            <div className="dev-sites-sheet__grab" data-sheet-drag aria-hidden="true"><span/></div>
+            <header className="dev-sites-sheet__heading" data-sheet-drag>
+              <span className="dev-sites-sheet__icon profile-dev__danger-icon"><Trash2 size={23}/></span><div><h2 id="dev-reset-title">{resetScope==='all'?'ล้างข้อมูลทุกคน':'ล้างข้อมูลของฉัน'}</h2><p>ข้อมูลที่ลบแล้วไม่สามารถกู้คืนจากแอปได้</p></div>
+            </header>
+            <div className="dev-sites-sheet__content dev-reset-sheet__content">
+              <div className="dev-reset-sheet__warning"><ShieldAlert size={20}/><div><strong>ลบข้อมูลทดสอบถาวร</strong><span>{resetScope==='all'?'กรุณาหยุดการทดสอบบนเครื่องอื่นก่อน':'เฉพาะบัญชีที่กำลังใช้งาน'}</span></div></div>
+              <div className="dev-reset-sheet__scope"><h3>ข้อมูลที่จะล้าง</h3><ul><li>เวลาเข้า–ออกและสถานะค้าง</li><li>ใบลาและไฟล์แนบ</li>{resetScope==='all'&&<><li>งานที่ได้รับมอบหมาย</li><li>ประวัติทดสอบ Push</li></>}</ul><p>คงบัญชีผู้ใช้ จุดตอกบัตร วันหยุด และการตั้งค่าแจ้งเตือนไว้</p></div>
+              <label className="dev-reset-sheet__check"><input type="checkbox" checked={resetConfirmed} disabled={resetBusy||resetClosing} onChange={e=>setResetConfirmed(e.target.checked)}/><span>ยืนยันว่าข้อมูลในขอบเขตนี้เป็นข้อมูลทดสอบทั้งหมด</span></label>
+              {resetScope==='all'&&<label className="dev-reset-sheet__phrase"><span>พิมพ์ <strong>RESET ALL</strong> เพื่อยืนยัน</span><input value={resetPhrase} onChange={e=>setResetPhrase(e.target.value)} disabled={resetBusy||resetClosing} autoComplete="off" spellCheck={false} placeholder="RESET ALL"/></label>}
+              {resetNote&&<p className="dev-reset-sheet__message" role="status">{resetNote}</p>}
+            </div>
+            <footer className="dev-sites-sheet__footer dev-reset-sheet__actions">
+              <button type="button" disabled={resetBusy||resetClosing} onClick={closeReset}>ยกเลิก</button>
+              <button type="button" className="dev-reset-sheet__confirm" disabled={resetBusy||resetClosing||!canReset} onClick={()=>void resetData()}>{resetBusy?<><LoaderCircle size={18} className="dev-reset-sheet__spinner"/> กำลังล้าง...</>:'ยืนยันล้างข้อมูล'}</button>
+            </footer>
+          </div>
+        </dialog>,document.body)}
       </section>}
       <section className="profile-google-auth" aria-label="เชื่อมบัญชี Google">
         <button type="button" className="profile-google-auth__button"
