@@ -1116,3 +1116,73 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
   .app-shell[data-view=home] .status-strip{margin-top:7px;min-height:40px;padding-block:6px}
   .app-shell[data-view=home] .preview-notice{display:none}
 }
+
+/* Shared employee component states. Focus rings stay INSIDE the control. */
+:is(.app-shell,.live-register,.login-screen,.dev-sites-sheet,.attendance-picker-sheet,.live-loading-dialog){
+  --field-border:#d3dbe7;--field-surface:#fff;--field-ink:#20242c;--field-muted:#67717f;
+  --field-focus:var(--employee-primary);--field-error:#b42318;--field-disabled:#f1f3f7;
+}
+.app-shell[data-period=night]:not([data-view=home]):not([data-view=profile]){
+  --field-border:#496078;--field-surface:#203b55;--field-ink:#f0f6ff;--field-muted:#bdcbd9;
+  --field-focus:#b0c9ff;--field-error:#ff9f99;--field-disabled:#29455f;
+}
+:is(.app-shell,.live-register,.dev-sites-sheet) :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select),
+:is(.app-shell,.live-register,.dev-sites-sheet) .attendance-picker .attendance-picker-trigger{
+  min-width:0;max-width:100%;width:100%;font-family:inherit;font-size:16px;font-weight:400;
+  border:1px solid var(--field-border);border-radius:12px;color:var(--field-ink);background:var(--field-surface);
+  outline:none;box-shadow:none;line-height:1.45;
+}
+:is(.app-shell,.live-register,.dev-sites-sheet) :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]),select),
+:is(.app-shell,.live-register,.dev-sites-sheet) .attendance-picker .attendance-picker-trigger{min-height:46px;padding:10px 12px}
+:is(.app-shell,.live-register,.dev-sites-sheet) :is(input,textarea)::placeholder{color:var(--field-muted);opacity:1}
+:is(.app-shell,.live-register,.dev-sites-sheet) :is(input,textarea,select):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):focus,
+:is(.app-shell,.live-register,.dev-sites-sheet) .attendance-picker .attendance-picker-trigger:is(:focus-visible,[aria-expanded=true]){
+  outline:none;border-color:var(--field-focus);box-shadow:inset 0 0 0 1px var(--field-focus);
+}
+:is(.app-shell,.live-register,.dev-sites-sheet) :is(input,textarea,select,.attendance-picker-trigger)[aria-invalid=true],
+:is(.app-shell,.live-register,.dev-sites-sheet) :is(input,textarea,select,.attendance-picker-trigger)[aria-invalid=true]:focus{
+  border-color:var(--field-error);box-shadow:inset 0 0 0 1px var(--field-error);
+}
+:is(.app-shell,.live-register,.dev-sites-sheet) :is(input,textarea,select):not([type=checkbox]):not([type=radio]):not([type=hidden]):disabled,
+:is(.app-shell,.live-register,.dev-sites-sheet) .attendance-picker-trigger:disabled{
+  background:var(--field-disabled);color:var(--field-muted);opacity:.8;cursor:default;
+}
+:is(.app-shell,.live-register,.login-screen,.dev-sites-sheet,.attendance-picker-sheet) button:focus-visible{
+  outline:2px solid var(--field-focus);outline-offset:-3px;
+}
+:is(.app-shell,.live-register,.dev-sites-sheet) .attendance-picker .attendance-picker-trigger:focus-visible{outline:none}
+:is(.app-shell,.live-register,.dev-sites-sheet) :is(input[type=checkbox],input[type=radio]){accent-color:var(--employee-primary);flex-shrink:0}
+:is(.app-shell,.live-register,.dev-sites-sheet) :is(input[type=checkbox],input[type=radio]):focus-visible{outline:2px solid var(--field-focus);outline-offset:-2px}
+:is(.app-shell,.live-register,.dev-sites-sheet) label{min-width:0;overflow-wrap:anywhere}
+.live-register .live-fields label,.dev-sites-sheet .hr-form-grid label,.app-shell .history-edit-preview__form label,.dev-reset-sheet__phrase{
+  font-size:14px;font-weight:500;line-height:1.45;gap:6px;
+}
+.live-register .live-field-error{font-size:12px;font-weight:400;color:var(--field-error)}
+.live-register .live-fixed-hours span{background:#eaf0fa;color:var(--employee-primary);font-weight:500}
+.app-shell .leave-input-wrap input:not([type=hidden]){border:0;background:transparent;box-shadow:none;outline:none}
+.app-shell .leave-input-wrap input:not([type=hidden]):focus{border:0;box-shadow:none;outline:none}
+.app-shell .leave-simple-reason{padding:10px 12px;min-width:0;font-size:16px}
+.app-shell .leave-simple-reason:focus{outline:none;border-color:var(--field-focus);box-shadow:inset 0 0 0 1px var(--field-focus)}
+.app-shell .leave-simple-date,.app-shell .leave-simple-type-choice,.app-shell .leave-control{border-radius:12px}
+.app-shell .leave-form--simple :is(.leave-simple-date,.leave-simple-type-choice,.leave-simple-partday__button):focus-visible,
+.app-shell .leave-type-sheet--popup .leave-type-option--tile:focus-visible,
+.app-shell .leave-picker__day:focus-visible{outline:2px solid var(--field-focus);outline-offset:-3px}
+.dev-reset-sheet .dev-reset-sheet__phrase input{font-family:inherit;font-size:16px;scroll-margin-block:10px}
+.dev-reset-sheet .dev-reset-sheet__check{font-weight:400;line-height:1.5}
+:root[data-view=profile] .dev-reset-sheet .dev-reset-sheet__actions .dev-reset-sheet__confirm{background:#b42318;color:#fff;border-color:#b42318}
+:root[data-view=profile] .dev-reset-sheet .dev-reset-sheet__actions .dev-reset-sheet__confirm:disabled{background:#f6e7e5;color:#a06460;border-color:#f0d7d4;opacity:1}
+.dev-reset-sheet__content{min-width:0;grid-template-columns:minmax(0,1fr)}
+.dev-sites-sheet__heading,.dev-sites-sheet__footer{flex-shrink:0}
+.attendance-picker .attendance-picker-trigger span{white-space:normal;line-height:1.4;overflow-wrap:anywhere}
+.attendance-picker-sheet button:disabled{opacity:.55;cursor:default}
+.attendance-picker-sheet .attendance-picker-option:focus-visible,.attendance-picker-sheet .attendance-date-dropdown:focus-visible{outline:2px solid var(--field-focus);outline-offset:-3px}
+.attendance-picker-sheet .attendance-picker-option[aria-pressed=true],.attendance-picker-sheet .attendance-date-dropdown[aria-expanded=true]{border-color:var(--employee-primary);background:#eaf0fa;color:var(--employee-primary)}
+.attendance-picker-sheet .attendance-date-part>span{font-size:14px;font-weight:500;color:#67717f}
+.app-shell .dialog-confirm-actions button:focus-visible{outline-offset:-3px}
+@media(min-width:540px){
+  .app-shell :is(.calendar-popup,.calendar-day-popup,.history-popup,.leave-modal,.leave-picker,.leave-confirm-sheet){border-radius:24px}
+}
+@media(max-width:355px){
+  .dev-reset-sheet__phrase input{padding-inline:10px}
+  .dev-reset-sheet__check{font-size:13px}
+}

@@ -256,7 +256,7 @@ body:has(.dev-sites-sheet[open]) .app-scroll{overflow:hidden!important;overscrol
 .dev-reset-sheet__check input{width:20px;height:20px;flex:none;accent-color:var(--employee-primary);margin:0}
 .dev-reset-sheet__phrase{display:grid;gap:5px;font-size:13px;color:#67717f}
 .dev-reset-sheet__phrase input{min-height:46px;width:100%;min-width:0;border:1px solid #cdd6e3;border-radius:12px;background:#fff;color:#20242c;padding:10px 12px;font:inherit;font-size:16px}
-.dev-reset-sheet__phrase input:focus{outline:2px solid var(--employee-primary);outline-offset:1px}
+
 .dev-reset-sheet__message{margin:0;padding:10px 12px;border-radius:12px;background:#f5f7fa;color:#20242c;font-size:13px;overflow-wrap:anywhere}
 .dev-reset-sheet__actions{display:grid;grid-template-columns:1fr 1.3fr;gap:10px}
 .dev-reset-sheet__actions button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;font-size:15px}

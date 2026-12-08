@@ -13,24 +13,27 @@ function Sheet({ title, children, onDismiss, onConfirm }: { title: string; child
   const id=useId();
   const [closing,setClosing]=useState(false);
   const close=()=>setClosing(true);
+  const dismissRef=useRef(onDismiss);dismissRef.current=onDismiss;
+  const confirmLock=useRef(false);
   const swipe=useSheetSwipe(close,closing);
   useEffect(()=>{
     const dialog=ref.current;
+    const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
     dialog?.showModal();
-    return ()=>{if(dialog?.open) dialog.close();};
+    return ()=>{if(dialog?.open) dialog.close();previous?.focus({preventScroll:true});};
   },[]);
   useEffect(()=>{
     if(!closing)return;
-    const timer=window.setTimeout(onDismiss,window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:220);
+    const timer=window.setTimeout(()=>dismissRef.current(),window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:220);
     return ()=>window.clearTimeout(timer);
-  },[closing,onDismiss]);
+  },[closing]);
   return createPortal(<dialog ref={ref} aria-labelledby={id} className={'attendance-picker-sheet'+(closing?' is-closing':'')} onCancel={e=>{e.preventDefault();close();}}
     onClick={e=>{if(e.target===e.currentTarget)close();}} {...swipe}>
     <div className="attendance-picker-inner">
       <div className="attendance-picker-handle" data-sheet-drag aria-hidden="true"/>
       <header className="attendance-picker-heading" data-sheet-drag><h2 id={id}>{title}</h2></header>
       {children(close)}
-      {onConfirm ? <div className="attendance-date-actions"><button type="button" onClick={close}>ยกเลิก</button><button type="button" className="attendance-picker-done" disabled={closing} onClick={()=>{onConfirm();close();}}>ยืนยัน</button></div> : <button type="button" className="attendance-picker-done" onClick={close}>ปิด</button>}
+      {onConfirm ? <div className="attendance-date-actions"><button type="button" onClick={close}>ยกเลิก</button><button type="button" className="attendance-picker-done" disabled={closing} onClick={()=>{if(confirmLock.current)return;confirmLock.current=true;onConfirm();close();}}>ยืนยัน</button></div> : <button type="button" className="attendance-picker-done" onClick={close}>ปิด</button>}
     </div>
   </dialog>, document.body);
 }

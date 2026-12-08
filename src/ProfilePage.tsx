@@ -48,7 +48,7 @@ export default function ProfilePage({
   const [resetScope,setResetScope]=useState<'self'|'all'>('self');
   const [resetPhrase,setResetPhrase]=useState('');
   const canReset=resetConfirmed&&(resetScope==='self'||resetPhrase==='RESET ALL');
-  const openReset=(scope:'self'|'all')=>{if(resetLock.current||resetClosing)return;setResetScope(scope);setResetConfirmed(false);setResetPhrase('');setResetNote('');resetDialog.current?.showModal();};
+  const openReset=(scope:'self'|'all')=>{if(resetLock.current||resetClosing)return;setResetScope(scope);setResetConfirmed(false);setResetPhrase('');setResetNote('');resetDialog.current?.showModal();resetDialog.current?.querySelector<HTMLButtonElement>('.dev-reset-sheet__actions button')?.focus({preventScroll:true});};
   const closeReset=()=>{if(!resetLock.current)setResetClosing(true);};
   const resetSwipe=useSheetSwipe(closeReset,resetBusy||resetClosing);
   useEffect(()=>{if(!resetClosing)return;const timer=window.setTimeout(()=>{resetDialog.current?.close();setResetClosing(false);setResetConfirmed(false);setResetPhrase('');},window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:280);return()=>window.clearTimeout(timer);},[resetClosing]);
@@ -166,7 +166,7 @@ export default function ProfilePage({
               <div className="dev-reset-sheet__warning"><ShieldAlert size={20}/><div><strong>ลบข้อมูลทดสอบถาวร</strong><span>{resetScope==='all'?'กรุณาหยุดการทดสอบบนเครื่องอื่นก่อน':'เฉพาะบัญชีที่กำลังใช้งาน'}</span></div></div>
               <div className="dev-reset-sheet__scope"><h3>ข้อมูลที่จะล้าง</h3><ul><li>เวลาเข้า–ออกและสถานะค้าง</li><li>ใบลาและไฟล์แนบ</li>{resetScope==='all'&&<><li>งานที่ได้รับมอบหมาย</li><li>ประวัติทดสอบ Push</li></>}</ul><p>คงบัญชีผู้ใช้ จุดตอกบัตร วันหยุด และการตั้งค่าแจ้งเตือนไว้</p></div>
               <label className="dev-reset-sheet__check"><input type="checkbox" checked={resetConfirmed} disabled={resetBusy||resetClosing} onChange={e=>setResetConfirmed(e.target.checked)}/><span>ยืนยันว่าข้อมูลในขอบเขตนี้เป็นข้อมูลทดสอบทั้งหมด</span></label>
-              {resetScope==='all'&&<label className="dev-reset-sheet__phrase"><span>พิมพ์ <strong>RESET ALL</strong> เพื่อยืนยัน</span><input value={resetPhrase} onChange={e=>setResetPhrase(e.target.value)} disabled={resetBusy||resetClosing} autoComplete="off" spellCheck={false} placeholder="RESET ALL"/></label>}
+              {resetScope==='all'&&<label className="dev-reset-sheet__phrase"><span>พิมพ์ <strong>RESET ALL</strong> เพื่อยืนยัน</span><input value={resetPhrase} onChange={e=>setResetPhrase(e.target.value.toUpperCase())} disabled={resetBusy||resetClosing} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="RESET ALL"/></label>}
               {resetNote&&<p className="dev-reset-sheet__message" role="status">{resetNote}</p>}
             </div>
             <footer className="dev-sites-sheet__footer dev-reset-sheet__actions">
