@@ -2,6 +2,9 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import type {User} from 'firebase/auth';
 import ProfilePage from '../src/ProfilePage';
+import {SitesPanelView} from '../src/LiveAttendanceAdmin';
+import '../src/hr-preview.css';
+import '../src/hr-redesign.css';
 import {AttendanceSelect,AttendanceDate} from '../src/AttendanceControls';
 import '../src/live-access.css';
 import '../src/styles.css';
@@ -10,7 +13,9 @@ const role={role:'dev' as const,active:true,code:'QA',firstName:'ทดสอบ
 const user={uid:'ui-qa-fixture',email:'qa@example.invalid'} as User;
 document.documentElement.dataset.view='profile';document.documentElement.dataset.period='night';
 const isForm=location.search.includes('form=1');
-createRoot(document.getElementById('root')!).render(isForm?
+const isSites=location.search.includes('sites=1');
+const sites=[{id:'qa',name:'ศูนย์ทดสอบจุดตอกบัตรที่มีชื่อสถานที่ยาว',kind:'site' as const,latitude:13.7,longitude:100.5,radiusMeters:100,enabled:true}];
+createRoot(document.getElementById('root')!).render(isSites?<dialog open className="dev-sites-sheet"><div className="dev-sites-sheet__inner"><div className="dev-sites-sheet__content"><SitesPanelView compact source={{sites,ready:true,error:''}}/></div></div></dialog>:isForm?
  <main className="live-access"><section className="live-panel live-register"><div className="live-fields">
  <label>ชื่อ<input id="qa-name" placeholder="ชื่อ"/></label>
  <label>ผิดพลาด<input id="qa-invalid" aria-invalid="true" defaultValue=""/></label>

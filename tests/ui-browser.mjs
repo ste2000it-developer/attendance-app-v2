@@ -51,7 +51,22 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await check(page,'.attendance-date-options');
   await page.locator('.attendance-date-actions button').first().click();
   await page.locator('.attendance-picker-sheet').waitFor({state:'hidden'});
+  await page.goto(base+'tests/ui-harness.html?sites=1');
+  await check(page,'.dev-sites-sheet .hr-employee-account');
+  const colors=await page.locator('.dev-sites-sheet .hr-employee-account').evaluate(e=>({background:getComputedStyle(e).backgroundColor,text:getComputedStyle(e.querySelector('strong')).color}));
+  assert.equal(colors.background,'rgb(32, 59, 85)');assert.equal(colors.text,'rgb(240, 246, 255)');
+  const editColors=await page.locator('.dev-site-edit').evaluate(e=>({background:getComputedStyle(e).backgroundColor,text:getComputedStyle(e).color}));
+  assert.equal(editColors.background,'rgb(41, 69, 95)');assert.equal(editColors.text,'rgb(176, 201, 255)');
+  await page.locator('.dev-site-edit').click();await focusCheck(page,'.dev-site-panel input[name=name]');
+  assert.equal(await page.locator('.dev-site-panel input[name=name]').inputValue(),'ศูนย์ทดสอบจุดตอกบัตรที่มีชื่อสถานที่ยาว');
+  await page.locator('.dev-site-panel__back').click();
+  // No Firebase actions are submitted by the fixture.
+  await page.clock.setFixedTime(new Date('2026-12-08T16:38:00Z'));
   await page.goto(base+'?employee-preview=1');
+  await page.locator('.app-shell[data-period=night][data-view=home]').waitFor({state:'visible'});
+  assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'),'#0e233b');
+  assert.equal(await page.locator('html').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(14, 35, 59)');
+
   await page.locator('.v1-main-action').waitFor({state:'visible'});
   await page.locator('.v1-main-action').click();
   await check(page,'.app-dialog');await page.locator('.app-dialog .dialog-primary').click();

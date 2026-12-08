@@ -7,8 +7,13 @@ import { readLocation, useSites, useAttendance, type LiveSite } from './liveAtte
 import { AttendanceSelect } from './AttendanceControls';
 import { type DemoEmployee } from './HRPreview';
 
-export function LiveSitesPanel({readOnly=false,compact=false,onBusyChange}:{readOnly?:boolean;compact?:boolean;onBusyChange?:(busy:boolean)=>void}={}){
-  const {sites,ready,error}=useSites(true);
+type SitePanelProps={readOnly?:boolean;compact?:boolean;onBusyChange?:(busy:boolean)=>void};
+export function LiveSitesPanel(props:SitePanelProps={}){
+  const source=useSites(true);
+  return <SitesPanelView {...props} source={source}/>;
+}
+export function SitesPanelView({readOnly=false,compact=false,onBusyChange,source}:SitePanelProps&{source:ReturnType<typeof useSites>}){
+  const {sites,ready,error}=source;
   const [busy,setBusy]=useState(false);
   const lock=useRef(false);
   const [adding,setAdding]=useState(false);
