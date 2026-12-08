@@ -146,7 +146,7 @@ export default function ProfilePage({
         <div className="profile-section__heading"><div className="profile-section__title"><Wrench size={19}/><h2 id="profile-dev-title">เครื่องมือ Dev</h2></div><span className="profile-dev__tag">DEV</span></div>
         <div className="profile-shortcuts__list profile-dev__list">
           <button type="button" className="profile-shortcut" disabled={resetBusy} aria-haspopup="dialog" aria-expanded={showSites} onClick={()=>setShowSites(true)}>
-            <span className="profile-shortcut__icon"><MapPin size={21}/></span><span className="profile-shortcut__body"><strong>จัดการจุดตอกบัตร</strong><small>เพิ่ม เปิด–ปิด หรือลบพื้นที่</small></span><ChevronRight size={19}/>
+            <span className="profile-shortcut__icon"><MapPin size={21}/></span><span className="profile-shortcut__body"><strong>จัดการจุดตอกบัตร</strong><small>เพิ่ม แก้ไข เปิด–ปิด หรือลบพื้นที่</small></span><ChevronRight size={19}/>
           </button>
           <button type="button" className="profile-shortcut" disabled={resetBusy||pushBusy} aria-haspopup="dialog" onClick={()=>openReset('self')}>
             <span className="profile-shortcut__icon profile-dev__danger-icon"><Trash2 size={21}/></span><span className="profile-shortcut__body"><strong>ล้างข้อมูลของฉัน</strong><small>เวลาเข้างาน–ออกงานและใบลา</small></span><ChevronRight size={19}/>

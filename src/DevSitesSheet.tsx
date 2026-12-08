@@ -31,7 +31,7 @@ export default function DevSitesSheet({onDismiss}:{onDismiss:()=>void}){
       <div className="dev-sites-sheet__grab" data-sheet-drag aria-hidden="true"><span/></div>
       <header className="dev-sites-sheet__heading" data-sheet-drag>
         <span className="dev-sites-sheet__icon"><MapPin size={24}/></span>
-        <div><h2 id="dev-sites-title">จัดการจุดตอกบัตร</h2><p>เพิ่มหรือลบพื้นที่ที่อนุญาต</p></div>
+        <div><h2 id="dev-sites-title">จัดการจุดตอกบัตร</h2><p>เพิ่ม แก้ไข หรือลบพื้นที่ที่อนุญาต</p></div>
       </header>
       <div className="dev-sites-sheet__content"><LiveSitesPanel compact onBusyChange={setBusy}/></div>
       <footer className="dev-sites-sheet__footer"><button ref={closeButton} type="button" disabled={busy||closing} onClick={close}>ปิด</button></footer>

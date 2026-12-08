@@ -1197,3 +1197,61 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .app-shell .leave-form--simple textarea:focus-visible{outline:none;box-shadow:inset 0 0 0 1px var(--field-focus)}
 .app-shell :is(.history-page,.calendar-page,.leave-page,.profile-page) button:focus-visible,
 .app-shell [role=dialog] button:focus-visible{outline-offset:-3px}
+
+/* Restore night palette to the V1-style Home and Profile without geometry changes. */
+:root[data-period=night]:is([data-view=home],[data-view=profile]){--device-canvas:#0e233b;color-scheme:dark}
+:root[data-period=night][data-calendar-open=true]{--device-canvas:var(--calendar-chrome-color)}
+.app-shell[data-period=night]:is([data-view=home],[data-view=profile]){
+  --page-bg:#0e233b;--body-text:#f0f6ff;--subtext:#b1c4d5;--panel:#182e47;--panel-border:#35516e;
+  --status-bg:#1b314a;--line:#35516e;--nav-bg:#10263e;--accent:#9bbdff;--status-bar-edge:#0e233b;color-scheme:dark;
+  --field-border:#496078;--field-surface:#203b55;--field-ink:#f0f6ff;--field-muted:#bdcbd9;--field-focus:#b0c9ff;--field-error:#ff9f99;--field-disabled:#29455f;
+}
+.app-shell[data-period=night][data-view=home] .v1-home-shell{background:#182e47;box-shadow:0 8px 18px #0003}
+.app-shell[data-period=night][data-view=home] .v1-time-card{background:#10263e;color:#f0f6ff;border-color:#35516e;box-shadow:none}
+.app-shell[data-period=night][data-view=home] .v1-clock-time{color:#b0c9ff}
+.app-shell[data-period=night][data-view=home] .v1-time-divider{background:#35516e}
+.app-shell[data-period=night][data-view=home] :is(.v1-date,.v1-work-times,.v1-work-duration){color:#b1c4d5}
+.app-shell[data-period=night][data-view=home] .v1-work-times strong{color:#f0f6ff}
+.app-shell[data-period=night][data-view=home] :is(.v1-location-row,.v1-home-header .header-icon){background:#203b55;border-color:#35516e;color:#b0c9ff}
+.app-shell[data-period=night][data-view=home] .v1-location-text small{color:#b1c4d5}
+.app-shell[data-period=night][data-view=home] .v1-location-text strong{color:#f0f6ff}
+.app-shell[data-period=night][data-view=home] .v1-location-pin{background:#492d3b;color:#ffaaa9}
+.app-shell[data-period=night][data-view=home] .work-today-card__icon{background:#29455f;color:#b0c9ff}
+.app-shell[data-period=night][data-view=profile] .profile-page{
+  --pf-bg:#0e233b;--pf-surface:#182e47;--pf-ink:#f0f6ff;--pf-muted:#b1c4d5;--pf-line:#35516e;--pf-soft:#29455f;--pf-accent:#9bbdff;
+}
+.app-shell[data-period=night][data-view=profile] .profile-hero{background:#182e47;color:#f0f6ff;box-shadow:0 8px 18px #0003}
+.app-shell[data-period=night][data-view=profile] .profile-hero__avatar{background:#29455f;border-color:#182e47;color:#b0c9ff}
+.app-shell[data-period=night][data-view=profile] .profile-hero__identity h2{color:#f0f6ff}
+.app-shell[data-period=night][data-view=profile] .profile-hero__identity p{color:#b1c4d5}
+.app-shell[data-period=night][data-view=profile] .profile-hero__status{background:#203b55;color:#d4e1ef}
+.app-shell[data-period=night][data-view=profile] .profile-heading__back{background:#182e47;border-color:#35516e;color:#b0c9ff}
+.app-shell[data-period=night][data-view=profile] .bottom-nav{--subtext:#b1c4d5}
+.app-shell[data-period=night] .bottom-nav__item--active,.app-shell[data-period=night] .bottom-nav__item--active span{color:#9bbdff}
+.app-shell[data-period=night] .bottom-nav__item:active{background:#29455f}
+.app-shell[data-period=night][data-view=profile] .profile-dev__tag{background:#29455f;color:#b0c9ff}
+.app-shell[data-period=night][data-view=profile] .profile-dev__danger-text{color:#ffaaa9}
+:root[data-period=night] :is(.dev-sites-sheet,.attendance-picker-sheet){
+  --field-border:#496078;--field-surface:#203b55;--field-ink:#f0f6ff;--field-muted:#bdcbd9;--field-focus:#b0c9ff;--field-error:#ff9f99;--field-disabled:#29455f;
+  color-scheme:dark;background:#182e47;color:#f0f6ff;
+}
+:root[data-period=night][data-view] .dev-sites-sheet{background:#182e47;color:#f0f6ff;color-scheme:dark}
+:root[data-period=night][data-view] .dev-sites-sheet :is(.hr-employee-account,.hr-secondary,.dev-reset-sheet__scope,.dev-reset-sheet__check){background:#203b55;border-color:#496078;color:#f0f6ff}
+:root[data-period=night][data-view] .dev-sites-sheet .hr-form-grid input:not([type=hidden]){background:var(--field-surface);color:var(--field-ink);border-color:var(--field-border)}
+:root[data-period=night][data-view] .dev-sites-sheet .hr-form-grid input:not([type=hidden]):focus{border-color:var(--field-focus)}
+:root[data-period=night][data-view] .dev-sites-sheet :is(.dev-sites-sheet__icon,.dev-site-panel__pin,.dev-site-panel__empty,.hr-message,.dev-sites-sheet__footer button,.dev-reset-sheet__message){background:#29455f;color:#dbe9ff;border-color:#496078}
+:root[data-period=night][data-view] .dev-sites-sheet .dev-site-panel__identity strong{color:#f0f6ff}
+:root[data-period=night][data-view] .dev-sites-sheet :is(.dev-sites-sheet__heading p,.dev-site-panel__identity span,.dev-site-panel__identity small,.dev-site-panel__toolbar small,.dev-reset-sheet__phrase,.dev-reset-sheet__scope p){color:#b1c4d5}
+:root[data-period=night][data-view] .dev-sites-sheet .dev-reset-sheet__scope p{border-color:#496078}
+:root[data-period=night][data-view] .dev-sites-sheet .dev-reset-sheet__warning{background:#492d3b;color:#ffb4ae;border-color:#714451}
+:root[data-period=night][data-view=profile] .dev-reset-sheet .dev-reset-sheet__actions .dev-reset-sheet__confirm{background:#b42318;color:#fff;border-color:#b42318}
+:root[data-period=night][data-view=profile] .dev-reset-sheet .dev-reset-sheet__actions .dev-reset-sheet__confirm:disabled{background:#492d3b;color:#e6a8a2;border-color:#714451}
+:root[data-period=night] .profile-dev__danger-icon{background:#492d3b!important;color:#ffb4ae!important}
+:root[data-period=night] .attendance-picker-sheet button{background:#203b55;color:#f0f6ff;border-color:#496078}
+:root[data-period=night] .attendance-picker-sheet button:is([aria-pressed=true],.is-selected,[aria-expanded=true]){background:#29455f;color:#b0c9ff;border-color:#9bbdff}
+:root[data-period=night] .attendance-picker-sheet .attendance-picker-done{background:var(--employee-primary);color:#fff;border-color:var(--employee-primary)}
+:root[data-period=night] .attendance-picker-sheet .attendance-date-part>span{color:#b1c4d5}
+:root[data-period=night][data-view=home] .app-update-sheet .app-update-sheet__body p{color:#b1c4d5}
+.dev-sites-sheet .dev-site-actions .dev-site-edit{color:var(--field-focus)}
+.dev-sites-sheet .dev-site-actions>button{flex:1 1 0;min-width:0;white-space:normal;padding-inline:6px}
+.dev-sites-sheet .dev-site-panel__back{color:var(--field-focus)}
