@@ -97,6 +97,18 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   // Test automatic GPS startup without a tap, including Safari's missing
   // Permissions API, denial handling and foreground restoration.
   if(viewport.width===390){
+    const pushContext=await browser.newContext({viewport});
+    await pushContext.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+    const pushPage=await pushContext.newPage();
+    await pushPage.goto(base+'tests/ui-harness.html?push=1');
+    await pushPage.getByRole('button',{name:'test push'}).click();
+    const emit=age=>pushPage.evaluate(age=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'attendance-push-received',tag:'test-'+(Date.now()-age),title:'Test',body:'Test',displayed:true}})),age);
+    await emit(60000);
+    assert.equal(await pushPage.locator('#qa-push').innerText(),'pending');
+    await emit(0);
+    await pushPage.locator('#qa-push').filter({hasText:'received'}).waitFor({timeout:2000});
+    await pushContext.close();
+    console.log('PASS PUSH early local receipt '+engine);
     for(const permission of ['granted','prompt','unknown','denied']){
       const gpsContext=await browser.newContext({viewport});
       await gpsContext.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());

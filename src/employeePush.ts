@@ -84,8 +84,12 @@ export async function disableEmployeePush(uid:string){
 type Receipt={tag:string;title:string;body:string;displayed:boolean};
 const receiptListeners=new Set<(receipt:Receipt)=>void>();
 function publishReceipt(receipt:Receipt){for(const callback of receiptListeners)callback(receipt);}
-export async function testEmployeePush(progress:(message:string)=>void=()=>{}){
-  type SendResult={sent:number;devices?:number;errors?:string[]};
+type SendResult={sent:number;devices?:number;errors?:string[]};
+export function testEmployeePush(progress:(message:string)=>void=()=>{}){
+  return awaitPushTest(()=>httpsCallable<unknown,SendResult>(functions,'testEmployeePush',{timeout:20000})({}).then(r=>r.data),progress);
+}
+// Injectable send transport lets browser tests exercise the real receipt logic without Firebase writes.
+export async function awaitPushTest(send:()=>Promise<SendResult>,progress:(message:string)=>void=()=>{}){
   type TestResult=SendResult&{received:boolean;displayed:boolean};
   const started=Date.now();
   let completed=false,checking=false,timer=0,poll=0,receiptTimer=0;
@@ -131,9 +135,9 @@ export async function testEmployeePush(progress:(message:string)=>void=()=>{}){
     // A single overall deadline, not a 20s server wait followed by another 15s.
     timer=window.setTimeout(()=>{if(server)finish({...server,received:false,displayed:false});else fail(new Error('ยังไม่ได้รับผลการทดสอบจากเซิร์ฟเวอร์หรืออุปกรณ์นี้'));},20000);
     poll=window.setInterval(()=>void inspectNotifications(),750);
-    void httpsCallable<unknown,SendResult>(functions,'testEmployeePush',{timeout:20000})({}).then(response=>{
+    void Promise.resolve().then(send).then(response=>{
       if(completed)return;
-      server=response.data;
+      server=response;
       if(!server.sent){finish({...server,received:false,displayed:false});return;}
       progress('ส่งแล้ว · กำลังตรวจการรับของเครื่องนี้');
       void inspectNotifications();

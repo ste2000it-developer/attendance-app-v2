@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import type {User} from 'firebase/auth';
 import ProfilePage from '../src/ProfilePage';
 import {useForegroundLocation} from '../src/liveAttendance';
+import {awaitPushTest} from '../src/employeePush';
 import {SitesPanelView} from '../src/LiveAttendanceAdmin';
 import '../src/hr-preview.css';
 import '../src/hr-redesign.css';
@@ -15,13 +16,19 @@ const user={uid:'ui-qa-fixture',email:'qa@example.invalid'} as User;
 document.documentElement.dataset.view='profile';document.documentElement.dataset.period='night';
 const isForm=location.search.includes('form=1');
 const isGps=location.search.includes('gps=1');
+const isPush=location.search.includes('push=1');
+function PushFixture(){
+ const [status,setStatus]=React.useState('idle');
+ const begin=()=>{setStatus('pending');void awaitPushTest(()=>new Promise(()=>{})).then(r=>setStatus(r.received&&r.displayed?'received':'unconfirmed'),()=>setStatus('error'));};
+ return <div><button onClick={begin}>test push</button><output id="qa-push">{status}</output></div>;
+}
 function GpsFixture(){
  const state=useForegroundLocation(true);
  return <div><output id="qa-gps">{state.reading?'ready':state.error||'checking'}</output><button onClick={state.request}>retry</button></div>;
 }
 const isSites=location.search.includes('sites=1');
 const sites=[{id:'qa',name:'ศูนย์ทดสอบจุดตอกบัตรที่มีชื่อสถานที่ยาว',kind:'site' as const,latitude:13.7,longitude:100.5,radiusMeters:100,enabled:true}];
-createRoot(document.getElementById('root')!).render(isGps?<React.StrictMode><GpsFixture/></React.StrictMode>:isSites?<dialog open className="dev-sites-sheet"><div className="dev-sites-sheet__inner"><div className="dev-sites-sheet__content"><SitesPanelView compact source={{sites,ready:true,error:''}}/></div></div></dialog>:isForm?
+createRoot(document.getElementById('root')!).render(isPush?<PushFixture/>:isGps?<React.StrictMode><GpsFixture/></React.StrictMode>:isSites?<dialog open className="dev-sites-sheet"><div className="dev-sites-sheet__inner"><div className="dev-sites-sheet__content"><SitesPanelView compact source={{sites,ready:true,error:''}}/></div></div></dialog>:isForm?
  <main className="live-access"><section className="live-panel live-register"><div className="live-fields">
  <label>ชื่อ<input id="qa-name" placeholder="ชื่อ"/></label>
  <label>ผิดพลาด<input id="qa-invalid" aria-invalid="true" defaultValue=""/></label>
