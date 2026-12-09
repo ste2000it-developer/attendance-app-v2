@@ -84,19 +84,68 @@ export async function disableEmployeePush(uid:string){
 type Receipt={tag:string;title:string;body:string;displayed:boolean};
 const receiptListeners=new Set<(receipt:Receipt)=>void>();
 function publishReceipt(receipt:Receipt){for(const callback of receiptListeners)callback(receipt);}
-export async function testEmployeePush(){
-  let resolveReceipt:(value:Receipt)=>void=()=>{};
-  const receipt=new Promise<Receipt>(resolve=>{resolveReceipt=resolve;});
+export async function testEmployeePush(progress:(message:string)=>void=()=>{}){
+  type SendResult={sent:number;devices?:number;errors?:string[]};
+  type TestResult=SendResult&{received:boolean;displayed:boolean};
   const started=Date.now();
-  const receive=(value:Receipt)=>{if(value.tag.startsWith('test-')&&Number(value.tag.slice(5))>=started-30000)resolveReceipt(value);};
+  let completed=false,checking=false,timer=0,poll=0,receiptTimer=0;
+  let server:SendResult|undefined;
+  let resolveResult:(value:TestResult)=>void=()=>{};
+  let rejectResult:(reason:unknown)=>void=()=>{};
+  const result=new Promise<TestResult>((resolve,reject)=>{resolveResult=resolve;rejectResult=reject;});
+  const finish=(value:TestResult)=>{if(completed)return;completed=true;resolveResult(value);};
+  const fail=(error:unknown)=>{if(completed)return;completed=true;rejectResult(error);};
+  // Existing server protocol uses a timestamp tag and one test per minute.
+  const matches=(tag:string)=>/^test-\d+$/.test(tag)&&Number(tag.slice(5))>=started-2000;
+  const receive=(value:Receipt)=>{
+    if(!matches(value.tag)||completed)return;
+    // A local receipt is sufficient even if the multi-device callable is still running.
+    finish({...server,sent:Math.max(1,server?.sent??0),received:true,displayed:value.displayed===true});
+  };
+  const onWorker=(event:MessageEvent)=>{
+    const data=event.data;
+    if(data?.type==='attendance-push-received'&&typeof data.tag==='string')receive(data as Receipt);
+  };
+  // Safari may display the notification but delay the worker message.
+  // Only accept native notifications carrying a fresh test tag.
+  const inspectNotifications=async()=>{
+    if(completed||checking||!navigator.serviceWorker)return;
+    checking=true;
+    try{
+      const scope=new URL(import.meta.env.BASE_URL,location.origin).href;
+      const reg=await navigator.serviceWorker.getRegistration(scope);
+      if(reg?.scope!==scope||typeof reg.getNotifications!=='function')return;
+      const notifications=await reg.getNotifications();
+      const found=notifications.find(n=>matches(n.tag));
+      if(found)receive({tag:found.tag,title:found.title,body:found.body,displayed:true});
+    }catch{/* Some iOS versions do not expose active native notifications. */}
+    finally{checking=false;}
+  };
+  const visible=()=>{if(document.visibilityState==='visible')void inspectNotifications();};
   receiptListeners.add(receive);
-  let timer:number|undefined;
+  navigator.serviceWorker?.addEventListener('message',onWorker);
+  document.addEventListener('visibilitychange',visible);
+  window.addEventListener('pageshow',visible);
   try{
-    const result=(await httpsCallable<unknown,{sent:number;devices?:number;errors?:string[]}>(functions,'testEmployeePush',{timeout:20000})({})).data;
-    if(!result.sent)return {...result,received:false,displayed:false};
-    const actual=await Promise.race([receipt,new Promise<null>(resolve=>{timer=window.setTimeout(()=>resolve(null),15000);})]);
-    return {...result,received:!!actual,displayed:actual?.displayed===true};
-  }finally{window.clearTimeout(timer);receiptListeners.delete(receive);}
+    progress('กำลังส่งแจ้งเตือน...');
+    // A single overall deadline, not a 20s server wait followed by another 15s.
+    timer=window.setTimeout(()=>{if(server)finish({...server,received:false,displayed:false});else fail(new Error('ยังไม่ได้รับผลการทดสอบจากเซิร์ฟเวอร์หรืออุปกรณ์นี้'));},20000);
+    poll=window.setInterval(()=>void inspectNotifications(),750);
+    void httpsCallable<unknown,SendResult>(functions,'testEmployeePush',{timeout:20000})({}).then(response=>{
+      if(completed)return;
+      server=response.data;
+      if(!server.sent){finish({...server,received:false,displayed:false});return;}
+      progress('ส่งแล้ว · กำลังตรวจการรับของเครื่องนี้');
+      void inspectNotifications();
+      receiptTimer=window.setTimeout(()=>finish({...server!,received:false,displayed:false}),8000);
+    }).catch(fail);
+    return await result;
+  }finally{
+    completed=true;window.clearTimeout(timer);window.clearTimeout(receiptTimer);window.clearInterval(poll);
+    receiptListeners.delete(receive);
+    navigator.serviceWorker?.removeEventListener('message',onWorker);
+    document.removeEventListener('visibilitychange',visible);window.removeEventListener('pageshow',visible);
+  }
 }
 export async function listenEmployeePush(callback:(title:string,body:string)=>void){
   const onWorker=(event:MessageEvent)=>{
