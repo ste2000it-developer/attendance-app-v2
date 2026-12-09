@@ -19,6 +19,7 @@ import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
 import { LiveSitesPanel } from './LiveAttendanceAdmin';
 import LiveReportPanel from './LiveReportPanel';
 import LiveWorkPanel from './LiveWorkPanel';
+import LiveHolidayPanel from './LiveHolidayPanel';
 
 type Tab = 'overview' | 'employees' | 'schedules' | 'holidays' | 'leave' | 'reports';
 export type DemoEmployee = Employee & { googleEmail: string };
@@ -501,7 +502,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         {live&&tab==='schedules'&&<LiveWorkPanel employees={employees}/>}
         {live&&tab==='schedules'&&<LiveSitesPanel readOnly/>}
         {live&&tab==='reports'&&<LiveReportPanel employees={employees} leaves={leaves} leavesReady={liveLeaves.ready} leavesError={liveLeaves.error}/>}
-        {live&&tab==='holidays'&&<section className="hr-card hr-empty-state"><Info size={25}/><strong>{tab==='holidays'?'รอเชื่อมปฏิทินบริษัท':'ยังไม่เชื่อมข้อมูลจริง'}</strong><p>{tab==='holidays'?'พักการเชื่อม Google Calendar ไว้ก่อน':'ยังไม่เปิดให้บันทึกข้อมูลในส่วนนี้ เพื่อป้องกันการใช้ข้อมูลทดลองปะปนกับข้อมูลจริง'}</p></section>}
+        {live&&tab==='holidays'&&<LiveHolidayPanel/>}
         {!live&&tab === 'schedules' && <>
           <section className="hr-card hr-step-card">
             <div className="hr-card-heading">
