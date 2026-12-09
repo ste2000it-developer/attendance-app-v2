@@ -85,6 +85,37 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.getByRole('button',{name:'เลือกวันเริ่มลา',exact:true}).click();await check(page,'.leave-picker');
   await page.locator('.leave-picker__close').click();await page.locator('.leave-picker').waitFor({state:'hidden'});
   await context.close();
+  // Test automatic GPS startup without a tap, including Safari's missing
+  // Permissions API, denial handling and foreground restoration.
+  if(viewport.width===390){
+    for(const permission of ['granted','prompt','unknown','denied']){
+      const gpsContext=await browser.newContext({viewport});
+      await gpsContext.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+      await gpsContext.addInitScript(({permission})=>{
+        window.qaWatchCalls=0;
+        Object.defineProperty(navigator,'permissions',{configurable:true,value:permission==='unknown'?undefined:{query:async()=>({state:permission})}});
+        Object.defineProperty(navigator,'geolocation',{configurable:true,value:{
+          watchPosition(ok){const id=++window.qaWatchCalls;setTimeout(()=>ok({coords:{latitude:13.7,longitude:100.5,accuracy:10},timestamp:Date.now()}),0);return id;},
+          clearWatch(){}
+        }});
+      },{permission});
+      const gpsPage=await gpsContext.newPage();
+      await gpsPage.goto(base+'tests/ui-harness.html?gps=1');
+      const output=gpsPage.locator('#qa-gps');
+      if(permission==='denied'){
+        await output.filter({hasText:'กรุณาอนุญาต GPS'}).waitFor();
+        assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),0);
+      }else{
+        await output.filter({hasText:'ready'}).waitFor();
+        assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),1);
+        await gpsPage.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'));});
+        await gpsPage.waitForFunction(()=>window.qaWatchCalls===2);
+        await output.filter({hasText:'ready'}).waitFor();
+      }
+      await gpsContext.close();
+      console.log('PASS GPS '+engine+' '+permission);
+    }
+  }
   console.log('PASS '+engine+' '+viewport.width+'x'+viewport.height);
  }}finally{await browser.close();}
 }

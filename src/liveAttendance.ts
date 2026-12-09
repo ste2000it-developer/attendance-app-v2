@@ -103,6 +103,9 @@ export function useForegroundLocation(enabled:boolean){
       if(!visible()||watch!==null||attempted)return;
       attempted=true;setChecking(true);setError('');
       const ticket=generation;
+      // Let React StrictMode cancel its initial effect before a permission prompt.
+      await Promise.resolve();
+      if(!visible()||ticket!==generation)return;
       let permission:PermissionState|undefined;
       // Safari may not reliably implement Permissions API. GPS itself is the fallback.
       let timeout=0;
