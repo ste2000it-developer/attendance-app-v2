@@ -1585,3 +1585,13 @@
   .leave-modal--request .leave-simple-footer { padding-top:7px; gap:4px; }
   .leave-modal--request .leave-simple-footer > small { display:none; }
 }
+
+/* One date control opens the existing single-day / range picker. */
+.app-shell .leave-simple-date-grid--single{grid-template-columns:minmax(0,1fr)}
+.app-shell .leave-modal--request .leave-simple-date--range{
+  display:flex;flex-direction:row;align-items:center;justify-content:space-between;
+  gap:10px;width:100%;min-height:48px;padding:10px 12px;border-radius:12px;
+}
+.app-shell .leave-modal--request .leave-simple-date--range strong{font-size:15px;font-weight:500;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+.app-shell .leave-modal--request .leave-simple-date--range svg{position:static;width:20px;height:20px;flex:none}
+.app-shell .leave-simple-date--range[aria-invalid=true]{border-color:var(--field-error,#b42318);box-shadow:inset 0 0 0 1px var(--field-error,#b42318)}

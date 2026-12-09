@@ -82,7 +82,16 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await focusCheck(page,'.leave-simple-reason');
   await page.getByRole('button',{name:'เลือกประเภทการลา',exact:true}).click();await check(page,'.leave-type-sheet');
   await page.locator('.leave-type-option').first().click();await page.locator('.leave-type-sheet').waitFor({state:'hidden'});
-  await page.getByRole('button',{name:'เลือกวันเริ่มลา',exact:true}).click();await check(page,'.leave-picker');
+  assert.equal(await page.locator('.leave-simple-date').count(),1);
+  await page.getByRole('button',{name:'เลือกวันที่ลา',exact:true}).click();await check(page,'.leave-picker');
+  const days=page.locator('.leave-picker__day:not(:disabled)');
+  assert(await days.count()>0);
+  await days.first().click();
+  await page.locator('.leave-picker__apply').click();
+  await page.locator('.leave-picker').waitFor({state:'hidden'});
+  const dateField=page.locator('.leave-simple-date');
+  assert(!(await dateField.innerText()).includes('เลือกวันที่ลา'));
+  await dateField.click();await check(page,'.leave-picker');
   await page.locator('.leave-picker__close').click();await page.locator('.leave-picker').waitFor({state:'hidden'});
   await context.close();
   // Test automatic GPS startup without a tap, including Safari's missing

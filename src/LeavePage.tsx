@@ -574,20 +574,14 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
                     <div className="leave-simple-label-row">
                       <h3 id="leave-simple-dates">วันที่ต้องการลา <em>*</em></h3>
                     </div>
-                    <div className="leave-simple-date-grid">
-                      <button type="button" className="leave-simple-date"
+                    <div className="leave-simple-date-grid leave-simple-date-grid--single">
+                      <button type="button" className="leave-simple-date leave-simple-date--range"
                         onClick={(event) => openRangePicker(event.currentTarget)}
-                        aria-label={start ? 'เปลี่ยนวันเริ่มลา ' + formatDate(start) : 'เลือกวันเริ่มลา'}>
-                        <span>ตั้งแต่วันที่</span>
-                        <strong>{start ? formatDate(start) : 'เลือกวันที่'}</strong>
-                        <CalendarDays size={18} aria-hidden="true" />
-                      </button>
-                      <button type="button" className="leave-simple-date"
-                        onClick={(event) => openRangePicker(event.currentTarget)}
-                        aria-label={end ? 'เปลี่ยนวันสิ้นสุดลา ' + formatDate(end) : 'เลือกวันสิ้นสุดลา'}>
-                        <span>ถึงวันที่</span>
-                        <strong>{end ? formatDate(end) : 'เลือกวันที่'}</strong>
-                        <CalendarDays size={18} aria-hidden="true" />
+                        aria-haspopup="dialog" aria-expanded={datePickerOpen}
+                        aria-invalid={errorField === 'date' || undefined}
+                        aria-label={start && end ? 'เปลี่ยนวันที่ลา ' + formatRange(start, end) : 'เลือกวันที่ลา'}>
+                        <strong>{start && end ? formatRange(start, end) : 'เลือกวันที่ลา'}</strong>
+                        <CalendarDays size={20} aria-hidden="true" />
                       </button>
                     </div>
                     <div className="leave-simple-partday" role="group" aria-label="เลือกลาเต็มวันหรือครึ่งวัน">
