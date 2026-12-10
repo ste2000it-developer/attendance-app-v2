@@ -69,5 +69,5 @@ export function useProfilePhoto(uid:string|undefined){
    try{await deleteObject(photoRef(owner));}catch(e){if(code(e)!=='storage/object-not-found')throw e;}
    if(mounted.current&&sequence.current===ticket){setPhoto(null);setNote('ลบรูปโปรไฟล์แล้ว');}
  });
- return {enabled:!!uid,url:url?.uid===uid?url.value:null,busy,note,save,remove};
+ return {enabled:!!uid,url:url&&url.uid===uid?url.value:null,busy,note,save,remove};
 }
