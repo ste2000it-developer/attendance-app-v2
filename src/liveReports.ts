@@ -1,26 +1,26 @@
 import { useEffect, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from './liveAccount';
-import { effectiveShift, latenessMinutes, overtimeMinutes, monthlyTimecard, toThaiDate, type AttendanceRecord, type Employee, type LeaveRequest } from './domain/attendanceRules';
+import { effectiveShift, latenessMinutes, overtimeMinutes, cycleTimecard, toThaiDate, type AttendanceRecord, type Employee, type LeaveRequest } from './domain/attendanceRules';
 
 export function useReportHolidays(year:number){
   const [data,setData]=useState<Record<number,{dates:string[];synced:boolean;error:boolean}>>({});
   useEffect(()=>{
     setData({});
-    const stops=[year,year+1].map(y=>onSnapshot(doc(db,'companyHolidays',String(y)),snap=>{
+    const stops=[year-1,year].map(y=>onSnapshot(doc(db,'companyHolidays',String(y)),snap=>{
       const dates=snap.data()?.dates;
       setData(old=>({...old,[y]:{dates:Array.isArray(dates)?dates.filter((x:unknown):x is string=>typeof x==='string'):[],synced:snap.exists()&&Array.isArray(dates),error:false}}));
     },()=>setData(old=>({...old,[y]:{dates:[],synced:false,error:true}}))));
     return ()=>stops.forEach(stop=>stop());
   },[year]);
-  return {dates:new Set(Object.values(data).flatMap(d=>d.dates)),synced:new Set(Object.keys(data).map(Number).filter(y=>data[y].synced)),ready:!!data[year]&&!!data[year+1],error:Object.values(data).some(d=>d.error)};
+  return {dates:new Set(Object.values(data).flatMap(d=>d.dates)),synced:new Set(Object.keys(data).map(Number).filter(y=>data[y].synced)),ready:!!data[year-1]&&!!data[year],error:Object.values(data).some(d=>d.error)};
 }
 export type ReportRow={date:string;record:AttendanceRecord|null;status:string;worked:number;absent:number;leave:number;late:number|null;ot:number|null;leaveType:string;unknown:boolean};
 export function reportMonth(employee:Employee,year:number,month:number,records:AttendanceRecord[],leaves:LeaveRequest[],holidays:ReadonlySet<string>,synced:ReadonlySet<number>,today=toThaiDate(new Date())):ReportRow[]{
-  return monthlyTimecard(year,month,records).map(row=>{
+  return cycleTimecard(year,month,records).map(row=>{
     const {date,record}=row;
     const shift=effectiveShift(date,employee.workPattern,holidays);
-    const knownHoliday=synced.has(year)||shift.kind==='off'||shift.kind==='holiday';
+    const knownHoliday=synced.has(Number(date.slice(0,4)))||shift.kind==='off'||shift.kind==='holiday';
     const eligible=!!employee.startDate&&date>=employee.startDate&&date<=today;
     const approved=leaves.filter(l=>l.employeeId===employee.id&&l.status==='approved'&&l.startDate<=date&&l.endDate>=date);
     const full=approved.some(l=>l.portion==='full');

@@ -12,7 +12,7 @@ import './history.css';
 import { useSheetSwipe } from './useSheetSwipe';
 import type { LiveAccount } from './liveAccount';
 import { saveBackfill } from './liveAttendance';
-import { bangkokInstant, fillEmptyPunch, type AttendanceRecord } from './domain/attendanceRules';
+import { bangkokInstant, fillEmptyPunch, attendanceCycleMonth, attendanceCycleBounds, cycleTimecard, toThaiDate, type AttendanceRecord } from './domain/attendanceRules';
 
 type DayStatus = 'work' | 'leave' | 'holiday';
 type DayEntry = {
@@ -89,10 +89,9 @@ function formatPunchDuration(minutes: number) {
 
 function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initialDate}:{initialDate?:string;onBack:()=>void;account?:LiveAccount;uid?:string;records?:AttendanceRecord[];loading?:boolean;error?:string}) {
   const [monthDate, setMonthDate] = useState(() => {
-    const today = todayInBangkok();
-    return initialDate?new Date(initialDate.slice(0,7)+'-01T12:00:00Z'):new Date(Date.UTC(today.year, today.month, 1));
+    return new Date(attendanceCycleMonth(initialDate||toThaiDate(new Date()))+'-01T12:00:00Z');
   });
-  const [selectedDay, setSelectedDay] = useState<number | null>(()=>initialDate?Number(initialDate.slice(-2)):null);
+  const [selectedDay, setSelectedDay] = useState<string | null>(()=>initialDate??null);
   const [manualTimes, setManualTimes] = useState<Record<string, { checkIn?: string; checkOut?: string; outNextDay?: boolean }>>({});
   const [editing, setEditing] = useState<'checkIn' | 'checkOut' | null>(null);
   const [editTime, setEditTime] = useState('');
@@ -110,31 +109,34 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
   const year = monthDate.getUTCFullYear();
   const month = monthDate.getUTCMonth();
   const isSampleMonth = !account && year === 2026 && month === 9;
-  const monthPrefix = year + '-' + String(month + 1).padStart(2, '0') + '-';
-  const entries: Record<number, DayEntry> = isSampleMonth ? { ...sampleEntries } : {};
+  const bounds=attendanceCycleBounds(year,month+1);
+  const days=cycleTimecard(year,month+1,[]).map(row=>row.date);
+  const entries:Record<string,DayEntry>={};
+  if(isSampleMonth)for(const iso of days){
+    const sample=sampleEntries[Number(iso.slice(-2))];
+    if(sample)entries[iso]=sample;
+  }
   if(account){
     const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     for(const row of records){
-      if(!row.date.startsWith(monthPrefix))continue;
-      entries[Number(row.date.slice(-2))]={status:'work',checkIn:row.checkIn?fmt.format(new Date(row.checkIn)):undefined,checkOut:row.checkOut?fmt.format(new Date(row.checkOut)):undefined,minutes:row.checkIn&&row.checkOut?Math.max(0,Math.floor((Date.parse(row.checkOut)-Date.parse(row.checkIn))/60000)):undefined,manual:!!(row.manualIn||row.manualOut),manualIn:row.manualIn,manualOut:row.manualOut,note:row.manualIn||row.manualOut?(row.hrReviewed?'กรอกย้อนหลัง · HR ตรวจสอบแล้ว':'กรอกย้อนหลัง · รอ HR ตรวจสอบ'):row.checkOut?'บันทึกจากระบบตอกบัตร':'ยังไม่ได้ตอกออก'};
+      if(row.date<bounds.from||row.date>bounds.through)continue;
+      entries[row.date]={status:'work',checkIn:row.checkIn?fmt.format(new Date(row.checkIn)):undefined,checkOut:row.checkOut?fmt.format(new Date(row.checkOut)):undefined,minutes:row.checkIn&&row.checkOut?Math.max(0,Math.floor((Date.parse(row.checkOut)-Date.parse(row.checkIn))/60000)):undefined,manual:!!(row.manualIn||row.manualOut),manualIn:row.manualIn,manualOut:row.manualOut,note:row.manualIn||row.manualOut?(row.hrReviewed?'กรอกย้อนหลัง · HR ตรวจสอบแล้ว':'กรอกย้อนหลัง · รอ HR ตรวจสอบ'):row.checkOut?'บันทึกจากระบบตอกบัตร':'ยังไม่ได้ตอกออก'};
     }
   }
   for (const [date, values] of Object.entries(account?{}:manualTimes)) {
-    if (!date.startsWith(monthPrefix)) continue;
-    const day = Number(date.slice(-2));
+    if(date<bounds.from||date>bounds.through)continue;
+    const day=date;
     entries[day] = { ...entries[day], status: 'work', checkIn: values.checkIn ?? entries[day]?.checkIn,
       checkOut: values.checkOut ?? entries[day]?.checkOut, manual: true,
       note: 'เวลาที่กรอกย้อนหลัง (ตัวอย่าง) · รอ HR ตรวจสอบ' };
   }
   const today = todayInBangkok();
-  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const days = Array.from({ length: daysInMonth }, (_, index) => index + 1);
   const allEntries = Object.values(entries) as DayEntry[];
   const workedDays = allEntries.filter((entry) => entry.status === 'work').length;
   const totalMinutes = allEntries.reduce((sum, entry) => sum + (entry.minutes ?? 0), 0);
-  const selectedEntry = selectedDay === null ? undefined : (entries as Record<number, DayEntry>)[selectedDay];
+  const selectedEntry = selectedDay === null ? undefined : entries[selectedDay];
   const selectedStatus = selectedEntry?.status ?? 'empty';
-  const selectedISO = selectedDay === null ? '' : monthPrefix + String(selectedDay).padStart(2, '0');
+  const selectedISO = selectedDay??'';
   const todayISO = today.year + '-' + String(today.month + 1).padStart(2, '0') + '-' + String(today.day).padStart(2, '0');
   const canEditSelected = Boolean(selectedISO && selectedISO <= todayISO && (!account || (!!uid&&!loading&&!error)));
   const saveManualTime = async () => {
@@ -192,7 +194,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
     setMonthDate(new Date(Date.UTC(year, month + offset, 1)));
   };
 
-  const openDay = (day: number, element: HTMLButtonElement) => {
+  const openDay = (day: string, element: HTMLButtonElement) => {
     previousFocusRef.current = element;
     setSelectedDay(day);
     setEditing(null);
@@ -212,7 +214,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
         </span>
         <div>
           <h1>ประวัติการทำงาน</h1>
-          <p>บัตรตอกเวลาประจำเดือน</p>
+          <p>บัตรตอกเวลารอบวันที่ 25–24</p>
         </div>
       </header>
 
@@ -249,8 +251,8 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
             <span>รหัสพนักงาน / ID</span><strong>{account?.code||'—'}</strong>
           </div>
           <div>
-            <span>ประจำเดือน / PERIOD</span>
-            <strong>{thaiMonth.format(monthDate)}</strong>
+            <span>รอบบัตรตอก / PERIOD</span>
+            <strong>{bounds.from.split('-').reverse().join('/')} – {bounds.through.split('-').reverse().join('/')}</strong>
           </div>
         </div>
 
@@ -261,9 +263,9 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
               <span>ออกงาน</span>
             </div>
             {days.map((day) => {
-              const record = (entries as Record<number, DayEntry>)[day];
-              const date = new Date(Date.UTC(year, month, day));
-              const isFuture = date.getTime() > Date.UTC(today.year, today.month, today.day);
+              const record = entries[day];
+              const date = new Date(day+'T12:00:00Z');
+              const isFuture = day > todayISO;
               const status = record?.status ?? 'empty';
               const explanation = record
                 ? statusLabels[status as DayStatus]
@@ -275,10 +277,10 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
                   className={'history-timecard__row history-timecard__row--entry history-timecard__row--' + status
                     + (isFuture ? ' history-timecard__row--future' : '')}
                   onClick={(event) => openDay(day, event.currentTarget)}
-                  aria-label={day + ' ' + thaiMonth.format(monthDate) + ' — ' + explanation + (account?' กดเพื่อดูรายละเอียด':' (ข้อมูลตัวอย่าง) กดเพื่อดูรายละเอียด')}
+                  aria-label={thaiFullDate.format(date) + ' — ' + explanation + (account?' กดเพื่อดูรายละเอียด':' (ข้อมูลตัวอย่าง) กดเพื่อดูรายละเอียด')}
                 >
                   <span className="history-timecard__date">
-                    <strong>{String(day).padStart(2, '0')}</strong>
+                    <strong>{day.slice(8,10)}/{day.slice(5,7)}</strong>
                     <small>{weekdays[date.getUTCDay()]}</small>
                   </span>
                   {record?.status === 'holiday' || record?.status === 'leave' ? (
@@ -326,7 +328,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
             <div className="history-popup__heading" data-sheet-drag>
               <div>
                 <h2 id="history-popup-title">
-                  {thaiFullDate.format(new Date(Date.UTC(year, month, selectedDay)))}
+                  {thaiFullDate.format(new Date(selectedDay+'T12:00:00Z'))}
                 </h2>
                 <p id="history-popup-description">รายละเอียดประจำวัน{!account?' · ข้อมูลตัวอย่าง':''}</p>
               </div>

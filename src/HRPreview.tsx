@@ -6,8 +6,8 @@ import {
 } from 'lucide-react';
 import {
   type AttendanceRecord, type DayShift, type Employee, type LeaveRequest,
-  bangkokInstant, effectiveShift, latenessMinutes, leaveDays, monthlyTimecard,
-  overtimeCycleBounds, sumOvertimeCycle, toThaiDate,
+  bangkokInstant, effectiveShift, latenessMinutes, leaveDays, cycleTimecard, attendanceCycleMonth, attendanceCycleBounds,
+  sumOvertimeCycle, toThaiDate,
 } from './domain/attendanceRules';
 import './hr-preview.css';
 import './hr-redesign.css';
@@ -135,7 +135,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   const [exemptionReason, setExemptionReason] = useState('');
   const [selectedEmployee, setSelectedEmployee] = useState('');
   const [workday, setWorkday] = useState(today);
-  const [reportMonth, setReportMonth] = useState(today.slice(0, 7));
+  const [reportMonth, setReportMonth] = useState(attendanceCycleMonth(today));
   const [notice, setNotice] = useState('');
   const holidaySet = useMemo(() => new Set(holidays), [holidays]);
   const selected = employees.find(employee => employee.id === selectedEmployee) ?? null;
@@ -152,7 +152,8 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   const [year, month] = reportMonth.split('-').map(Number);
   const filteredPunches = selected ? punches.filter(p => p.employeeId === selected.id) : [];
   const overrides = new Map(shifts.filter(s => s.employeeId === selected?.id).map(s => [s.shift.date, s.shift] as const));
-  const overtime = sumOvertimeCycle(filteredPunches, year, month, holidaySet, selected?.workPattern, overrides);
+  const cycleStart=new Date(attendanceCycleBounds(year,month).from+'T00:00:00Z');
+  const overtime = sumOvertimeCycle(filteredPunches, cycleStart.getUTCFullYear(), cycleStart.getUTCMonth()+1, holidaySet, selected?.workPattern, overrides);
   const saveEmployee = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if(employeeBusy || (live&&!editingEmployee))return;
@@ -757,7 +758,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
           {reportLevel === 'month' && <>
             <section className="hr-card hr-report-summary">
               <div className="hr-card-heading hr-card-heading--actions">
-                <div><h3>รายงานประจำเดือน</h3><p>รอบ OT {prettyDate(overtimeCycleBounds(year, month).from)} – {prettyDate(overtime.through)}</p></div>
+                <div><h3>รายงานประจำเดือน</h3><p>รอบ OT {prettyDate(attendanceCycleBounds(year, month).from)} – {prettyDate(overtime.through)}</p></div>
                 <label className="hr-month-field">เดือน
                   <AttendanceDate mode="month" value={reportMonth} onChange={event => {
                     if (event.target.value) setReportMonth(event.target.value);
@@ -779,11 +780,11 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               {!selected ? <div className="hr-empty-state"><Users size={25} />
                 <strong>เลือกพนักงานก่อน</strong></div> : <div className="hr-table-wrap" role="region" aria-label="บัตรตอกเวลาประจำเดือน" tabIndex={0}>
                 <table><thead><tr><th>วันที่</th><th>เข้า</th><th>ออก</th><th>สาย (นาที)</th><th>OT</th></tr></thead>
-                  <tbody>{monthlyTimecard(year, month, filteredPunches).map(row => {
+                  <tbody>{cycleTimecard(year, month, filteredPunches).map(row => {
                   const shift = effectiveShift(row.date, selected.workPattern, holidaySet,
                     shifts.find(s => s.employeeId === selected.id && s.shift.date === row.date)?.shift);
                   const otResult = row.record && row.checkOut
-                    ? sumOvertimeCycle([row.record], year, month, holidaySet, selected.workPattern, overrides) : null;
+                    ? sumOvertimeCycle([row.record], cycleStart.getUTCFullYear(), cycleStart.getUTCMonth()+1, holidaySet, selected.workPattern, overrides) : null;
                   const ot = otResult && otResult.pendingHrReviewCount === 0 && otResult.missingCheckoutCount === 0
                     ? otResult.minutes : null;
                   const originalLate = row.record ? latenessMinutes(row.record.checkIn, shift) : null;

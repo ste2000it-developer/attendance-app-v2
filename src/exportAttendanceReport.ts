@@ -1,4 +1,4 @@
-import type { Employee, LeaveRequest } from './domain/attendanceRules';
+import {attendanceCycleMonth,type Employee,type LeaveRequest} from './domain/attendanceRules';
 import { reportTotals, reportTime, reportDate, type ReportRow } from './liveReports';
 
 export async function exportAttendanceReport(employee:Employee,period:string,rows:ReportRow[],leaves:LeaveRequest[],cycle:{from:string;through:string;rows:ReportRow[]}|undefined,calendarComplete:boolean){
@@ -8,7 +8,7 @@ export async function exportAttendanceReport(employee:Employee,period:string,row
   const setup=(name:string,headers:string[],widths:number[])=>{
     const sheet=book.addWorksheet(name,{views:[{state:'frozen',ySplit:3}]});
     sheet.columns=widths.map(width=>({width}));
-    sheet.mergeCells(1,1,1,headers.length);sheet.getCell('A1').value=employee.code+' — '+employee.firstName+' '+employee.lastName+' | '+period;
+    sheet.mergeCells(1,1,1,headers.length);sheet.getCell('A1').value=employee.code+' — '+employee.firstName+' '+employee.lastName+' | '+period+(rows.length?' | '+reportDate(rows[0].date)+' – '+reportDate(rows[rows.length-1].date):'');
     sheet.getCell('A1').font={bold:true,size:15,color:{argb:'FFFFFFFF'}};sheet.getCell('A1').fill={type:'pattern',pattern:'solid',fgColor:{argb:color}};sheet.getRow(1).height=26;
     sheet.mergeCells(2,1,2,headers.length);sheet.getCell('A2').value=calendarComplete?'ข้อมูลจากระบบ ณ เวลาส่งออก':'ข้อมูลบางส่วน · ยังไม่ซิงก์วันหยุดบริษัทครบ';sheet.getCell('A2').font={italic:true,color:{argb:'FF64748B'}};
     sheet.addRow(headers);sheet.getRow(3).font={bold:true,color:{argb:'FFFFFFFF'}};sheet.getRow(3).fill={type:'pattern',pattern:'solid',fgColor:{argb:color}};sheet.getRow(3).height=22;
@@ -16,10 +16,10 @@ export async function exportAttendanceReport(employee:Employee,period:string,row
     return sheet;
   };
   const summary=setup('สรุป',['ช่วง','วันที่เข้างาน','ขาด (วัน)','ลา (วัน)','สาย (วัน)','สาย (นาที)','OT ที่ยืนยัน (นาที)','เวลาไม่ครบ','รอ HR ตรวจ'],[22,17,15,15,15,15,24,17,17]);
-  const groups=new Map<string,ReportRow[]>();for(const row of rows){const month=row.date.slice(0,7);if(!groups.has(month))groups.set(month,[]);groups.get(month)!.push(row);}
+  const groups=new Map<string,ReportRow[]>();for(const row of rows){const month=attendanceCycleMonth(row.date);if(!groups.has(month))groups.set(month,[]);groups.get(month)!.push(row);}
   const addSummary=(label:string,data:ReportRow[])=>{const t=reportTotals(data);summary.addRow([label,t.worked,t.unknown||!employee.active?null:t.absent,t.unknown?null:t.leave,t.unknown?null:t.late,t.unknown?null:t.lateMinutes,t.unknown?null:t.ot,t.incomplete,t.pending]);};
   for(const [month,data] of groups)addSummary(month,data);addSummary('รวม',rows);
-  if(cycle)addSummary('OT '+reportDate(cycle.from)+'–'+reportDate(cycle.through),cycle.rows);
+  // The main report already uses the same 25–24 cycle; avoid a duplicate OT total.
   const detail=setup('รายวัน',['วันที่','สถานะ','เวลาเข้า','เวลาออก','วันที่ออก','ขาด (วัน)','ลา (วัน)','สาย (นาที)','OT (นาที)','ที่มาของเวลา','เหตุผลยกเว้นสาย','ประเภทลา'],[15,30,13,13,15,14,14,15,15,28,40,40]);
   for(const r of rows){
     const x=r.record;const manual=[x?.manualIn?'เข้า':null,x?.manualOut?'ออก':null].filter(Boolean).join('/');

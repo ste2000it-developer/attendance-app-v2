@@ -232,6 +232,27 @@ export function fillEmptyPunch(record: AttendanceRecord, field: BackfillField, i
       oldValue: null, newValue: iso, submittedAt, requiresHrReview: true },
   };
 }
+/** Time-card periods are named for their END month: Dec = Nov 25–Dec 24. */
+export function attendanceCycleBounds(year:number,month:number){
+  if(!Number.isInteger(year)||!Number.isInteger(month)||month<1||month>12)throw new Error('รอบเดือนไม่ถูกต้อง');
+  return {from:new Date(Date.UTC(year,month-2,25)).toISOString().slice(0,10),through:new Date(Date.UTC(year,month-1,24)).toISOString().slice(0,10)};
+}
+export function attendanceCycleMonth(date:string):string{
+  parseDate(date);
+  const [year,month,day]=date.split('-').map(Number);
+  return new Date(Date.UTC(year,month-1+(day>=25?1:0),1)).toISOString().slice(0,7);
+}
+export function cycleTimecard(year:number,month:number,records:readonly AttendanceRecord[]){
+  const {from,through}=attendanceCycleBounds(year,month);
+  const byDate=new Map(records.map(record=>[record.date,record]));
+  const rows=[];
+  for(let at=parseDate(from);at<=parseDate(through);at+=MS_DAY){
+    const date=new Date(at).toISOString().slice(0,10);
+    const record=byDate.get(date)??null;
+    rows.push({date,checkIn:record?.checkIn??null,checkOut:record?.checkOut??null,editIn:!record?.checkIn,editOut:!record?.checkOut,record});
+  }
+  return rows;
+}
 export function monthlyTimecard(year: number, month: number, records: readonly AttendanceRecord[]) {
   if (!Number.isInteger(month) || month < 1 || month > 12) throw new Error('เดือนไม่ถูกต้อง');
   const count = new Date(Date.UTC(year, month, 0)).getUTCDate();

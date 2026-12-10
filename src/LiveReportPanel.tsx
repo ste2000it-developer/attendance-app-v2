@@ -5,7 +5,7 @@ import { CalendarDays, ChevronRight, ArrowLeft, FileSpreadsheet, Users, Clock3, 
 import { db } from './liveAccount';
 import { useAttendance } from './liveAttendance';
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
-import { overtimeCycleBounds, toThaiDate, type LeaveRequest } from './domain/attendanceRules';
+import { attendanceCycleBounds, attendanceCycleMonth, toThaiDate, type LeaveRequest } from './domain/attendanceRules';
 import { reportMonth, reportTotals, reportTime, reportDate, reportMinutes, useReportHolidays, type ReportRow } from './liveReports';
 import type { DemoEmployee } from './HRPreview';
 import { exportAttendanceReport } from './exportAttendanceReport';
@@ -19,7 +19,7 @@ export default function LiveReportPanel({employees,leaves,leavesReady,leavesErro
   </>;
 }
 function EmployeeReport({employee,leaves,leavesReady,leavesError}:{employee:DemoEmployee;leaves:LeaveRequest[];leavesReady:boolean;leavesError:string}){
-  const [period,setPeriod]=useState(()=>toThaiDate(new Date()).slice(0,7));
+  const [period,setPeriod]=useState(()=>attendanceCycleMonth(toThaiDate(new Date())));
   const [level,setLevel]=useState<'year'|'month'|'day'>('year');
   const [day,setDay]=useState('');
   const [year,month]=period.split('-').map(Number);
@@ -35,9 +35,9 @@ function EmployeeReport({employee,leaves,leavesReady,leavesError}:{employee:Demo
   const months=useMemo(()=>Array.from({length:12},(_,i)=>reportMonth(employee,year,i+1,attendance.records,leaves,holidays.dates,holidays.synced,today)),[employee,year,attendance.records,leaves,holidays.dates,holidays.synced,today]);
   const rows=level==='year'?months.flat():months[month-1];
   const totals=reportTotals(rows);
-  const bounds=overtimeCycleBounds(year,month);
-  const nextRows=month===12?reportMonth(employee,year+1,1,attendance.records,leaves,holidays.dates,holidays.synced,today):months[month];
-  const cycleRows=[...months[month-1],...nextRows].filter(r=>r.date>=bounds.from&&r.date<=bounds.through);
+  const bounds=attendanceCycleBounds(year,month);
+  const cycleRows=months[month-1];
+  const calendarComplete=rows.every(r=>holidays.synced.has(Number(r.date.slice(0,4))));
   const cycle=reportTotals(cycleRows);
   const selected=rows.find(r=>r.date===day);
   const showMonth=(m:number)=>{setPeriod(year+'-'+String(m).padStart(2,'0'));setLevel('month');setEditing(false);setNotice('');};
@@ -45,23 +45,23 @@ function EmployeeReport({employee,leaves,leavesReady,leavesError}:{employee:Demo
   const run=async(task:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setNotice('');try{await task();}catch(e){setNotice(e instanceof Error?e.message:'ดำเนินการไม่สำเร็จ');}finally{lock.current=false;setBusy(false);}};
   const review=(row:ReportRow)=>void run(async()=>{const uid=getAuth().currentUser?.uid;if(!uid)throw new Error('กรุณาเข้าสู่ระบบใหม่');await updateDoc(doc(db,'attendance',employee.id,'days',row.date),{hrReviewed:true,hrReviewedBy:uid,hrReviewedAt:serverTimestamp()});setNotice('ตรวจสอบเวลาแล้ว');});
   const exempt=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();if(!selected?.record?.checkIn||!reason.trim())return;void run(async()=>{const uid=getAuth().currentUser?.uid;if(!uid)throw new Error('กรุณาเข้าสู่ระบบใหม่');await updateDoc(doc(db,'attendance',employee.id,'days',selected.date),{lateExemptionReason:reason.trim(),lateExemptedBy:uid,lateExemptedAt:serverTimestamp()});setEditing(false);setNotice('บันทึกเหตุผลยกเว้นสายแล้ว');});};
-  const exportFile=()=>void run(async()=>{await exportAttendanceReport(employee,level==='year'?String(year):period,rows,leaves,level==='year'?undefined:{from:bounds.from,through:bounds.through,rows:cycleRows},holidays.synced.has(year));setNotice('ส่งออก Excel แล้ว');});
+  const exportFile=()=>void run(async()=>{await exportAttendanceReport(employee,level==='year'?String(year):period,rows,leaves,level==='year'?undefined:{from:bounds.from,through:bounds.through,rows:cycleRows},calendarComplete);setNotice('ส่งออก Excel แล้ว');});
   const number=(n:number,uncertain=false)=>ready?(uncertain?'—':n):'—';
   const punch=(iso:string|null|undefined,manual?:boolean)=>reportTime(iso)+(manual?' *':'');
   return <>
     <section className="hr-card hr-report-summary">
       <div className="hr-card-heading hr-card-heading--actions"><div><h3>{level==='year'?'รายงานประจำปี':level==='month'?'รายงานประจำเดือน':'รายละเอียดรายวัน'}</h3><p>{employee.firstName} {employee.lastName}</p></div><button type="button" className="hr-primary" disabled={!ready||busy} onClick={exportFile}><FileSpreadsheet size={18}/> Excel</button></div>
-      <div className="hr-form-grid hr-form-grid--two"><label>ปี / เดือน<AttendanceDate mode="month" value={period} onChange={e=>{setPeriod(e.target.value);setLevel('month');setEditing(false);}}/></label></div>
+      <div className="hr-form-grid hr-form-grid--two"><label>ปี / เดือนสิ้นสุดรอบ<AttendanceDate mode="month" value={period} onChange={e=>{setPeriod(e.target.value);setLevel('month');setEditing(false);}}/></label></div>
       <div className="hr-report-breadcrumb"><button type="button" aria-current={level==='year'?'step':undefined} onClick={()=>{setLevel('year');setEditing(false);}}>รายปี {year}</button>{level!=='year'&&<><ChevronRight size={16}/><button type="button" aria-current={level==='month'?'step':undefined} onClick={()=>{setLevel('month');setEditing(false);}}>เดือน {month}</button></>}{level==='day'&&<><ChevronRight size={16}/><span>{reportDate(day)}</span></>}</div>
       {!ready?<p role="status">{attendance.error||leavesError||(holidays.error?'โหลดวันหยุดบริษัทไม่สำเร็จ':'กำลังโหลดรายงาน...')}</p>:<>
-      {!holidays.synced.has(year)&&<p className="hr-helper-note">ปีนี้ยังไม่ได้ซิงก์วันหยุดบริษัท: ยอดขาด ลา สาย และ OT ยังไม่ครบ แสดงเฉพาะส่วนที่ยืนยันได้</p>}
+      {!calendarComplete&&<p className="hr-helper-note">ช่วงรอบรายงานยังมีปีที่ไม่ได้ซิงก์วันหยุดบริษัท: ยอดขาด ลา สาย และ OT ยังไม่ครบ แสดงเฉพาะส่วนที่ยืนยันได้</p>}
       {!employee.active&&<p className="hr-helper-note">บัญชีถูกระงับและไม่มีวันสิ้นสุดงาน จึงไม่สรุปการขาดจากวันที่ไม่มีรายการ</p>}
       {level!=='day'&&<div className="hr-stats"><article><CheckCircle2/><strong>{number(totals.worked)}</strong><span>วันที่เข้างาน</span></article><article><Info/><strong>{number(totals.absent,totals.unknown>0||!employee.active)}</strong><span>ขาด (วัน)</span></article><article><ClipboardList/><strong>{number(totals.leave,totals.unknown>0)}</strong><span>ลา (วัน)</span></article><article><Clock3/><strong>{number(totals.late,totals.unknown>0)}</strong><span>สาย (วัน)</span></article></div>}
-      {level==='month'&&<><p className="hr-helper-note">รอบ OT {reportDate(bounds.from)} – {reportDate(bounds.through)}</p><div className="hr-stats"><article><Clock3/><strong>{cycle.unknown?'—':reportMinutes(cycle.ot)}</strong><span>OT ที่ตรวจสอบได้</span></article><article><Info/><strong>{cycle.incomplete}</strong><span>เวลาไม่ครบในรอบ</span></article><article><ClipboardList/><strong>{cycle.pending}</strong><span>รอ HR ตรวจ</span></article></div></>}
+      {level==='month'&&<><p className="hr-helper-note">รอบบัตรตอกและ OT {reportDate(bounds.from)} – {reportDate(bounds.through)}</p><div className="hr-stats"><article><Clock3/><strong>{cycle.unknown?'—':reportMinutes(cycle.ot)}</strong><span>OT ที่ตรวจสอบได้</span></article><article><Info/><strong>{cycle.incomplete}</strong><span>เวลาไม่ครบในรอบ</span></article><article><ClipboardList/><strong>{cycle.pending}</strong><span>รอ HR ตรวจ</span></article></div></>}
       <p className="hr-helper-note">วันเข้างานอาจซ้อนกับวันลาครึ่งวัน · * คือเวลาที่กรอกเอง · วันปัจจุบันไม่ถือว่าขาดงาน</p>
       </>}
     </section>
-    {ready&&level==='year'&&<section className="hr-card hr-list-card"><h3>เลือกรายเดือน</h3><div className="hr-year-months">{months.map((r,i)=>{const t=reportTotals(r);return <button key={i} type="button" onClick={()=>showMonth(i+1)}><CalendarDays size={20}/><strong>{new Intl.DateTimeFormat('th-TH',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(year,i,1)))}</strong><small>{t.worked} วันเข้างาน · {t.unknown?'รอปฏิทิน':t.leave+' วันลา'}</small><ChevronRight size={16}/></button>;})}</div></section>}
+    {ready&&level==='year'&&<section className="hr-card hr-list-card"><h3>เลือกรอบบัตรตอก 25–24</h3><div className="hr-year-months">{months.map((r,i)=>{const t=reportTotals(r);return <button key={i} type="button" onClick={()=>showMonth(i+1)}><CalendarDays size={20}/><strong>{new Intl.DateTimeFormat('th-TH',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(year,i,1)))}</strong><small>{t.worked} วันเข้างาน · {t.unknown?'รอปฏิทิน':t.leave+' วันลา'}</small><ChevronRight size={16}/></button>;})}</div></section>}
     {ready&&level==='month'&&<section className="hr-card hr-list-card"><h3>บัตรตอกเวลารายวัน</h3><div className="hr-table-wrap"><table><thead><tr><th>วันที่</th><th>สถานะ</th><th>เข้า</th><th>ออก</th><th>สาย (นาที)</th><th>OT (วัน)</th></tr></thead><tbody>{rows.map(r=><tr key={r.date}><td><button className="hr-date-link" type="button" onClick={()=>showDay(r.date)}>{reportDate(r.date)} <ChevronRight size={15}/></button></td><td>{r.status}{r.leaveType&&<small>{r.leaveType}</small>}</td><td>{punch(r.record?.checkIn,r.record?.manualIn)}</td><td>{punch(r.record?.checkOut,r.record?.manualOut)}</td><td>{r.late??'—'}</td><td>{r.ot===null?'—':reportMinutes(r.ot)}</td></tr>)}</tbody></table></div></section>}
     {ready&&level==='day'&&selected&&<section className="hr-card hr-day-details"><div className="hr-card-heading hr-card-heading--actions"><h3>{reportDate(selected.date)}</h3><button type="button" className="hr-secondary" onClick={()=>{setLevel('month');setEditing(false);}}><ArrowLeft size={16}/> กลับรายเดือน</button></div><div className="hr-day-grid"><div><span>สถานะ</span><strong>{selected.status}</strong></div><div><span>เวลาเข้า</span><strong>{punch(selected.record?.checkIn,selected.record?.manualIn)}</strong></div><div><span>เวลาออก</span><strong>{punch(selected.record?.checkOut,selected.record?.manualOut)}</strong>{selected.record?.checkOut&&toThaiDate(selected.record.checkOut)!==selected.date&&<small>ออก {reportDate(toThaiDate(selected.record.checkOut))}</small>}</div><div><span>สาย</span><strong>{selected.late===null?'—':selected.late+' นาที'}</strong></div><div><span>OT</span><strong>{selected.ot===null?'—':reportMinutes(selected.ot)}</strong></div><div><span>ประเภทลา</span><strong>{selected.leaveType||'—'}</strong></div></div>
       {selected.record?.lateExemptionReason&&<p>เหตุผลยกเว้นสาย: {selected.record.lateExemptionReason}</p>}
