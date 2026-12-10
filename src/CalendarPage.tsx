@@ -99,7 +99,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
   }, [live, year]);
   const holidays = holidayData?.year === year ? holidayData.dates : [];
   const monthPrefix = String(year) + '-' + String(month + 1).padStart(2, '0') + '-';
-  const schedules: Record<number, WorkEvent[]> = live ? Object.fromEntries(holidays.filter(d => d.startsWith(monthPrefix)).map(d => [Number(d.slice(8)), [{id:d,title:'วันหยุดบริษัท',time:'ตลอดวัน'}]])) : year === 2026 && month === 9 ? sampleSchedules : {};
+  const schedules: Record<number, WorkEvent[]> = live ? Object.fromEntries(holidays.filter(d => d.startsWith(monthPrefix)).map(d => [Number(d.slice(8)), [{id:d,title:'วันหยุดบริษัท',time:'ตลอดวัน'}]])) : year === 2026 && month === 9 ? Object.fromEntries(Object.entries(sampleSchedules).map(([day,events])=>[day,[...events]])) : {};
   if(sandbox){const iso=toThaiDate(now);if(iso.startsWith(monthPrefix))(schedules[Number(iso.slice(-2))]??=[]).push({id:'sandbox-today',title:'ตรวจสอบหน้างาน (ทดลอง)',time:'08:00 – 17:00',location:'สำนักงานทดสอบ'});}
   if(live){for(const row of assignments){if(row.status!=='assigned'||!row.date.startsWith(monthPrefix))continue;const day=Number(row.date.slice(8));(schedules[day]??=[]).push({id:row.id,title:row.title,time:'งานประจำวัน',note:row.details});}}
   const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();

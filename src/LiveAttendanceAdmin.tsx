@@ -12,7 +12,19 @@ export function LiveSitesPanel(props:SitePanelProps={}){
   const source=useSites(true);
   return <SitesPanelView {...props} source={source}/>;
 }
-export function SitesPanelView({readOnly=false,compact=false,onBusyChange,source}:SitePanelProps&{source:ReturnType<typeof useSites>}){
+type SiteDraft=Omit<LiveSite,'id'|'enabled'>;
+type SiteSimulation={save:(id:string|null,value:SiteDraft)=>void;toggle:(id:string)=>void;remove:(id:string)=>void};
+export function SandboxSitesPanel(props:SitePanelProps){
+  const [sites,setSites]=useState<LiveSite[]>([{id:'demo-office',name:'สำนักงานทดสอบ',kind:'office',latitude:13.7,longitude:100.5,radiusMeters:100,enabled:true}]);
+  const nextId=useRef(1);
+  const simulation:SiteSimulation={
+    save:(id,value)=>{const newId='demo-'+nextId.current++;setSites(old=>id?old.map(site=>site.id===id?{...site,...value}:site):[...old,{...value,id:newId,enabled:true}]);},
+    toggle:id=>setSites(old=>old.map(site=>site.id===id?{...site,enabled:!site.enabled}:site)),
+    remove:id=>setSites(old=>old.filter(site=>site.id!==id)),
+  };
+  return <SitesPanelView {...props} source={{sites,ready:true,error:''}} simulation={simulation}/>;
+}
+export function SitesPanelView({readOnly=false,compact=false,onBusyChange,source,simulation}:SitePanelProps&{source:ReturnType<typeof useSites>;simulation?:SiteSimulation}){
   const {sites,ready,error}=source;
   const [busy,setBusy]=useState(false);
   const lock=useRef(false);
@@ -39,9 +51,12 @@ export function SitesPanelView({readOnly=false,compact=false,onBusyChange,source
     const latitude=Number(lat),longitude=Number(lng),radiusMeters=Number(radius);
     if(!cleanName||cleanName.length>150||!lat.trim()||!lng.trim()||!Number.isFinite(latitude)||Math.abs(latitude)>90||!Number.isFinite(longitude)||Math.abs(longitude)>180||!Number.isFinite(radiusMeters)||radiusMeters<20||radiusMeters>5000||!['office','site'].includes(kind)){setNotice('กรุณาตรวจสอบชื่อ พิกัด ประเภท และรัศมี 20–5,000 เมตร');return;}
     void run(async()=>{
-      const values={name:cleanName,kind,point:new GeoPoint(latitude,longitude),radiusMeters};
-      if(editingSite)await updateDoc(doc(db,'workSites',editingSite.id),values);
-      else await addDoc(collection(db,'workSites'),{...values,enabled:true});
+      if(simulation)simulation.save(editingSite?.id??null,{name:cleanName,kind:kind as LiveSite['kind'],latitude,longitude,radiusMeters});
+      else{
+        const values={name:cleanName,kind,point:new GeoPoint(latitude,longitude),radiusMeters};
+        if(editingSite)await updateDoc(doc(db,'workSites',editingSite.id),values);
+        else await addDoc(collection(db,'workSites'),{...values,enabled:true});
+      }
       setNotice(editingSite?'แก้ไขจุดตอกบัตรแล้ว':'บันทึกพื้นที่ตอกบัตรแล้ว');
       setEditingSite(null);setName('');setKind('site');setRadius('100');setLat('');setLng('');setAdding(false);
     });
@@ -49,15 +64,15 @@ export function SitesPanelView({readOnly=false,compact=false,onBusyChange,source
   return <section className={"hr-card"+(compact?" dev-site-panel":"")}>{!compact&&<div className="hr-card-heading"><div><h3>พื้นที่ตอกบัตร</h3><p>{readOnly?'ดูพื้นที่ที่ Dev กำหนด · ไม่สามารถเปลี่ยนแปลงได้':'กำหนดพิกัดสำนักงานและไซต์งานสำหรับเข้างาน'}</p></div></div>}
     {compact&&!adding&&<div className="dev-site-panel__toolbar"><div><strong>พื้นที่ทั้งหมด</strong><small>{ready&&!error?sites.length+' จุด':'—'}</small></div><button type="button" className="hr-primary" disabled={!ready||!!error||busy} onClick={()=>openForm(null)}><Plus size={18}/> เพิ่มจุด</button></div>}
     {compact&&adding&&<button type="button" className="dev-site-panel__back" disabled={busy} onClick={closeForm}><ArrowLeft size={18}/> กลับรายการจุด</button>}
-    {(!compact||!adding)&&(error?<p role="alert">{error}</p>:!ready?<p>กำลังโหลดพื้นที่...</p>:sites.length?<div className="hr-site-list">{sites.map(s=><div className="hr-employee-account" key={s.id}>{compact&&<span className="dev-site-panel__pin">{s.kind==='office'?<Building2 size={20}/>:<MapPin size={20}/>}</span>}<div className="dev-site-panel__identity" style={{flex:1}}><strong>{s.name}</strong><span>{s.kind==='office'?'สำนักงาน':'ไซต์งาน'} · {s.radiusMeters} เมตร</span><small>{s.enabled?'เปิดใช้งาน':'ปิดใช้งาน'}</small></div>{!readOnly&&<div className="dev-site-actions">{compact&&removeId!==s.id&&<button className="hr-secondary dev-site-edit" type="button" disabled={busy} onClick={()=>openForm(s)}><Pencil size={16}/> แก้ไข</button>}<button className="hr-secondary" type="button" disabled={busy} onClick={()=>void run(()=>updateDoc(doc(db,'workSites',s.id),{enabled:!s.enabled}))}>{s.enabled?'ปิด':'เปิด'}</button>{removeId===s.id?<><small>ยืนยันลบจุดนี้? พนักงานจะไม่สามารถตอกบัตรที่จุดนี้ได้</small><button className="hr-secondary" type="button" disabled={busy} onClick={()=>void run(async()=>{await updateDoc(doc(db,'workSites',s.id),{enabled:false,archived:true});setRemoveId(null);setNotice('ลบจุดตอกบัตรแล้ว');})}>ยืนยันลบ</button><button className="hr-secondary" type="button" disabled={busy} onClick={()=>setRemoveId(null)}>ยกเลิก</button></>:<button className="hr-secondary" type="button" disabled={busy} onClick={()=>setRemoveId(s.id)}><Trash2 size={16}/> ลบ</button>}</div>}</div>)}</div>:<div className={compact?'dev-site-panel__empty':undefined}>{compact&&<MapPin size={28}/>}<p>ยังไม่มีพื้นที่ที่กำหนด พนักงานจะยังตอกบัตรไม่ได้</p></div>)}
+    {(!compact||!adding)&&(error?<p role="alert">{error}</p>:!ready?<p>กำลังโหลดพื้นที่...</p>:sites.length?<div className="hr-site-list">{sites.map(s=><div className="hr-employee-account" key={s.id}>{compact&&<span className="dev-site-panel__pin">{s.kind==='office'?<Building2 size={20}/>:<MapPin size={20}/>}</span>}<div className="dev-site-panel__identity" style={{flex:1}}><strong>{s.name}</strong><span>{s.kind==='office'?'สำนักงาน':'ไซต์งาน'} · {s.radiusMeters} เมตร</span><small>{s.enabled?'เปิดใช้งาน':'ปิดใช้งาน'}</small></div>{!readOnly&&<div className="dev-site-actions">{compact&&removeId!==s.id&&<button className="hr-secondary dev-site-edit" type="button" disabled={busy} onClick={()=>openForm(s)}><Pencil size={16}/> แก้ไข</button>}<button className="hr-secondary" type="button" disabled={busy} onClick={()=>void run(async()=>{if(simulation)simulation.toggle(s.id);else await updateDoc(doc(db,'workSites',s.id),{enabled:!s.enabled});})}>{s.enabled?'ปิด':'เปิด'}</button>{removeId===s.id?<><small>ยืนยันลบจุดนี้? พนักงานจะไม่สามารถตอกบัตรที่จุดนี้ได้</small><button className="hr-secondary" type="button" disabled={busy} onClick={()=>void run(async()=>{if(simulation)simulation.remove(s.id);else await updateDoc(doc(db,'workSites',s.id),{enabled:false,archived:true});setRemoveId(null);setNotice('ลบจุดตอกบัตรแล้ว');})}>ยืนยันลบ</button><button className="hr-secondary" type="button" disabled={busy} onClick={()=>setRemoveId(null)}>ยกเลิก</button></>:<button className="hr-secondary" type="button" disabled={busy} onClick={()=>setRemoveId(s.id)}><Trash2 size={16}/> ลบ</button>}</div>}</div>)}</div>:<div className={compact?'dev-site-panel__empty':undefined}>{compact&&<MapPin size={28}/>}<p>ยังไม่มีพื้นที่ที่กำหนด พนักงานจะยังตอกบัตรไม่ได้</p></div>)}
     {!readOnly&&(!compact||adding)&&<form className="hr-form" onSubmit={submit}>{compact&&<h3>{editingSite?'แก้ไขจุดตอกบัตร':'เพิ่มจุดตอกบัตร'}</h3>}{editingSite&&<p>แก้ไขจุดเดิมโดยไม่เปลี่ยนรหัสหรือสถานะเปิดใช้งาน</p>}<div className="hr-form-grid">
       <label>ชื่อพื้นที่<input name="name" value={name} onChange={e=>setName(e.target.value)} disabled={busy} maxLength={150} required/></label>
       <label>ประเภทพื้นที่<AttendanceSelect name="kind" aria-label="ประเภทพื้นที่" value={kind} onChange={e=>setKind(e.target.value)} disabled={busy}><option value="site">ไซต์งาน</option><option value="office">สำนักงาน</option></AttendanceSelect></label>
-      {compact&&<button className="hr-secondary dev-site-panel__locate" type="button" disabled={busy} onClick={()=>void run(async()=>{const p=await readLocation();setLat(String(p.latitude));setLng(String(p.longitude));setNotice('ดึงตำแหน่งแล้ว กรุณาตรวจสอบก่อนบันทึก');})}><LocateFixed size={19}/> ใช้ตำแหน่งปัจจุบัน</button>}
+      {compact&&<button className="hr-secondary dev-site-panel__locate" type="button" disabled={busy} onClick={()=>void run(async()=>{const p=simulation?{latitude:13.7,longitude:100.5}:await readLocation();setLat(String(p.latitude));setLng(String(p.longitude));setNotice('ดึงตำแหน่งแล้ว กรุณาตรวจสอบก่อนบันทึก');})}><LocateFixed size={19}/> ใช้ตำแหน่งปัจจุบัน</button>}
       <label>ละติจูด<input disabled={busy} inputMode="decimal" value={lat} onChange={e=>setLat(e.target.value)} required/></label>
       <label>ลองจิจูด<input disabled={busy} inputMode="decimal" value={lng} onChange={e=>setLng(e.target.value)} required/></label>
       <label>รัศมี (เมตร)<input name="radius" type="number" min={20} max={5000} value={radius} onChange={e=>setRadius(e.target.value)} disabled={busy} required/></label>
-    </div><div className="hr-inline-actions">{!compact&&<button type="button" className="hr-secondary" disabled={busy} onClick={()=>void run(async()=>{const p=await readLocation();setLat(String(p.latitude));setLng(String(p.longitude));setNotice('ดึงตำแหน่งแล้ว กรุณาตรวจสอบก่อนบันทึก');})}>ใช้ตำแหน่งปัจจุบัน</button>}<button className="hr-primary" disabled={busy}>{busy?'กำลังดำเนินการ...':editingSite?'บันทึกการแก้ไข':'บันทึกจุดตอกบัตร'}</button></div></form>}
+    </div><div className="hr-inline-actions">{!compact&&<button type="button" className="hr-secondary" disabled={busy} onClick={()=>void run(async()=>{const p=simulation?{latitude:13.7,longitude:100.5}:await readLocation();setLat(String(p.latitude));setLng(String(p.longitude));setNotice('ดึงตำแหน่งแล้ว กรุณาตรวจสอบก่อนบันทึก');})}>ใช้ตำแหน่งปัจจุบัน</button>}<button className="hr-primary" disabled={busy}>{busy?'กำลังดำเนินการ...':editingSite?'บันทึกการแก้ไข':'บันทึกจุดตอกบัตร'}</button></div></form>}
     {notice&&<p className="hr-message" role="status">{notice}</p>}
   </section>;
 }

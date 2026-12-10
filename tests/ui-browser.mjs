@@ -142,6 +142,14 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.getByRole('button',{name:'เปิดการแจ้งเตือน',exact:true}).click();
   await page.getByRole('button',{name:'ทดสอบการแจ้งเตือน'}).click();
   await page.getByText('จำลองการรับแจ้งเตือนสำเร็จ · ไม่ได้ส่ง Push จริง').waitFor();
+  await page.getByRole('button',{name:'จัดการจุดตอกบัตรทดลอง',exact:false}).click();
+  await page.getByRole('heading',{name:'จุดตอกบัตรทดลอง'}).waitFor();
+  await page.locator('.dev-site-edit').click();
+  await page.locator('.dev-site-panel input[name=name]').fill('พื้นที่จำลองใหม่');
+  await page.getByRole('button',{name:'บันทึกการแก้ไข'}).click();
+  await page.getByText('พื้นที่จำลองใหม่',{exact:true}).waitFor();
+  await page.locator('.dev-sites-sheet__footer button').click();
+  await page.locator('.dev-sites-sheet').waitFor({state:'hidden'});
   await context.close();
   // GPS auto-start requires an explicit grant. Prompt/unknown require a tap.
   if(viewport.width===390){
