@@ -264,3 +264,20 @@ body:has(.dev-sites-sheet[open]) .app-scroll{overflow:hidden!important;overscrol
 .dev-reset-sheet__spinner{animation:attendance-punch-spin .9s linear infinite}
 @media(max-width:355px){.dev-reset-sheet__content{gap:9px}.dev-reset-sheet__scope{padding:10px}.dev-reset-sheet__actions{gap:7px}}
 @media(prefers-reduced-motion:reduce){.dev-reset-sheet__spinner{animation:none}}
+
+/* Profile identity and settings subpage */
+.profile-page--settings .profile-heading{margin-bottom:18px}
+.profile-page--settings>.profile-shortcuts{margin-top:0}
+.profile-settings-entry{margin-top:18px}
+.profile-settings-entry .profile-shortcut{min-height:72px}
+.profile-photo{position:relative;display:grid;place-items:center;flex:none}
+.profile-photo__button.profile-hero__avatar{padding:0;position:relative;overflow:visible;cursor:pointer;flex:none}
+.profile-photo__button:disabled{cursor:default}
+.profile-photo__button img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.profile-photo__camera{position:absolute;right:-3px;bottom:-3px;display:grid;place-items:center;width:29px;height:29px;border:2px solid var(--pf-surface);border-radius:50%;background:var(--employee-primary);color:#fff}
+.profile-photo__actions{margin:0 16px 12px;text-align:center;color:var(--pf-muted);font-size:13px}
+.profile-photo__actions button{background:transparent;color:var(--pf-accent);border:0;padding:5px 9px;min-height:32px;font-size:13px}
+.profile-photo__actions p{margin:4px 0;line-height:1.5;overflow-wrap:anywhere}
+.profile-photo__confirm{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
+.profile-photo__confirm button:last-child{color:#b42318}
+.app-shell[data-period=night] .profile-photo__confirm button:last-child{color:#ffaaa9}

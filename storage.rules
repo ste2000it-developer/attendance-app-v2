@@ -20,6 +20,15 @@ service firebase.storage {
       let d = firestore.get(/databases/(default)/documents/leaveRequests/$(id)).data;
       return d.employeeId == uid && d.attachmentName is string;
     }
+    // A private, fixed-size profile image, accessible only by its active owner.
+    match /profilePhotos/{uid}/avatar.jpg {
+      allow get: if employeeOwner(uid);
+      allow create, update: if employeeOwner(uid)
+        && request.resource.size > 0 && request.resource.size <= 512 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if employeeOwner(uid);
+      allow list: if false;
+    }
     match /leaveAttachments/{uid}/{id}/document {
       allow get: if (employeeOwner(uid) || admin()) && linked(uid,id);
       allow create: if employeeOwner(uid)

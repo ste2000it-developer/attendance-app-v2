@@ -23,6 +23,14 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await context.route('**/*',route=>{const url=new URL(route.request().url());return url.hostname==='127.0.0.1'?route.continue():route.abort();});
   const page=await context.newPage();
   await page.goto(base+'tests/ui-harness.html');
+  await page.getByRole('button',{name:'เปลี่ยนรูปโปรไฟล์'}).waitFor();
+  assert.equal(await page.locator('input[type=file][aria-label="เลือกรูปโปรไฟล์"]').count(),1);
+  assert.equal(await page.getByRole('button',{name:'ล้างข้อมูลทุกคน'}).count(),0);
+  await page.getByRole('button',{name:'ตั้งค่า',exact:false}).click();
+  await page.getByRole('heading',{name:'ตั้งค่า',exact:true}).waitFor();
+  await page.getByRole('button',{name:'กลับโปรไฟล์'}).click();
+  await page.getByRole('heading',{name:'โปรไฟล์',exact:true}).waitFor();
+  await page.getByRole('button',{name:'ตั้งค่า',exact:false}).click();
   await page.getByRole('button',{name:'ล้างข้อมูลทุกคน'}).click();
   await check(page,'.dev-reset-sheet__check');
   const input=page.locator('.dev-reset-sheet__phrase input');

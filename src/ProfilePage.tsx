@@ -2,11 +2,12 @@ import type { User } from 'firebase/auth';
 import type { LiveAccount } from './liveAccount';
 import {
   ArrowLeft, CalendarDays, ChevronRight, ClipboardList,
-  ContactRound, Info, LogIn, LogOut, ShieldCheck, UserRound,
+  ContactRound, Info, LogIn, LogOut, ShieldCheck, UserRound, Settings, Camera,
 } from 'lucide-react';
 import './profile.css';
 import DevSitesSheet from './DevSitesSheet';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
+import {useProfilePhoto} from './profilePhoto';
 import { createPortal } from 'react-dom';
 import { useSheetSwipe } from './useSheetSwipe';
 import { MapPin, Bell, Trash2, Wrench, Database, ShieldAlert, LoaderCircle } from 'lucide-react';
@@ -34,7 +35,17 @@ export default function ProfilePage({
   onBack, onHistory, onLeave, account,
   authUser, authReady, authBusy, authError, onGoogleSignIn, onGoogleSignOut,
 }: ProfilePageProps) {
+  const [showSettings,setShowSettings]=useState(false);
   const [showSites,setShowSites]=useState(false);
+  const pageRef=useRef<HTMLElement>(null);
+  const photoInput=useRef<HTMLInputElement>(null);
+  const photo=useProfilePhoto(account&&authUser&&['employee','dev'].includes(account.role)?authUser.uid:undefined);
+  const [removePhoto,setRemovePhoto]=useState(false);
+  useLayoutEffect(()=>{pageRef.current?.closest('.app-scroll')?.scrollTo({top:0,behavior:'auto'});},[showSettings]);
+  const changePhoto=(event:ChangeEvent<HTMLInputElement>)=>{
+    const file=event.target.files?.[0];event.target.value='';
+    if(file){setRemovePhoto(false);void photo.save(file);}
+  };
   const [pushOn,setPushOn]=useState(()=>!!authUser&&pushEnabledHere(authUser.uid));
   const [pushBusy,setPushBusy]=useState(false);
   const [pushTesting,setPushTesting]=useState(false);
@@ -57,33 +68,44 @@ export default function ProfilePage({
   useEffect(()=>()=>{resetDialog.current?.close();},[]);
   const changePush=async(test=false)=>{if(!authUser||pushLock.current)return;pushLock.current=true;setPushBusy(true);setPushTesting(test);setPushNote('');try{if(test){setPushNote('กำลังส่งและรอยืนยันการรับจากอุปกรณ์นี้...');const result=await testEmployeePush(setPushNote);setPushNote(result.sent?(result.received?(result.displayed?'อุปกรณ์นี้ได้รับข้อความและสั่งแสดงแจ้งเตือนแล้ว':'อุปกรณ์นี้ได้รับข้อความ แต่ไม่สามารถแสดงแจ้งเตือนระบบได้'):'Firebase รับคำขอส่งแล้ว แต่ยังไม่ได้รับการยืนยันจากเครื่องนี้ กรุณาตรวจสิทธิ์แจ้งเตือนและลองอีกครั้ง'):result.devices===0?'เซิร์ฟเวอร์ไม่พบอุปกรณ์ที่ลงทะเบียน กรุณาปิดและเปิดการแจ้งเตือนใหม่':result.errors?.includes('messaging/registration-token-not-registered')||result.errors?.includes('messaging/installation-id-not-registered')?'ทะเบียนอุปกรณ์หมดอายุ กรุณาปิดและเปิดการแจ้งเตือนใหม่':result.errors?.length?'Firebase ส่งไม่สำเร็จ ('+result.devices+' อุปกรณ์): '+result.errors.join(', '):'ส่งไม่สำเร็จ กรุณาตรวจสอบการลงทะเบียนอุปกรณ์');}else if(pushOn){await disableEmployeePush(authUser.uid);setPushOn(false);setPushNote('ปิดการแจ้งเตือนอุปกรณ์นี้แล้ว');}else{await enableEmployeePush(authUser.uid,true,setPushNote);setPushOn(true);setPushNote('เปิดการแจ้งเตือนแล้ว');}}catch(e){setPushNote(e instanceof Error?e.message:'ดำเนินการไม่สำเร็จ');}finally{pushLock.current=false;setPushBusy(false);setPushTesting(false);}};
   return (
-    <main className="profile-page">
+    <main ref={pageRef} className={'profile-page'+(showSettings?' profile-page--settings':'')}>
       <header className="profile-heading">
-        <button className="profile-heading__back" type="button" onClick={onBack} aria-label="กลับหน้าหลัก">
+        <button className="profile-heading__back" type="button" onClick={showSettings?()=>setShowSettings(false):onBack} aria-label={showSettings?'กลับโปรไฟล์':'กลับหน้าหลัก'}>
           <ArrowLeft size={22} strokeWidth={1.9} aria-hidden="true" />
         </button>
         <span className="profile-heading__icon" aria-hidden="true">
           <UserRound size={23} strokeWidth={1.9} />
         </span>
         <div className="profile-heading__text">
-          <h1>โปรไฟล์</h1>
-          <p>ข้อมูลส่วนตัวและเมนูของฉัน</p>
+          <h1>{showSettings?'ตั้งค่า':'โปรไฟล์'}</h1>
+          <p>{showSettings?'จัดการบัญชีและการใช้งาน':'ข้อมูลส่วนตัวของพนักงาน'}</p>
         </div>
       </header>
 
-      <section className="profile-hero" aria-label="บัญชีผู้ใช้งาน">
+      {!showSettings?<><section className="profile-hero" aria-label="บัญชีผู้ใช้งาน">
         <div className="profile-hero__top">
           <strong>S.TUNTIVIVAT ENGINEERING 2000</strong>
           <span>EMPLOYEE PROFILE</span>
         </div>
         <div className="profile-hero__body">
-          <span className="profile-hero__avatar" aria-hidden="true"><UserRound size={42} strokeWidth={1.6}/></span>
+          <div className="profile-photo">
+              <button type="button" className="profile-hero__avatar profile-photo__button" aria-label="เปลี่ยนรูปโปรไฟล์" disabled={!photo.enabled||photo.busy} onClick={()=>photoInput.current?.click()}>
+                {photo.url?<img src={photo.url} alt="รูปโปรไฟล์"/>:<UserRound size={42} strokeWidth={1.6} aria-hidden="true"/>}
+                {photo.enabled&&<span className="profile-photo__camera">{photo.busy?<LoaderCircle size={16} className="dev-reset-sheet__spinner"/>:<Camera size={16}/>}</span>}
+              </button>
+              <input ref={photoInput} type="file" accept="image/*" hidden aria-label="เลือกรูปโปรไฟล์" onChange={changePhoto}/>
+            </div>
           <div className="profile-hero__identity">
             <h2>{account ? [account.firstName, account.lastName].filter(Boolean).join(' ') : authUser?.displayName || 'ข้อมูลพนักงาน'}</h2>
             <p>{account?.code ? 'รหัสพนักงาน '+account.code : 'บัญชีพนักงาน'}</p>
             <p className="profile-hero__email">{authUser?.email || 'ยังไม่ได้เข้าสู่ระบบ'}</p>
           </div>
         </div>
+        {photo.enabled&&<div className="profile-photo__actions">
+          {photo.url&&!removePhoto&&<button type="button" disabled={photo.busy} onClick={()=>setRemovePhoto(true)}>ลบรูปโปรไฟล์</button>}
+          {removePhoto&&<div className="profile-photo__confirm"><span>ลบรูปโปรไฟล์?</span><button type="button" disabled={photo.busy} onClick={()=>setRemovePhoto(false)}>ยกเลิก</button><button type="button" disabled={photo.busy} onClick={()=>{setRemovePhoto(false);void photo.remove();}}>ลบรูป</button></div>}
+          {photo.note&&<p role="status">{photo.note}</p>}
+        </div>}
         <div className="profile-hero__status" role="status">
           <span className={'profile-hero__status-dot'+(account&&authUser?' is-connected':'')} aria-hidden="true"/>
           {!authReady?'กำลังตรวจสอบบัญชี':authUser?(account?'บัญชีพร้อมใช้งาน':'ยืนยันบัญชี Google แล้ว'):'ยังไม่ได้เข้าสู่ระบบ'}
@@ -114,6 +136,16 @@ export default function ProfilePage({
         </div>
       </section>
 
+      <section className="profile-section profile-settings-entry" aria-label="ตั้งค่า">
+        <div className="profile-shortcuts__list">
+          <button type="button" className="profile-shortcut" onClick={()=>setShowSettings(true)}>
+            <span className="profile-shortcut__icon"><Settings size={22} strokeWidth={1.8}/></span>
+            <span className="profile-shortcut__body"><strong>ตั้งค่า</strong><small>เมนู การแจ้งเตือน และบัญชี</small></span>
+            <ChevronRight size={19} aria-hidden="true"/>
+          </button>
+        </div>
+      </section>
+      </>:<>
       <section className="profile-section profile-shortcuts" aria-labelledby="profile-menu-title">
         <div className="profile-section__heading">
           <div className="profile-section__title">
@@ -201,6 +233,7 @@ export default function ProfilePage({
       <p className="profile-footnote">
         <Info size={14} aria-hidden="true" /> {account ? 'เชื่อมข้อมูลพนักงานแล้ว · ระบบตอกบัตรและการลาเชื่อมแล้ว' : 'เชื่อม Google Login แล้ว แต่ข้อมูลและสิทธิ์พนักงานยังไม่เปิดใช้งานจริง'}
       </p>
+      </>}
     </main>
   );
 }
