@@ -45,7 +45,7 @@ function EmployeeReport({employee,leaves,leavesReady,leavesError}:{employee:Demo
   const run=async(task:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setNotice('');try{await task();}catch(e){setNotice(e instanceof Error?e.message:'ดำเนินการไม่สำเร็จ');}finally{lock.current=false;setBusy(false);}};
   const review=(row:ReportRow)=>void run(async()=>{const uid=getAuth().currentUser?.uid;if(!uid)throw new Error('กรุณาเข้าสู่ระบบใหม่');await updateDoc(doc(db,'attendance',employee.id,'days',row.date),{hrReviewed:true,hrReviewedBy:uid,hrReviewedAt:serverTimestamp()});setNotice('ตรวจสอบเวลาแล้ว');});
   const exempt=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();if(!selected?.record?.checkIn||!reason.trim())return;void run(async()=>{const uid=getAuth().currentUser?.uid;if(!uid)throw new Error('กรุณาเข้าสู่ระบบใหม่');await updateDoc(doc(db,'attendance',employee.id,'days',selected.date),{lateExemptionReason:reason.trim(),lateExemptedBy:uid,lateExemptedAt:serverTimestamp()});setEditing(false);setNotice('บันทึกเหตุผลยกเว้นสายแล้ว');});};
-  const exportFile=()=>void run(async()=>{await exportAttendanceReport(employee,level==='year'?String(year):period,rows,leaves,level==='year'?undefined:{from:bounds.from,through:bounds.through,rows:cycleRows},calendarComplete);setNotice('ส่งออก Excel แล้ว');});
+  const exportFile=()=>void run(async()=>{await exportAttendanceReport(employee,level==='year'?String(year):period,rows,leaves,calendarComplete);setNotice('ส่งออก Excel แล้ว');});
   const number=(n:number,uncertain=false)=>ready?(uncertain?'—':n):'—';
   const punch=(iso:string|null|undefined,manual?:boolean)=>reportTime(iso)+(manual?' *':'');
   return <>

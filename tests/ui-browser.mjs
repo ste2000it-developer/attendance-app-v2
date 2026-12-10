@@ -73,6 +73,15 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.getByRole('button',{name:'ปฏิทิน',exact:true}).click();await check(page,'.calendar-popup');
   await page.locator('.calendar-close').click();await page.locator('.calendar-popup').waitFor({state:'hidden'});
   await page.locator('.header-icon--history').click();await check(page,'.history-page');
+  const timeRows=page.locator('.history-timecard__row--entry');
+  assert.equal(await timeRows.first().locator('.history-timecard__date strong').innerText(),'25/11');
+  assert.equal(await timeRows.last().locator('.history-timecard__date strong').innerText(),'24/12');
+  assert.equal(await timeRows.count(),30);
+  await page.getByRole('button',{name:'เดือนถัดไป'}).click();
+  assert.equal(await timeRows.first().locator('.history-timecard__date strong').innerText(),'25/12');
+  assert.equal(await timeRows.last().locator('.history-timecard__date strong').innerText(),'24/01');
+  assert.equal(await timeRows.count(),31);
+  await page.getByRole('button',{name:'เดือนก่อนหน้า'}).click();
   await page.locator('.history-timecard__row--entry').first().click();await check(page,'.history-popup');
   const edit=page.locator('.history-edit-preview__actions button').first();
   if(await edit.count()){await edit.click();await focusCheck(page,'.history-edit-preview__form input[type=time]');}

@@ -1,7 +1,7 @@
 import {attendanceCycleMonth,type Employee,type LeaveRequest} from './domain/attendanceRules';
 import { reportTotals, reportTime, reportDate, type ReportRow } from './liveReports';
 
-export async function exportAttendanceReport(employee:Employee,period:string,rows:ReportRow[],leaves:LeaveRequest[],cycle:{from:string;through:string;rows:ReportRow[]}|undefined,calendarComplete:boolean){
+export async function exportAttendanceReport(employee:Employee,period:string,rows:ReportRow[],leaves:LeaveRequest[],calendarComplete:boolean){
   const ExcelJS=await import('exceljs');
   const book=new ExcelJS.Workbook();book.creator='Attendance App V2';
   const color=['FF197D78','FF326A94','FF76529B','FF9D6B36','FF427C56'][Array.from(employee.id).reduce((s,c)=>s+c.charCodeAt(0),0)%5];
