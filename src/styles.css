@@ -1314,4 +1314,15 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .sandbox-controls .preview-heading{margin:4px 0}
 .sandbox-controls .preview-explanation{margin:4px 0}
 
-.sandbox-bar{position:sticky;top:0;z-index:8}
+/* Keep the sandbox toolbar outside the scrolling content and clear of iOS chrome. */
+.app-shell[data-sandbox=true] > .sandbox-bar{position:relative;z-index:8;margin-top:6px;min-height:40px}
+.app-shell[data-sandbox=true][data-view=home] .v1-home-header .app-header{padding-top:6px;padding-bottom:5px}
+@media(max-width:539px){
+  .app-shell[data-sandbox=true] > .sandbox-bar{margin-top:calc(max(16px,env(safe-area-inset-top,0px)) + 5px)}
+}
+.app-shell[data-sandbox=true] .sandbox-bar>span{min-width:0}
+.app-shell[data-sandbox=true] .sandbox-bar>button{flex-shrink:0;white-space:nowrap}
+@media(max-width:355px){
+  .app-shell[data-sandbox=true] .sandbox-bar{gap:3px;padding-inline:5px;font-size:11px}
+  .app-shell[data-sandbox=true] .sandbox-bar>button{padding-inline:5px;font-size:11px}
+}

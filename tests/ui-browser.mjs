@@ -118,6 +118,11 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await dateField.click();await check(page,'.leave-picker');
   await page.locator('.leave-picker__close').click();await page.locator('.leave-picker').waitFor({state:'hidden'});
   await page.goto(base+'tests/ui-harness.html?sandbox=1');
+   const devBar=page.locator('.app-shell > .sandbox-bar');
+   await devBar.waitFor({state:'visible'});
+   const devBounds=await devBar.boundingBox();
+   assert(devBounds&&devBounds.y>=(viewport.width<540?16:0)&&devBounds.x>=0&&devBounds.x+devBounds.width<=viewport.width+1,'Dev toolbar must clear status tint and fit viewport');
+   assert(await devBar.getByRole('button',{name:'ออกจากโหมด'}).isVisible());
   await page.getByRole('button',{name:'ตัวควบคุม',exact:true}).click();
   await page.locator('.sandbox-controls input[type=time]').fill('17:15');
   await page.getByRole('button',{name:'ดูตัวอย่างหน้าจอ'}).click();
@@ -151,7 +156,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('.dev-sites-sheet__footer button').click();
   await page.locator('.dev-sites-sheet').waitFor({state:'hidden'});
   await context.close();
-  // GPS auto-start requires an explicit grant. Prompt/unknown require a tap.
+  // GPS starts on entry unless denied; prompt/unknown do not repeat on resume.
   if(viewport.width===390){
     const pushContext=await browser.newContext({viewport});
     await pushContext.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
@@ -183,12 +188,6 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
         await output.filter({hasText:'กรุณาอนุญาต GPS'}).waitFor();
         assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),0);
       }else{
-        if(permission!=='granted'){
-          await output.filter({hasText:'checking'}).waitFor();
-          await gpsPage.waitForTimeout(100);
-          assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),0);
-          await gpsPage.getByRole('button',{name:'retry'}).click();
-        }
         await output.filter({hasText:'ready'}).waitFor();
         assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),1);
         await gpsPage.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'));});

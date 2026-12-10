@@ -369,8 +369,8 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
       {/* Remount the fixed color source when theme OR screen changes so iOS
           resamples it without changing the hero or safe-area layout. */}
       <div key={period + '-' + activeTab + (calendarOpen ? '-dimmed' : '')} className="status-bar-tint" aria-hidden="true" />
+      {sandbox&&<div className="sandbox-bar"><span><FlaskConical size={15}/> DEV · ข้อมูลทดลอง</span><button type="button" onClick={()=>setDialog('preview')}>ตัวควบคุม</button><button type="button" onClick={onExitSandbox}>ออกจากโหมด</button></div>}
       <div className="app-scroll" ref={scrollRef}>
-        {sandbox&&<div className="sandbox-bar"><span><FlaskConical size={15}/> DEV · ข้อมูลทดลอง</span><button type="button" onClick={()=>setDialog('preview')}>ตัวควบคุม</button><button type="button" onClick={onExitSandbox}>ออกจากโหมด</button></div>}
         {activeTab === 'home' ? (
           <>
         <section className="hero v1-home-header" aria-label="เมนูหน้าหลัก">

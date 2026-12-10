@@ -81,7 +81,7 @@ export function useForegroundLocation(enabled:boolean){
     setReading(null);setError('');setChecking(enabled);
     if(!enabled)return;
     if(!navigator.geolocation){setError('อุปกรณ์ไม่รองรับ GPS');setChecking(false);return;}
-    let watch:number|null=null,disposed=false,generation=0,attempted=false,permissionBlocked=false;
+    let watch:number|null=null,disposed=false,generation=0,attempted=false,permissionBlocked=false,nonGrantedAttempted=false;
     const stop=()=>{generation++;if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;foregroundFix=null;};
     const visible=()=>!disposed&&document.visibilityState==='visible';
     const deniedMessage='กรุณาอนุญาต GPS ในการตั้งค่าอุปกรณ์';
@@ -113,7 +113,7 @@ export function useForegroundLocation(enabled:boolean){
       await Promise.resolve();
       if(!visible()||ticket!==generation)return;
       let permission:PermissionState|undefined;
-      // An unknown permission is NOT a grant: Safari may otherwise prompt on each launch.
+      // Safari can report prompt or omit the Permissions API despite usable GPS.
       let timeout=0;
       try{
         if(navigator.permissions?.query){
@@ -122,7 +122,7 @@ export function useForegroundLocation(enabled:boolean){
             new Promise<undefined>(resolve=>{timeout=window.setTimeout(()=>resolve(undefined),800);})
           ]);
         }
-      }catch{/* Wait for a deliberate user gesture when permission is unknown. */}
+      }catch{/* Fall back to one automatic GPS attempt for this mounted session. */}
       finally{window.clearTimeout(timeout);}
       if(!visible()||ticket!==generation||watch!==null)return;
       if(permission==='granted')permissionBlocked=false;
@@ -130,12 +130,14 @@ export function useForegroundLocation(enabled:boolean){
         permissionBlocked=true;setChecking(false);setError(deniedMessage);return;
       }
       if(permission==='granted'){startWatch();return;}
+      // Try once on entry even if Safari cannot report a grant. Do not
+      // repeatedly trigger a permission prompt on foreground transitions.
+      if(!nonGrantedAttempted){nonGrantedAttempted=true;startWatch();return;}
       setChecking(false);
-      // A browser that only grants one-time access must not be prompted on resume.
       setError('');
     
     };
-    requestRef.current=()=>{if(!visible())return;stop();attempted=true;permissionBlocked=false;setReading(null);startWatch();};
+    requestRef.current=()=>{if(!visible())return;stop();attempted=true;nonGrantedAttempted=true;permissionBlocked=false;setReading(null);startWatch();};
     const suspend=()=>{stop();attempted=false;setReading(null);setChecking(false);};
     const visibility=()=>{if(document.visibilityState==='visible')void startAutomatically();else suspend();};
     document.addEventListener('visibilitychange',visibility);
