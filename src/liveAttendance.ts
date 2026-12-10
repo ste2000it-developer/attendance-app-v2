@@ -1,4 +1,4 @@
-import { collection, doc, documentId, GeoPoint, onSnapshot, query, runTransaction, serverTimestamp, Timestamp, where } from 'firebase/firestore';
+import { collection, doc, documentId, GeoPoint, getDocFromCache, getDocFromServer, onSnapshot, query, runTransaction, serverTimestamp, Timestamp, where } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import { db } from './liveAccount';
 import { bangkokInstant, toThaiDate, validateCheckIn, validateCheckOut, type BackfillField, type GeoReading, type Worksite, type AttendanceRecord } from './domain/attendanceRules';
@@ -7,7 +7,7 @@ export type LiveSite=Worksite & {kind:'office'|'site'};
 type SiteData={name:string;point:GeoPoint;radiusMeters:number;enabled:boolean;kind:'office'|'site'};
 type PunchData={checkIn:Timestamp|null;checkOut:Timestamp|null;inSiteId?:string;outSiteId?:string|null;manualIn?:boolean;manualOut?:boolean;hrReviewed?:boolean;lateExemptionReason?:string};
 type State={date:string;open:boolean};
-export type CommittedPunch={siteId:string|null;date:string;open:boolean};
+export type CommittedPunch={siteId:string|null;date:string;open:boolean;record:AttendanceRecord|null};
 function decodeRecord(uid:string,date:string,v:PunchData):AttendanceRecord|null{
   if(!v.checkIn?.toDate&&!v.checkOut?.toDate)return null;
   return {id:date,employeeId:uid,date,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId,manualIn:v.manualIn===true,manualOut:v.manualOut===true,hrReviewed:v.hrReviewed===true,lateExemptionReason:v.lateExemptionReason};
@@ -33,8 +33,9 @@ export function useAttendance(uid:string|undefined,today:string=toThaiDate(new D
   const [stateError,setStateError]=useState('');
   const [recordError,setRecordError]=useState('');
   const stateReady=!!uid&&stateOwner===uid;
-  const openDate=stateReady&&state?.open?state.date:undefined;
-  const dates=openDate&&openDate!==today?[today,openDate]:[today];
+  // Keep the just-closed shift subscribed even when its start date is yesterday.
+  const lastDate=stateReady?state?.date:undefined;
+  const dates=lastDate&&lastDate!==today?[today,lastDate]:[today];
   const recordKey=uid?uid+':'+(history?'history':dates.join(',')):'';
   useEffect(()=>{
     setState(null);setStateOwner(undefined);setStateError('');
@@ -59,7 +60,12 @@ export function useAttendance(uid:string|undefined,today:string=toThaiDate(new D
   const confirmPunch=(result:CommittedPunch)=>{
     if(!uid)return;
     setState({date:result.date,open:result.open});setStateOwner(uid);
-    // Do not wait for a second server read; the active listener supplies timestamps.
+    // The transaction has committed and the returned record contains resolved
+    // server timestamps. Merge immediately; the listener remains authoritative.
+    if(result.record){
+      const row=result.record;
+      setRecords(current=>[...current.filter(r=>r.employeeId===uid&&r.date!==row.date),row]);
+    }
   };
   return {records,state:stateReady?state:null,ready:stateReady&&loadedKey===recordKey,error:stateError||recordError,confirmPunch};
 }
@@ -142,7 +148,7 @@ export function readLocation():Promise<GeoReading>{
     navigator.geolocation.getCurrentPosition(p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracyMeters:p.coords.accuracy}),e=>reject(new Error(e.code===1?'กรุณาอนุญาตตำแหน่งในเบราว์เซอร์':'ตรวจตำแหน่งไม่สำเร็จ กรุณาลองใหม่')),{enableHighAccuracy:true,maximumAge:5000,timeout:12000});
   });
 }
-export async function punch(uid:string,checkout:boolean,sites:LiveSite[],_fieldWorker:boolean,onProgress:(message:string)=>void=()=>{}){
+export async function punch(uid:string,checkout:boolean,sites:LiveSite[],_fieldWorker:boolean,onProgress:(message:string)=>void=()=>{}):Promise<CommittedPunch>{
   const eligible=sites.filter(s=>s.enabled);
   if(!checkout&&!eligible.length)throw new Error('ยังไม่มีพื้นที่ตอกบัตรที่เปิดใช้งาน กรุณาติดต่อแอดมิน');
   const cached=foregroundFix;
@@ -182,7 +188,26 @@ export async function punch(uid:string,checkout:boolean,sites:LiveSite[],_fieldW
       return {siteId,date:today,open:true};
     }
   });
-  return result;
+  // Prefer the SDK's acknowledged cache (no network round trip). If that
+  // snapshot has not caught up, read the exact committed day from the server.
+  // Failure to reread must never turn a successful write into a failed punch.
+  const recordRef=doc(db,'attendance',uid,'days',result.date);
+  const resolved=(snap:Awaited<ReturnType<typeof getDocFromServer>>)=>{
+    if(!snap.exists()||snap.metadata.hasPendingWrites)return null;
+    const row=decodeRecord(uid,result.date,snap.data() as PunchData);
+    return row&&(result.open?row.checkIn:row.checkOut)?row:null;
+  };
+  let record:AttendanceRecord|null=null;
+  try{record=resolved(await getDocFromCache(recordRef));}catch{/* Cache not available yet. */}
+  if(!record){
+    onProgress('กำลังยืนยันเวลาเซิร์ฟเวอร์');
+    let timer=0;
+    try{
+      record=await Promise.race([getDocFromServer(recordRef).then(resolved),new Promise<null>(resolve=>{timer=window.setTimeout(()=>resolve(null),3000);})]);
+    }catch{/* Live listener can finish synchronization after a successful commit. */}
+    finally{window.clearTimeout(timer);}
+  }
+  return {...result,record};
 }
 
 /** Only an empty timestamp may be filled; never impersonate a GPS punch. */

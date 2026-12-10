@@ -1282,3 +1282,22 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .dev-sites-sheet .dev-site-panel__toolbar>div strong{white-space:nowrap;font-weight:500}
 .dev-sites-sheet .dev-site-panel__toolbar>.hr-primary{width:auto;flex:0 0 auto;min-width:104px;padding-inline:16px;box-shadow:none}
 .dev-sites-sheet .dev-site-panel .dev-site-actions>button{font-weight:500}
+
+/* A confirmed attendance receipt, distinct from generic info / confirmation. */
+.app-shell .app-dialog--success{width:min(100%,360px);padding:26px 20px 20px;text-align:center}
+.app-shell .app-dialog--success h2{font-size:23px;font-weight:600;margin:0 0 4px;line-height:1.4}
+.punch-success__mark{width:78px;height:78px;border-radius:50%;display:grid;place-items:center;margin:0 auto 16px;background:#dcfce7;color:#16803d;animation:punch-success-in .32s cubic-bezier(.2,.75,.3,1.25) both}
+@keyframes punch-success-in{from{transform:scale(.66);opacity:0}to{transform:scale(1);opacity:1}}
+.punch-success__subtitle{font-size:15px;color:var(--field-muted,#67717f);margin:0 0 18px}
+.punch-success__receipt{display:grid;gap:6px;padding:15px 12px;margin-bottom:20px;border:1px solid var(--field-border,#d3dbe7);border-radius:16px;background:#f5f8fc;color:var(--field-muted,#67717f);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.punch-success__receipt time{font-size:38px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;color:#1547b4}
+.punch-success__receipt time small{font-size:15px;font-weight:400}
+.punch-success__pending{font-weight:500;font-size:15px;color:var(--field-ink,#20242c)}
+.punch-success__location{display:flex;justify-content:center;align-items:flex-start;gap:6px;border-top:1px solid var(--field-border,#d3dbe7);padding-top:10px;margin-top:5px;color:var(--field-ink,#20242c)}
+.punch-success__location svg{flex:none;margin-top:2px}
+.app-shell[data-period=night] .punch-success__mark{background:#193e37;color:#79e4a2}
+.app-shell[data-period=night] .punch-success__receipt{background:#10263e;color:#b1c4d5;border-color:#496078}
+.app-shell[data-period=night] .punch-success__receipt time{color:#b0c9ff}
+.app-shell[data-period=night] .punch-success__subtitle{color:#b1c4d5}
+.app-shell[data-period=night] .punch-success__location{border-color:#496078;color:#f0f6ff}
+@media(prefers-reduced-motion:reduce){.punch-success__mark{animation:none}}

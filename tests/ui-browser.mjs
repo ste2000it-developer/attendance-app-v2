@@ -44,6 +44,13 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   // Never trigger the destructive action.
   await page.locator('.dev-reset-sheet__actions button').first().click();
   await page.locator('.dev-reset-sheet').waitFor({state:'hidden'});
+  for(const mode of ['', '&light=1']){
+    await page.goto(base+'tests/ui-harness.html?success=1'+mode);
+    await check(page,'.app-dialog--success');
+    assert.equal(await page.locator('#dialog-title').innerText(),'เลิกงานสำเร็จ');
+    assert.equal(await page.locator('.punch-success__receipt time').innerText(),'17:12 น.');
+    await check(page,'.punch-success__mark');await check(page,'.app-dialog--success .dialog-primary');
+  }
   await page.goto(base+'tests/ui-harness.html?form=1');
   await focusCheck(page,'#qa-name');
   const invalid=await focusCheck(page,'#qa-invalid');assert.equal(invalid.border,'rgb(180, 35, 24)');
