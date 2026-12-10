@@ -113,7 +113,7 @@ export function useForegroundLocation(enabled:boolean){
       await Promise.resolve();
       if(!visible()||ticket!==generation)return;
       let permission:PermissionState|undefined;
-      // Safari may not reliably implement Permissions API. GPS itself is the fallback.
+      // An unknown permission is NOT a grant: Safari may otherwise prompt on each launch.
       let timeout=0;
       try{
         if(navigator.permissions?.query){
@@ -122,15 +122,18 @@ export function useForegroundLocation(enabled:boolean){
             new Promise<undefined>(resolve=>{timeout=window.setTimeout(()=>resolve(undefined),800);})
           ]);
         }
-      }catch{/* Request the location directly. */}
+      }catch{/* Wait for a deliberate user gesture when permission is unknown. */}
       finally{window.clearTimeout(timeout);}
       if(!visible()||ticket!==generation||watch!==null)return;
       if(permission==='granted')permissionBlocked=false;
       if(permission==='denied'||permissionBlocked){
         permissionBlocked=true;setChecking(false);setError(deniedMessage);return;
       }
-      // One automatic attempt per foreground session, even for prompt/unknown.
-      startWatch();
+      if(permission==='granted'){startWatch();return;}
+      setChecking(false);
+      // A browser that only grants one-time access must not be prompted on resume.
+      setError('');
+    
     };
     requestRef.current=()=>{if(!visible())return;stop();attempted=true;permissionBlocked=false;setReading(null);startWatch();};
     const suspend=()=>{stop();attempted=false;setReading(null);setChecking(false);};

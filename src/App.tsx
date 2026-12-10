@@ -6,7 +6,7 @@ import { useAssignments } from './liveAssignments';
 import { listenEmployeePush } from './employeePush';
 import { useAppUpdate } from './useAppUpdate';
 import AppUpdateSheet from './AppUpdateSheet';
-import { toThaiDate, validateCheckIn } from './domain/attendanceRules';
+import { toThaiDate, validateCheckIn, bangkokInstant, type AttendanceRecord } from './domain/attendanceRules';
 import {
   CalendarDays,
   ChevronRight,
@@ -16,6 +16,7 @@ import {
   History,
   House,
   FilePenLine,
+  FlaskConical,
   Moon,
   Palette,
   RotateCcw,
@@ -79,13 +80,18 @@ function dimForCalendar(hex: string): string {
 }
 
 const v1TimeFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
-function V1Clock(){
+function V1Clock({fixed}:{fixed?:Date}={}){
   const [instant,setInstant]=useState(()=>new Date());
   useEffect(()=>{const tick=()=>setInstant(new Date());const timer=window.setInterval(tick,1000);document.addEventListener('visibilitychange',tick);return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',tick);};},[]);
-  return <time className="v1-clock-time" dateTime={instant.toISOString()}>{v1TimeFormatter.format(instant)}</time>;
+  return <time className="v1-clock-time" dateTime={(fixed??instant).toISOString()}>{v1TimeFormatter.format(fixed??instant)}</time>;
 }
-function App({ account }: { account?: LiveAccount } = {}) {
-  const [now, setNow] = useState(() => new Date());
+type SandboxGps='allowed'|'outside'|'unavailable'|'server-error';
+export function AppScreen({account,sandbox=false,onEnterSandbox,onExitSandbox}:{account?:LiveAccount;sandbox?:boolean;onEnterSandbox?:()=>void;onExitSandbox?:()=>void}={}){
+  const [realNow,setNow]=useState(()=>new Date());
+  const [sandboxTime,setSandboxTime]=useState('');
+  const [sandboxGps,setSandboxGps]=useState<SandboxGps>('allowed');
+  const [sandboxRecord,setSandboxRecord]=useState<AttendanceRecord|null>(null);
+  const now=sandbox&&sandboxTime?new Date(bangkokInstant(toThaiDate(realNow),sandboxTime)):realNow;
   const [previewTheme, setPreviewTheme] = useState<ThemeSelection>(null);
   const [previewAttendance, setPreviewAttendance] = useState<AttendanceDisplayState | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -137,18 +143,18 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const todaysWork=assignments.rows.filter(r=>r.date===today&&r.status==='assigned');
   const previousOpenDate=account&&live.state?.open&&live.state.date<today?live.state.date:undefined;
   const previousOpenLabel=previousOpenDate?.split('-').reverse().join('/');
-  const shownRecord=live.records.find(r=>r.date===(live.state?.open?live.state.date:today));
-  const state: AttendanceDisplayState = account ? (live.state?.open?'working':(live.state?.date===today&&live.state.open===false)||shownRecord?.checkOut?'finished':'before') : previewAttendance??'before';
+  const shownRecord=sandbox?sandboxRecord:live.records.find(r=>r.date===(live.state?.open?live.state.date:today));
+  const state: AttendanceDisplayState = sandbox?(sandboxRecord?.checkOut?'finished':sandboxRecord?.checkIn?'working':'before'):account ? (live.state?.open?'working':(live.state?.date===today&&live.state.open===false)||shownRecord?.checkOut?'finished':'before') : previewAttendance??'before';
   const isPreviewingAttendance = !account && previewAttendance !== null;
   const isDemo = !account && (previewTheme !== null || isPreviewingAttendance);
   const active = state === 'working';
   const finished = state === 'finished';
-  const checkIn=account?(shownRecord?.checkIn?timeFormatter.format(new Date(shownRecord.checkIn)):'--:--'):state==='before'?'--:--':'08:32';
-  const checkOut=account?(shownRecord?.checkOut?timeFormatter.format(new Date(shownRecord.checkOut)):'--:--'):finished?'17:45':'--:--';
+  const checkIn=(account||sandbox)?(shownRecord?.checkIn?timeFormatter.format(new Date(shownRecord.checkIn)):'--:--'):state==='before'?'--:--':'08:32';
+  const checkOut=(account||sandbox)?(shownRecord?.checkOut?timeFormatter.format(new Date(shownRecord.checkOut)):'--:--'):finished?'17:45':'--:--';
   const elapsed=shownRecord?.checkIn&&shownRecord.checkOut?Math.max(0,Math.floor((Date.parse(shownRecord.checkOut)-Date.parse(shownRecord.checkIn))/60000)):null;
-  const workHours=account?(elapsed===null?'--':Math.floor(elapsed/60)+' ชม. '+elapsed%60+' นาที'):finished?'9 ชม. 13 นาที':active?'ตัวอย่าง':'--';
+  const workHours=(account||sandbox)?(elapsed===null?'--':Math.floor(elapsed/60)+' ชม. '+elapsed%60+' นาที'):finished?'9 ชม. 13 นาที':active?'ตัวอย่าง':'--';
   const localMinute=new Date(now.getTime()+7*3600000).getUTCHours()*60+new Date(now.getTime()+7*3600000).getUTCMinutes();
-  const checkoutLocked=!!account&&active&&!previousOpenDate&&localMinute>=361&&localMinute<720;
+  const checkoutLocked=(!!account||sandbox)&&active&&!previousOpenDate&&localMinute>=361&&localMinute<720;
   const noonRemaining=Math.max(0,Math.ceil((Date.parse(today+'T12:00:00+07:00')-now.getTime())/1000));
   const checkoutCountdown=[Math.floor(noonRemaining/3600),Math.floor(noonRemaining%3600/60),noonRemaining%60].map(n=>String(n).padStart(2,'0')).join(':');
   const loadingPunch=!!account&&!finished&&(!live.ready||(!active&&!sites.ready))&&!live.error&&(active||!sites.error);
@@ -156,7 +162,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
   const statusLabel=account?(live.error||(!active&&sites.error)||(finished?'สิ้นสุดการทำงานวันนี้':!live.ready||(!active&&!sites.ready)?'กำลังโหลดข้อมูล':previousOpenDate?'ค้างจาก '+previousOpenLabel+' · แตะเพื่อแก้ไข':checkoutLocked?'เข้างานแล้ว · เลิกงานได้ตั้งแต่ 12:00':active?'กำลังทำงาน':'ยังไม่ได้เข้างาน')):finished?'สิ้นสุดการทำงานวันนี้ (สาธิต)':active?'กำลังทำงาน (สาธิต)':'ยังไม่ได้เชื่อมข้อมูลการลงเวลา';
   const eligibleSites=sites.sites.filter(s=>s.enabled);
   const locationDecision=location.reading?validateCheckIn(location.reading,eligibleSites):null;
-  const siteLabel=!account?'สถานที่ตัวอย่าง':active?(location.error||(location.reading?(locationDecision?.status==='allowed'?locationDecision.site?.name||'ตรวจพบตำแหน่ง':'ตำแหน่งปัจจุบัน · เลิกงานได้ทุกที่'):(location.checking?'กำลังตรวจตำแหน่ง...':'แตะเพื่อตรวจตำแหน่ง'))):sites.error?'โหลดพื้นที่ไม่สำเร็จ':!sites.ready?'กำลังโหลดพื้นที่...':location.error||(!eligibleSites.length?'ยังไม่มีพื้นที่ตอกบัตร':!locationDecision?(location.checking?'กำลังตรวจตำแหน่ง...':'แตะเพื่อตรวจตำแหน่ง'):locationDecision.status==='allowed'?locationDecision.site?.name||'อยู่ในพื้นที่ที่อนุญาต':locationDecision.status==='outside'?'นอกพื้นที่ที่อนุญาต':locationDecision.note);
+  const siteLabel=sandbox?({allowed:'สำนักงานทดสอบ · อยู่ในพื้นที่',outside:'นอกพื้นที่ที่อนุญาต (ทดลอง)',unavailable:'ตรวจตำแหน่งไม่สำเร็จ (ทดลอง)','server-error':'สำนักงานทดสอบ · จำลองข้อผิดพลาดเซิร์ฟเวอร์'}[sandboxGps]):!account?'สถานที่ตัวอย่าง':active?(location.error||(location.reading?(locationDecision?.status==='allowed'?locationDecision.site?.name||'ตรวจพบตำแหน่ง':'ตำแหน่งปัจจุบัน · เลิกงานได้ทุกที่'):(location.checking?'กำลังตรวจตำแหน่ง...':'แตะเพื่อตรวจตำแหน่ง'))):sites.error?'โหลดพื้นที่ไม่สำเร็จ':!sites.ready?'กำลังโหลดพื้นที่...':location.error||(!eligibleSites.length?'ยังไม่มีพื้นที่ตอกบัตร':!locationDecision?(location.checking?'กำลังตรวจตำแหน่ง...':'แตะเพื่อตรวจตำแหน่ง'):locationDecision.status==='allowed'?locationDecision.site?.name||'อยู่ในพื้นที่ที่อนุญาต':locationDecision.status==='outside'?'นอกพื้นที่ที่อนุญาต':locationDecision.note);
 
   useEffect(() => {
     // Apply to every employee screen and popup, not just the Home scroller.
@@ -313,7 +319,25 @@ function App({ account }: { account?: LiveAccount } = {}) {
   }, [calendarOpen]);
 
   const openInfo = (title: string, description: string) => setDialog({ title, description });
+  const setExampleState=(value:AttendanceDisplayState|null)=>{
+    if(!sandbox){setPreviewAttendance(value);return;}
+    if(!value||value==='before'){setSandboxRecord(null);return;}
+    const at=new Date(Math.min(now.getTime(),bangkokInstant(today,'08:00'))).toISOString();
+    setSandboxRecord({id:today,employeeId:'sandbox',date:today,checkIn:at,checkOut:value==='finished'?new Date(Math.max(Date.parse(at),bangkokInstant(today,'17:45'))).toISOString():null});
+  };
   const openClockInfo=async(confirmedPrevious=false)=>{
+    if(sandbox){
+      if(punchLock.current||finished||checkoutLocked)return;
+      if(active&&!confirmedPrevious){setDialog({title:'ยืนยันการเลิกงาน',description:'บันทึกเวลาเลิกงานในโหมดทดลองเท่านั้น',actionLabel:'ยืนยันเลิกงาน',action:()=>{setDialog(null);void openClockInfo(true);}});return;}
+      if(sandboxGps==='unavailable'||(!active&&sandboxGps==='outside')){openInfo('ไม่สามารถบันทึกเวลาได้',siteLabel);return;}
+      if(sandboxGps==='server-error'){openInfo('ไม่สามารถบันทึกเวลาได้','จำลองเซิร์ฟเวอร์ไม่ตอบกลับ · ไม่มีการบันทึกจริง');return;}
+      const time=now.toISOString();
+      if(active&&sandboxRecord?.checkIn&&Date.parse(time)<Date.parse(sandboxRecord.checkIn)){openInfo('เวลาไม่ถูกต้อง','เวลาทดลองต้องไม่ก่อนเวลาเข้างาน');return;}
+      const record:AttendanceRecord=active&&sandboxRecord?{...sandboxRecord,checkOut:time}:{id:today,employeeId:'sandbox',date:today,checkIn:time,checkOut:null};
+      setSandboxRecord(record);
+      setDialog({title:active?'เลิกงานสำเร็จ':'เข้างานสำเร็จ',description:siteLabel,success:{date:record.date,open:!active,time}});
+      return;
+    }
     if(!account){openInfo('ระบบตอกบัตรยังไม่เปิดใช้งาน','นี่คือหน้าออกแบบสำหรับทดลองใช้งาน');return;}
     if(punchLock.current)return;
     if(live.error||!live.ready||(!active&&(sites.error||!sites.ready))||!authUser){openInfo('ยังไม่พร้อมตอกบัตร',live.error||(!active&&sites.error)||'กรุณารอโหลดข้อมูล');return;}
@@ -340,18 +364,19 @@ function App({ account }: { account?: LiveAccount } = {}) {
 
   return (
     <>
-    <div ref={shellRef} className="app-shell" data-period={period} data-view={activeTab} data-calendar-open={calendarOpen ? 'true' : undefined}>
+    <div ref={shellRef} className="app-shell" data-sandbox={sandbox?'true':undefined} data-period={period} data-view={activeTab} data-calendar-open={calendarOpen ? 'true' : undefined}>
       {/* Remount the fixed color source when theme OR screen changes so iOS
           resamples it without changing the hero or safe-area layout. */}
       <div key={period + '-' + activeTab + (calendarOpen ? '-dimmed' : '')} className="status-bar-tint" aria-hidden="true" />
       <div className="app-scroll" ref={scrollRef}>
+        {sandbox&&<div className="sandbox-bar"><span><FlaskConical size={15}/> DEV · ข้อมูลทดลอง</span><button type="button" onClick={()=>setDialog('preview')}>ตัวควบคุม</button><button type="button" onClick={onExitSandbox}>ออกจากโหมด</button></div>}
         {activeTab === 'home' ? (
           <>
         <section className="hero v1-home-header" aria-label="เมนูหน้าหลัก">
 
           <header className="app-header">
             <div className="header-actions">
-              {!account&&<button
+              {!account&&!sandbox&&<button
                 className="header-icon header-icon--preview"
                 type="button"
                 onClick={() => setDialog('preview')}
@@ -386,7 +411,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
           <section className="v1-home-shell" aria-label="บันทึกเวลาทำงาน">
             <div className="v1-time-card">
               <div className="v1-time-heading"><Clock3 size={27} strokeWidth={1.8}/><span>เวลาปัจจุบัน</span></div>
-              <V1Clock/>
+              <V1Clock fixed={sandbox&&sandboxTime?now:undefined}/>
               <div className="v1-time-divider"/>
               <p className="v1-date">{dateFormatter.format(now)}</p>
               <div className="v1-work-times">
@@ -395,7 +420,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
               </div>
               {finished&&<p className="v1-work-duration">เวลาทำงาน {workHours}</p>}
             </div>
-            <button type="button" className="v1-location-row" title={siteLabel} aria-label={'สถานที่: '+siteLabel} onClick={()=>{if(account&&!locationDecision){if(!location.checking)location.request();}else openInfo('สถานที่ตอกบัตร',siteLabel);}}>
+            <button type="button" className="v1-location-row" title={siteLabel} aria-label={'สถานที่: '+siteLabel} onClick={()=>{if(sandbox){setDialog('preview');}else if(account&&!locationDecision){if(!location.checking)location.request();}else openInfo('สถานที่ตอกบัตร',siteLabel);}}>
               <span className="v1-location-pin"><MapPin size={22} strokeWidth={2} aria-hidden="true"/></span>
               <span className="v1-location-text"><small>สถานที่</small><strong>{locationDecision?.status==='allowed'?siteLabel.replace(/^บริษัท\s*/,'').replace(/\s*จำกัด\s*(\(มหาชน\))?$/,''):siteLabel}</strong></span>
               <ChevronRight size={17} aria-hidden="true"/>
@@ -421,7 +446,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
             <button
               className="work-today-card"
               type="button"
-              onClick={() => account?(setCalendarClosing(false),setCalendarOpen(true)):openInfo('งานวันนี้','กำหนดการตัวอย่าง')}
+              onClick={() => (account||sandbox)?(setCalendarClosing(false),setCalendarOpen(true)):openInfo('งานวันนี้','กำหนดการตัวอย่าง')}
               aria-label="งานวันนี้ ดูรายละเอียดและกำหนดการทั้งหมด"
             >
               <span className="work-today-card__icon" aria-hidden="true">
@@ -429,7 +454,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
               </span>
               <span className="work-today-card__content">
                 <strong id="work-title">งานวันนี้</strong>
-                <span>{isPreviewingAttendance
+                <span>{sandbox?'งานทดสอบ · ตรวจสอบหน้างาน':isPreviewingAttendance
                   ? 'งานปกติ · 08:30 – 17:30 (ตัวอย่าง)'
                   : account?(assignments.error?'โหลดงานไม่สำเร็จ':!assignments.ready?'กำลังโหลดงาน...':todaysWork.length===0?'ยังไม่มีงานที่ได้รับมอบหมาย':todaysWork.length===1?todaysWork[0].title:todaysWork.length+' งาน · '+todaysWork[0].title):'ยังไม่มีข้อมูลตารางงาน'}</span>
               </span>
@@ -438,26 +463,28 @@ function App({ account }: { account?: LiveAccount } = {}) {
           </section>
 
           <p className="preview-notice" role="status">
-            {account?'บันทึกเวลาเซิร์ฟเวอร์ · ตรวจตำแหน่งไซต์งาน':isDemo ? 'กำลังแสดงธีม/สถานะตัวอย่าง · ไม่มีการบันทึกข้อมูลจริง' : 'เวอร์ชันทดลองดีไซน์ · ยังไม่เชื่อมระบบบันทึกเวลา'}
+            {sandbox?'โหมดทดลอง · ไม่มีการบันทึกข้อมูลจริง':account?'บันทึกเวลาเซิร์ฟเวอร์ · ตรวจตำแหน่งไซต์งาน':isDemo ? 'กำลังแสดงธีม/สถานะตัวอย่าง · ไม่มีการบันทึกข้อมูลจริง' : 'เวอร์ชันทดลองดีไซน์ · ยังไม่เชื่อมระบบบันทึกเวลา'}
           </p>
         </main>
           </>
         ) : activeTab === 'history' ? (
-          <HistoryPage initialDate={previousOpenDate} onBack={() => setActiveTab('home')} account={account} uid={authUser?.uid} records={live.records} loading={!!account&&!live.ready} error={live.error}/>
+          <HistoryPage initialDate={previousOpenDate} onBack={() => setActiveTab('home')} account={account} uid={sandbox?undefined:authUser?.uid} records={sandbox?(sandboxRecord?[sandboxRecord]:[]):live.records} sandbox={sandbox} loading={!!account&&!live.ready} error={live.error}/>
         ) : activeTab === 'leave' ? (
-          <LeavePage now={now} onBack={() => setActiveTab('home')} live={!!account} uid={authUser?.uid}/>
+          <LeavePage now={now} onBack={() => setActiveTab('home')} live={!!account} uid={sandbox?undefined:authUser?.uid}/>
         ) : (
           <ProfilePage
             onBack={() => setActiveTab('home')}
             onHistory={() => setActiveTab('history')}
             onLeave={() => setActiveTab('leave')}
             account={account}
-            authUser={authUser}
-            authReady={authReady}
+            authUser={sandbox?null:authUser}
+            authReady={sandbox?false:authReady}
             authBusy={authBusy}
-            authError={authError}
-            onGoogleSignIn={handleGoogleSignIn}
-            onGoogleSignOut={handleGoogleSignOut}
+            authError={sandbox?null:authError}
+            sandbox={sandbox}
+            onEnterSandbox={onEnterSandbox}
+            onGoogleSignIn={sandbox?()=>{}:handleGoogleSignIn}
+            onGoogleSignOut={sandbox?()=>{}:handleGoogleSignOut}
           />
         )}
       </div>
@@ -522,7 +549,7 @@ function App({ account }: { account?: LiveAccount } = {}) {
             {dialog === 'preview' ? (
               <>
                 <div className="dialog-icon" aria-hidden="true"><Palette size={28} /></div>
-                <h2 id="dialog-title">ทดลองดูดีไซน์</h2>
+                <h2 id="dialog-title">{sandbox?'ตัวควบคุม Dev Mode':'ทดลองดูดีไซน์'}</h2>
                 <p className="dialog-description">เลือกช่วงเวลาและสถานะเพื่อดูหน้าตาแอป โดยไม่แก้ข้อมูลการทำงานจริง</p>
                 <h3 className="preview-heading">ธีมตามช่วงเวลา</h3>
                 <div className="theme-options">
@@ -535,17 +562,24 @@ function App({ account }: { account?: LiveAccount } = {}) {
                 </div>
                 <h3 className="preview-heading">ตัวอย่างสถานะการทำงาน</h3>
                 <div className="state-options">
-                  <button type="button" aria-pressed={previewAttendance === null} className={previewAttendance === null ? 'is-selected' : ''} onClick={() => setPreviewAttendance(null)}>ยังไม่มีข้อมูล</button>
-                  <button type="button" aria-pressed={previewAttendance === 'working'} className={previewAttendance === 'working' ? 'is-selected' : ''} onClick={() => setPreviewAttendance('working')}>เข้างานแล้ว</button>
-                  <button type="button" aria-pressed={previewAttendance === 'finished'} className={previewAttendance === 'finished' ? 'is-selected' : ''} onClick={() => setPreviewAttendance('finished')}>เลิกงานแล้ว</button>
+                  <button type="button" aria-pressed={sandbox?state==='before':previewAttendance===null} className={(sandbox?state==='before':previewAttendance===null)?'is-selected':''} onClick={() => setExampleState(null)}>ยังไม่มีข้อมูล</button>
+                  <button type="button" aria-pressed={(sandbox?state:previewAttendance)==='working'} className={(sandbox?state:previewAttendance)==='working'?'is-selected':''} onClick={()=>setExampleState('working')}>เข้างานแล้ว</button>
+                  <button type="button" aria-pressed={(sandbox?state:previewAttendance)==='finished'} className={(sandbox?state:previewAttendance)==='finished'?'is-selected':''} onClick={()=>setExampleState('finished')}>เลิกงานแล้ว</button>
                 </div>
-                <p className="preview-explanation">เวลาที่แสดงบนหน้าจอยังคงเป็นเวลาประเทศไทยจริง ส่วนเวลาตอกบัตรในโหมดสาธิตเป็นเพียงตัวอย่าง</p>
+                {sandbox?<div className="sandbox-controls">
+                  <label>เวลาจำลอง (ประเทศไทย)<input type="time" value={sandboxTime} onChange={e=>setSandboxTime(e.target.value)}/></label>
+                  <button type="button" className="sandbox-reset-time" onClick={()=>setSandboxTime('')}>ใช้เวลาปัจจุบัน</button>
+                  <h3 className="preview-heading">จำลอง GPS / เซิร์ฟเวอร์</h3>
+                  <div className="theme-options">{([['allowed','อยู่ในพื้นที่'],['outside','นอกพื้นที่'],['unavailable','GPS ไม่พร้อม'],['server-error','บันทึกไม่สำเร็จ']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={sandboxGps===value} className={sandboxGps===value?'is-selected':''} onClick={()=>setSandboxGps(value)}>{label}</button>)}</div>
+                  <button type="button" className="sandbox-reset-time" onClick={()=>openInfo('แจ้งเตือนทดลอง','เตือนตอกบัตรเข้า · อีก 5 นาทีถึงเวลาเข้างาน (จำลองบนหน้าจอเท่านั้น)')}>จำลองการแจ้งเตือน</button>
+                  <p className="preview-explanation">ข้อมูลทดลองอยู่ในหน่วยความจำ ไม่เขียน Firestore ไม่ส่ง Push จริง และไม่ใช้ GPS จริง</p>
+                </div>:<p className="preview-explanation">เวลาที่แสดงบนหน้าจอยังคงเป็นเวลาประเทศไทยจริง ส่วนเวลาตอกบัตรในโหมดสาธิตเป็นเพียงตัวอย่าง</p>}
                 <button className="dialog-primary" type="button" onClick={() => setDialog(null)}>ดูตัวอย่างหน้าจอ</button>
               </>
             ) : dialog.success ? (
               <PunchSuccess open={dialog.success.open} date={dialog.success.date}
                 time={dialog.success.time??(dialog.success.open?live.records.find(r=>r.date===dialog.success?.date)?.checkIn:live.records.find(r=>r.date===dialog.success?.date)?.checkOut)??null}
-                location={dialog.description} buttonRef={closeRef} onClose={()=>setDialog(null)}/>
+                location={dialog.description} simulated={sandbox} buttonRef={closeRef} onClose={()=>setDialog(null)}/>
             ) : (
               <>
                 <div className="dialog-icon" aria-hidden="true"><Clock3 size={28} /></div>
@@ -574,4 +608,12 @@ function App({ account }: { account?: LiveAccount } = {}) {
   );
 }
 
-export default App;
+export default function App({account}:{account?:LiveAccount}={}){
+  const [test,setTest]=useState(false);
+  const allowed=account?.active===true&&account.role==='dev';
+  useEffect(()=>{if(!allowed)setTest(false);},[allowed]);
+  // The real account is never passed into the simulation screen. Remount on
+  // entry/exit to discard simulated state and recreate live subscriptions.
+  if(test&&allowed)return <AppScreen key="sandbox" sandbox onExitSandbox={()=>setTest(false)}/>;
+  return <AppScreen key="real" account={account} onEnterSandbox={allowed?()=>setTest(true):undefined}/>;
+}

@@ -16,6 +16,8 @@ import { enableEmployeePush, disableEmployeePush, pushEnabledHere, testEmployeeP
 type ProfilePageProps = {
   account?: LiveAccount;
   onBack: () => void;
+  sandbox?:boolean;
+  onEnterSandbox?:()=>void;
   onHistory: () => void;
   onLeave: () => void;
   authUser: User | null;
@@ -32,7 +34,7 @@ type ProfilePageProps = {
  * and the actual employee record are connected. No invented personal data.
  */
 export default function ProfilePage({
-  onBack, onHistory, onLeave, account,
+  onBack, onHistory, onLeave, account, sandbox=false, onEnterSandbox,
   authUser, authReady, authBusy, authError, onGoogleSignIn, onGoogleSignOut,
 }: ProfilePageProps) {
   const [showSettings,setShowSettings]=useState(false);
@@ -108,7 +110,7 @@ export default function ProfilePage({
         </div>}
         <div className="profile-hero__status" role="status">
           <span className={'profile-hero__status-dot'+(account&&authUser?' is-connected':'')} aria-hidden="true"/>
-          {!authReady?'กำลังตรวจสอบบัญชี':authUser?(account?'บัญชีพร้อมใช้งาน':'ยืนยันบัญชี Google แล้ว'):'ยังไม่ได้เข้าสู่ระบบ'}
+          {sandbox?'บัญชีทดลอง · ไม่เชื่อมข้อมูลจริง':!authReady?'กำลังตรวจสอบบัญชี':authUser?(account?'บัญชีพร้อมใช้งาน':'ยืนยันบัญชี Google แล้ว'):'ยังไม่ได้เข้าสู่ระบบ'}
         </div>
       </section>
 
@@ -178,6 +180,9 @@ export default function ProfilePage({
       {account?.role==='dev'&&authUser&&<section className="profile-section profile-dev" aria-labelledby="profile-dev-title">
         <div className="profile-section__heading"><div className="profile-section__title"><Wrench size={19}/><h2 id="profile-dev-title">เครื่องมือ Dev</h2></div><span className="profile-dev__tag">DEV</span></div>
         <div className="profile-shortcuts__list profile-dev__list">
+          {onEnterSandbox&&<button type="button" className="profile-shortcut" disabled={resetBusy||pushBusy||photo.busy} onClick={onEnterSandbox}>
+            <span className="profile-shortcut__icon"><Wrench size={21}/></span><span className="profile-shortcut__body"><strong>Dev Mode · โหมดทดลอง</strong><small>จำลองการทำงานโดยไม่กระทบข้อมูลจริง</small></span><ChevronRight size={19}/>
+          </button>}
           <button type="button" className="profile-shortcut" disabled={resetBusy} aria-haspopup="dialog" aria-expanded={showSites} onClick={()=>setShowSites(true)}>
             <span className="profile-shortcut__icon"><MapPin size={21}/></span><span className="profile-shortcut__body"><strong>จัดการจุดตอกบัตร</strong><small>เพิ่ม แก้ไข เปิด–ปิด หรือลบพื้นที่</small></span><ChevronRight size={19}/>
           </button>
@@ -209,7 +214,7 @@ export default function ProfilePage({
           </div>
         </dialog>,document.body)}
       </section>}
-      <section className="profile-google-auth" aria-label="เชื่อมบัญชี Google">
+      {!sandbox&&<section className="profile-google-auth" aria-label="เชื่อมบัญชี Google">
         <button type="button" className="profile-google-auth__button"
           onClick={authUser ? onGoogleSignOut : onGoogleSignIn}
           disabled={!authReady || authBusy}>
@@ -220,7 +225,7 @@ export default function ProfilePage({
           ? (account ? 'เข้าสู่ระบบด้วยบัญชี Google' : 'เชื่อม Google สำเร็จแล้ว แต่ยังไม่เปิดสิทธิ์เข้าถึงข้อมูลพนักงานจริง')
           : 'ทดสอบ Google Login ได้ โดยยังไม่มีการตอกบัตรหรือบันทึกข้อมูลจริง'}</p>
         {authError && <p className="profile-google-auth__error" role="alert">{authError}</p>}
-      </section>
+      </section>}
 
       <div className="profile-security">
         <ShieldCheck size={19} strokeWidth={1.8} aria-hidden="true" />
@@ -231,7 +236,7 @@ export default function ProfilePage({
       </div>
 
       <p className="profile-footnote">
-        <Info size={14} aria-hidden="true" /> {account ? 'เชื่อมข้อมูลพนักงานแล้ว · ระบบตอกบัตรและการลาเชื่อมแล้ว' : 'เชื่อม Google Login แล้ว แต่ข้อมูลและสิทธิ์พนักงานยังไม่เปิดใช้งานจริง'}
+        <Info size={14} aria-hidden="true" /> {sandbox?'โหมดทดลอง · ไม่บันทึกข้อมูลจริง':account ? 'เชื่อมข้อมูลพนักงานแล้ว · ระบบตอกบัตรและการลาเชื่อมแล้ว' : 'เชื่อม Google Login แล้ว แต่ข้อมูลและสิทธิ์พนักงานยังไม่เปิดใช้งานจริง'}
       </p>
       </>}
     </main>

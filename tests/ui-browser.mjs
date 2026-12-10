@@ -117,9 +117,28 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   assert(!(await dateField.innerText()).includes('เลือกวันที่ลา'));
   await dateField.click();await check(page,'.leave-picker');
   await page.locator('.leave-picker__close').click();await page.locator('.leave-picker').waitFor({state:'hidden'});
+  await page.goto(base+'tests/ui-harness.html?sandbox=1');
+  await page.getByRole('button',{name:'ตัวควบคุม',exact:true}).click();
+  await page.locator('.sandbox-controls input[type=time]').fill('17:15');
+  await page.getByRole('button',{name:'ดูตัวอย่างหน้าจอ'}).click();
+  await page.locator('.v1-main-action').click();
+  await page.getByRole('heading',{name:'เข้างานสำเร็จ'}).waitFor();
+  assert.equal(await page.locator('.punch-success__receipt time').innerText(),'17:15 น.');
+  await page.getByRole('button',{name:'เรียบร้อย'}).click();
+  await page.locator('.v1-main-action').click();
+  await page.getByRole('button',{name:'ยืนยันเลิกงาน'}).click();
+  await page.getByRole('heading',{name:'เลิกงานสำเร็จ'}).waitFor();
+  await page.getByRole('button',{name:'เรียบร้อย'}).click();
+  assert((await page.locator('.v1-work-times').innerText()).includes('17:15'));
+  await page.getByRole('button',{name:'ตัวควบคุม',exact:true}).click();
+  await page.getByRole('button',{name:'ยังไม่มีข้อมูล',exact:true}).click();
+  await page.getByRole('button',{name:'นอกพื้นที่',exact:true}).click();
+  await page.getByRole('button',{name:'ดูตัวอย่างหน้าจอ'}).click();
+  await page.locator('.v1-main-action').click();
+  await page.getByRole('heading',{name:'ไม่สามารถบันทึกเวลาได้'}).waitFor();
+  await page.getByRole('button',{name:'เข้าใจแล้ว'}).click();
   await context.close();
-  // Test automatic GPS startup without a tap, including Safari's missing
-  // Permissions API, denial handling and foreground restoration.
+  // GPS auto-start requires an explicit grant. Prompt/unknown require a tap.
   if(viewport.width===390){
     const pushContext=await browser.newContext({viewport});
     await pushContext.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
@@ -151,11 +170,22 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
         await output.filter({hasText:'กรุณาอนุญาต GPS'}).waitFor();
         assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),0);
       }else{
+        if(permission!=='granted'){
+          await output.filter({hasText:'checking'}).waitFor();
+          await gpsPage.waitForTimeout(100);
+          assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),0);
+          await gpsPage.getByRole('button',{name:'retry'}).click();
+        }
         await output.filter({hasText:'ready'}).waitFor();
         assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),1);
         await gpsPage.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'));});
-        await gpsPage.waitForFunction(()=>window.qaWatchCalls===2);
-        await output.filter({hasText:'ready'}).waitFor();
+        if(permission==='granted'){
+          await gpsPage.waitForFunction(()=>window.qaWatchCalls===2);
+          await output.filter({hasText:'ready'}).waitFor();
+        }else{
+          await gpsPage.waitForTimeout(100);
+          assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),1);
+        }
       }
       await gpsContext.close();
       console.log('PASS GPS '+engine+' '+permission);

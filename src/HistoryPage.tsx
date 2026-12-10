@@ -87,7 +87,7 @@ function formatPunchDuration(minutes: number) {
   return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
 }
 
-function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initialDate}:{initialDate?:string;onBack:()=>void;account?:LiveAccount;uid?:string;records?:AttendanceRecord[];loading?:boolean;error?:string}) {
+function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initialDate,sandbox=false}:{sandbox?:boolean;initialDate?:string;onBack:()=>void;account?:LiveAccount;uid?:string;records?:AttendanceRecord[];loading?:boolean;error?:string}) {
   const [monthDate, setMonthDate] = useState(() => {
     return new Date(attendanceCycleMonth(initialDate||toThaiDate(new Date()))+'-01T12:00:00Z');
   });
@@ -108,7 +108,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
 
   const year = monthDate.getUTCFullYear();
   const month = monthDate.getUTCMonth();
-  const isSampleMonth = !account && year === 2026 && month === 9;
+  const isSampleMonth = !account && !sandbox && year === 2026 && month === 9;
   const bounds=attendanceCycleBounds(year,month+1);
   const days=cycleTimecard(year,month+1,[]).map(row=>row.date);
   const entries:Record<string,DayEntry>={};
@@ -116,7 +116,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
     const sample=sampleEntries[Number(iso.slice(-2))];
     if(sample)entries[iso]=sample;
   }
-  if(account){
+  if(account||sandbox){
     const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     for(const row of records){
       if(row.date<bounds.from||row.date>bounds.through)continue;
@@ -296,11 +296,11 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
 
         <div className="history-timecard__summary" aria-label="สรุปเวลาประจำเดือน">
           <div>
-            <strong>{(account&&!loading&&!error)||isSampleMonth ? workedDays : '—'}</strong>
+            <strong>{(account&&!loading&&!error)||isSampleMonth||sandbox ? workedDays : '—'}</strong>
             <span>วันทำงาน</span>
           </div>
           <div>
-            <strong>{(account&&!loading&&!error)||isSampleMonth ? formatPunchDuration(totalMinutes) : '—'}</strong>
+            <strong>{(account&&!loading&&!error)||isSampleMonth||sandbox ? formatPunchDuration(totalMinutes) : '—'}</strong>
             <span>{account?'เวลาเข้า–ออกรวม':'ชั่วโมงรวม'}</span>
           </div>
         </div>
