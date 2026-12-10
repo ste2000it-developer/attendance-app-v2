@@ -1,3 +1,4 @@
+import {toThaiDate} from './domain/attendanceRules';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -64,7 +65,7 @@ function bangkokParts(date: Date) {
   return { year: part('year'), month: part('month') - 1, day: part('day') };
 }
 
-export default function CalendarPage({ now, onClose, live = false, assignments=[], assignmentReady=false, assignmentError='' }: { now: Date; onClose: () => void; live?: boolean; assignments?:Assignment[]; assignmentReady?:boolean; assignmentError?:string }) {
+export default function CalendarPage({ now, onClose, live = false, sandbox=false, assignments=[], assignmentReady=false, assignmentError='' }: { now: Date; onClose: () => void; live?: boolean; sandbox?:boolean; assignments?:Assignment[]; assignmentReady?:boolean; assignmentError?:string }) {
   const today = bangkokParts(now);
   const [monthDate, setMonthDate] = useState(() => new Date(Date.UTC(today.year, today.month, 1)));
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
@@ -99,6 +100,7 @@ export default function CalendarPage({ now, onClose, live = false, assignments=[
   const holidays = holidayData?.year === year ? holidayData.dates : [];
   const monthPrefix = String(year) + '-' + String(month + 1).padStart(2, '0') + '-';
   const schedules: Record<number, WorkEvent[]> = live ? Object.fromEntries(holidays.filter(d => d.startsWith(monthPrefix)).map(d => [Number(d.slice(8)), [{id:d,title:'วันหยุดบริษัท',time:'ตลอดวัน'}]])) : year === 2026 && month === 9 ? sampleSchedules : {};
+  if(sandbox){const iso=toThaiDate(now);if(iso.startsWith(monthPrefix))(schedules[Number(iso.slice(-2))]??=[]).push({id:'sandbox-today',title:'ตรวจสอบหน้างาน (ทดลอง)',time:'08:00 – 17:00',location:'สำนักงานทดสอบ'});}
   if(live){for(const row of assignments){if(row.status!=='assigned'||!row.date.startsWith(monthPrefix))continue;const day=Number(row.date.slice(8));(schedules[day]??=[]).push({id:row.id,title:row.title,time:'งานประจำวัน',note:row.details});}}
   const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();

@@ -137,6 +137,11 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('.v1-main-action').click();
   await page.getByRole('heading',{name:'ไม่สามารถบันทึกเวลาได้'}).waitFor();
   await page.getByRole('button',{name:'เข้าใจแล้ว'}).click();
+  await page.getByRole('navigation',{name:'เมนูหลัก'}).getByRole('button',{name:'โปรไฟล์'}).click();
+  await page.getByRole('button',{name:'ตั้งค่า',exact:false}).click();
+  await page.getByRole('button',{name:'เปิดการแจ้งเตือน',exact:true}).click();
+  await page.getByRole('button',{name:'ทดสอบการแจ้งเตือน'}).click();
+  await page.getByText('จำลองการรับแจ้งเตือนสำเร็จ · ไม่ได้ส่ง Push จริง').waitFor();
   await context.close();
   // GPS auto-start requires an explicit grant. Prompt/unknown require a tap.
   if(viewport.width===390){

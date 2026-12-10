@@ -86,7 +86,8 @@ function V1Clock({fixed}:{fixed?:Date}={}){
   return <time className="v1-clock-time" dateTime={(fixed??instant).toISOString()}>{v1TimeFormatter.format(fixed??instant)}</time>;
 }
 type SandboxGps='allowed'|'outside'|'unavailable'|'server-error';
-export function AppScreen({account,sandbox=false,onEnterSandbox,onExitSandbox}:{account?:LiveAccount;sandbox?:boolean;onEnterSandbox?:()=>void;onExitSandbox?:()=>void}={}){
+export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onExitSandbox}:{account?:LiveAccount;sandbox?:boolean;onEnterSandbox?:()=>void;onExitSandbox?:()=>void}={}){
+  const account=sandbox?undefined:liveAccount;
   const [realNow,setNow]=useState(()=>new Date());
   const [sandboxTime,setSandboxTime]=useState('');
   const [sandboxGps,setSandboxGps]=useState<SandboxGps>('allowed');
@@ -159,7 +160,7 @@ export function AppScreen({account,sandbox=false,onEnterSandbox,onExitSandbox}:{
   const checkoutCountdown=[Math.floor(noonRemaining/3600),Math.floor(noonRemaining%3600/60),noonRemaining%60].map(n=>String(n).padStart(2,'0')).join(':');
   const loadingPunch=!!account&&!finished&&(!live.ready||(!active&&!sites.ready))&&!live.error&&(active||!sites.error);
   const cardTitle=punchBusy?(punchStage||'กำลังบันทึกเวลา'):loadingPunch?'กำลังโหลดข้อมูล':checkoutLocked?checkoutCountdown:finished?'เลิกงานแล้ว':previousOpenDate?'เลิกงาน (ข้ามวัน)':active?'เลิกงาน':'เข้างาน';
-  const statusLabel=account?(live.error||(!active&&sites.error)||(finished?'สิ้นสุดการทำงานวันนี้':!live.ready||(!active&&!sites.ready)?'กำลังโหลดข้อมูล':previousOpenDate?'ค้างจาก '+previousOpenLabel+' · แตะเพื่อแก้ไข':checkoutLocked?'เข้างานแล้ว · เลิกงานได้ตั้งแต่ 12:00':active?'กำลังทำงาน':'ยังไม่ได้เข้างาน')):finished?'สิ้นสุดการทำงานวันนี้ (สาธิต)':active?'กำลังทำงาน (สาธิต)':'ยังไม่ได้เชื่อมข้อมูลการลงเวลา';
+  const statusLabel=sandbox?(finished?'สิ้นสุดการทำงานวันนี้ (ทดลอง)':checkoutLocked?'เข้างานแล้ว · เลิกงานได้ตั้งแต่ 12:00 (ทดลอง)':active?'กำลังทำงาน (ทดลอง)':'ยังไม่ได้เข้างาน (ทดลอง)'):account?(live.error||(!active&&sites.error)||(finished?'สิ้นสุดการทำงานวันนี้':!live.ready||(!active&&!sites.ready)?'กำลังโหลดข้อมูล':previousOpenDate?'ค้างจาก '+previousOpenLabel+' · แตะเพื่อแก้ไข':checkoutLocked?'เข้างานแล้ว · เลิกงานได้ตั้งแต่ 12:00':active?'กำลังทำงาน':'ยังไม่ได้เข้างาน')):finished?'สิ้นสุดการทำงานวันนี้ (สาธิต)':active?'กำลังทำงาน (สาธิต)':'ยังไม่ได้เชื่อมข้อมูลการลงเวลา';
   const eligibleSites=sites.sites.filter(s=>s.enabled);
   const locationDecision=location.reading?validateCheckIn(location.reading,eligibleSites):null;
   const siteLabel=sandbox?({allowed:'สำนักงานทดสอบ · อยู่ในพื้นที่',outside:'นอกพื้นที่ที่อนุญาต (ทดลอง)',unavailable:'ตรวจตำแหน่งไม่สำเร็จ (ทดลอง)','server-error':'สำนักงานทดสอบ · จำลองข้อผิดพลาดเซิร์ฟเวอร์'}[sandboxGps]):!account?'สถานที่ตัวอย่าง':active?(location.error||(location.reading?(locationDecision?.status==='allowed'?locationDecision.site?.name||'ตรวจพบตำแหน่ง':'ตำแหน่งปัจจุบัน · เลิกงานได้ทุกที่'):(location.checking?'กำลังตรวจตำแหน่ง...':'แตะเพื่อตรวจตำแหน่ง'))):sites.error?'โหลดพื้นที่ไม่สำเร็จ':!sites.ready?'กำลังโหลดพื้นที่...':location.error||(!eligibleSites.length?'ยังไม่มีพื้นที่ตอกบัตร':!locationDecision?(location.checking?'กำลังตรวจตำแหน่ง...':'แตะเพื่อตรวจตำแหน่ง'):locationDecision.status==='allowed'?locationDecision.site?.name||'อยู่ในพื้นที่ที่อนุญาต':locationDecision.status==='outside'?'นอกพื้นที่ที่อนุญาต':locationDecision.note);
@@ -532,7 +533,7 @@ export function AppScreen({account,sandbox=false,onEnterSandbox,onExitSandbox}:{
             }}
           >
             <div className="calendar-popup__handle" data-sheet-drag aria-hidden="true" />
-            <CalendarPage now={now} onClose={closeCalendar} live={!!account} assignments={assignments.rows} assignmentReady={assignments.ready} assignmentError={assignments.error} />
+            <CalendarPage now={now} onClose={closeCalendar} sandbox={sandbox} live={!!account} assignments={assignments.rows} assignmentReady={assignments.ready} assignmentError={assignments.error} />
           </section>
         </div>
       )}

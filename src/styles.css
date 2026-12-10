@@ -1313,3 +1313,5 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .sandbox-reset-time{min-height:42px;border:1px solid var(--field-border);border-radius:12px;background:var(--field-surface);color:var(--field-focus);font-size:14px}
 .sandbox-controls .preview-heading{margin:4px 0}
 .sandbox-controls .preview-explanation{margin:4px 0}
+
+.sandbox-bar{position:sticky;top:0;z-index:8}

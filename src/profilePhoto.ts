@@ -29,7 +29,8 @@ export async function compressProfilePhoto(file:File):Promise<Blob>{
    throw new Error('ไม่สามารถย่อรูปภาพได้');
  }finally{URL.revokeObjectURL(url);}
 }
-export function useProfilePhoto(uid:string|undefined){
+export function useProfilePhoto(uid:string|undefined,simulation=false){
+ uid=simulation?'sandbox':uid;
  const [photo,setPhoto]=useState<{uid:string;blob:Blob}|null>(null);
  const [url,setUrl]=useState<{uid:string;value:string}|null>(null);
  const [busy,setBusy]=useState(false);
@@ -39,18 +40,18 @@ export function useProfilePhoto(uid:string|undefined){
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  useEffect(()=>{
    const ticket=++sequence.current;setPhoto(null);setNote('');setBusy(false);lock.current=false;
-   if(!uid)return;
+   if(!uid||simulation)return;
    void getBlob(photoRef(uid),limit).then(blob=>{if(sequence.current===ticket)setPhoto({uid,blob});}).catch(error=>{
      if(sequence.current===ticket&&code(error)!=='storage/object-not-found')setNote('ยังไม่สามารถโหลดรูปโปรไฟล์ได้');
    });
    return()=>{sequence.current++;};
- },[uid]);
+ },[uid,simulation]);
  useEffect(()=>{
    if(!photo){setUrl(null);return;}
    const value=URL.createObjectURL(photo.blob);setUrl({uid:photo.uid,value});return()=>URL.revokeObjectURL(value);
  },[photo]);
  const act=async(work:(owner:string,ticket:number)=>Promise<void>)=>{
-   if(!uid||lock.current||auth.currentUser?.uid!==uid)return;
+   if(!uid||lock.current||(!simulation&&auth.currentUser?.uid!==uid))return;
    lock.current=true;setBusy(true);setNote('');const ticket=++sequence.current;
    try{await work(uid,ticket);}catch(e){if(mounted.current&&sequence.current===ticket)setNote(message(e));}
    finally{if(sequence.current===ticket){lock.current=false;if(mounted.current)setBusy(false);}}
@@ -58,6 +59,7 @@ export function useProfilePhoto(uid:string|undefined){
  const save=(file:File)=>act(async(owner,ticket)=>{
    setNote('กำลังเตรียมรูป...');
    const blob=await compressProfilePhoto(file);
+   if(simulation){if(mounted.current&&sequence.current===ticket){setPhoto({uid:owner,blob});setNote('บันทึกรูปทดลองแล้ว · ไม่ได้อัปโหลด');}return;}
    if(auth.currentUser?.uid!==owner)throw new Error('บัญชีเปลี่ยน กรุณาลองใหม่');
    if(mounted.current&&sequence.current===ticket)setNote('กำลังบันทึกรูป...');
    const task=uploadBytesResumable(photoRef(owner),blob,{contentType:'image/jpeg',cacheControl:'private, max-age=0'});
@@ -66,6 +68,7 @@ export function useProfilePhoto(uid:string|undefined){
    if(mounted.current&&sequence.current===ticket){setPhoto({uid:owner,blob});setNote('บันทึกรูปโปรไฟล์แล้ว');}
  });
  const remove=()=>act(async(owner,ticket)=>{
+   if(simulation){if(mounted.current&&sequence.current===ticket){setPhoto(null);setNote('ลบรูปทดลองแล้ว');}return;}
    try{await deleteObject(photoRef(owner));}catch(e){if(code(e)!=='storage/object-not-found')throw e;}
    if(mounted.current&&sequence.current===ticket){setPhoto(null);setNote('ลบรูปโปรไฟล์แล้ว');}
  });
