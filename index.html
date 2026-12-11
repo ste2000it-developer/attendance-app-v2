@@ -11,6 +11,8 @@
         var night=hour>=19||hour<5;
         var root=document.documentElement;
         root.dataset.bootTheme=night?'night':'light';
+        // Freeze splash appearance until its own fade has completed.
+        root.dataset.splashTheme=root.dataset.bootTheme;
         document.querySelector('meta[name="theme-color"]').setAttribute('content',night?'#0e233b':'#efefef');
       })();
     </script>
@@ -26,8 +28,9 @@
     <style>
       #startup-splash{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;overflow:hidden;background:#fff;color:#172d3a;font-family:'Noto Sans Thai',system-ui,-apple-system,sans-serif;isolation:isolate;opacity:1;transition:opacity 350ms ease-out}
       html[data-boot-theme=night],html[data-boot-theme=night] body{background:#0e233b;color-scheme:dark}
-      html[data-boot-theme=night] #startup-splash{background:#0e233b;color:#f0f6ff}
-      html[data-boot-theme=night] .startup-brand svg path{fill:#b0c9ff}
+      html[data-splash-theme=night],html[data-splash-theme=night] body{background:#0e233b;color-scheme:dark}
+      html[data-splash-theme=night] #startup-splash{background:#0e233b;color:#f0f6ff}
+      html[data-splash-theme=night] .startup-brand svg path{fill:#b0c9ff}
       #startup-splash.is-exiting{opacity:0}
       #startup-splash.is-exiting .startup-brand{transform:translateY(-3vh) scale(.92)}
       .startup-brand{position:relative;z-index:1;display:grid;justify-items:center;gap:16px;transform:translateY(-3vh) scale(1);transition:transform 350ms cubic-bezier(.2,.75,.25,1)}

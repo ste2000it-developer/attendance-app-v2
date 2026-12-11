@@ -48,6 +48,7 @@ function BootReady({ children }: { children: React.ReactNode }) {
       window.clearTimeout(fadeTimer);
       splash.removeEventListener('transitionend', onFadeEnd);
       splash.remove();
+      delete document.documentElement.dataset.splashTheme;
       if (appRoot) appRoot.inert = false;
     };
     const onFadeEnd = (event: TransitionEvent) => {

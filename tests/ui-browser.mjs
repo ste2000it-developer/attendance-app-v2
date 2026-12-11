@@ -156,8 +156,21 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('.dev-sites-sheet__footer button').click();
   await page.locator('.dev-sites-sheet').waitFor({state:'hidden'});
   await context.close();
-  // GPS starts on entry unless denied; prompt/unknown do not repeat on resume.
+  // GPS starts automatically only with a confirmed grant; opening must never prompt.
   if(viewport.width===390){
+    // Keep the original splash in place and simulate the app taking over the root theme.
+    const splashContext=await browser.newContext({viewport});
+    await splashContext.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+    await splashContext.route('**/src/main.tsx*',route=>route.abort());
+    const splashPage=await splashContext.newPage();
+    await splashPage.clock.setFixedTime(new Date('2026-12-11T13:00:00Z'));
+    await splashPage.goto(base);
+    const splash=splashPage.locator('#startup-splash');
+    assert.equal(await splash.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(14, 35, 59)');
+    await splashPage.evaluate(()=>{delete document.documentElement.dataset.bootTheme;document.documentElement.dataset.period='night';document.documentElement.dataset.view='home';});
+    assert.equal(await splash.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(14, 35, 59)','Night splash must remain dark after boot theme is cleared');
+    assert.equal(await splash.locator('svg path').evaluate(e=>getComputedStyle(e).fill),'rgb(176, 201, 255)');
+    await splashContext.close();
     const pushContext=await browser.newContext({viewport});
     await pushContext.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
     const pushPage=await pushContext.newPage();
@@ -188,6 +201,12 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
         await output.filter({hasText:'กรุณาอนุญาต GPS'}).waitFor();
         assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),0);
       }else{
+        if(permission!=='granted'){
+          await output.filter({hasText:'checking'}).waitFor();
+          await gpsPage.waitForTimeout(1000);
+          assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),0,'Opening with prompt/unknown permission must not call GPS');
+          await gpsPage.getByRole('button',{name:'retry'}).click();
+        }
         await output.filter({hasText:'ready'}).waitFor();
         assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),1);
         await gpsPage.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'));});
