@@ -87,7 +87,15 @@ export function useForegroundLocation(enabled:boolean){
     if(!enabled)return;
     if(!navigator.geolocation){setError('อุปกรณ์ไม่รองรับ GPS');setChecking(false);setAutomaticState('unsupported');return;}
     let watch:number|null=null,disposed=false,generation=0,attempted=false,permissionBlocked=false;
-    const stop=()=>{generation++;if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;foregroundFix=null;};
+    let retryTimer=0,firstFixTimer=0,retries=0,lastHeartbeat=Date.now(),permissionStatus:PermissionStatus|undefined;
+    let permissionPending=false;
+    const stop=()=>{generation++;window.clearTimeout(firstFixTimer);window.clearTimeout(retryTimer);if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;foregroundFix=null;};
+    // Retry a stalled provider once, only after a fresh permission check.
+    // Never retry permission denial or request location in the background.
+    const retry=()=>{
+      if(!visible()||permissionBlocked||retries>=1)return;
+      retries++;retryTimer=window.setTimeout(()=>{attempted=false;void startAutomatically();},1000);
+    };
     const visible=()=>!disposed&&document.visibilityState==='visible';
     const deniedMessage='กรุณาอนุญาต GPS ในการตั้งค่าอุปกรณ์';
     const startWatch=(source:'automatic'|'manual')=>{
@@ -97,6 +105,7 @@ export function useForegroundLocation(enabled:boolean){
       try{
         watch=navigator.geolocation.watchPosition(p=>{
           if(!visible()||ticket!==generation)return;
+          window.clearTimeout(firstFixTimer);
           permissionBlocked=false;
           foregroundFix={reading:{latitude:p.coords.latitude,longitude:p.coords.longitude,accuracyMeters:p.coords.accuracy},at:p.timestamp};
           setReading(foregroundFix.reading);setError('');setChecking(false);setLastResult('position-received');
@@ -106,13 +115,21 @@ export function useForegroundLocation(enabled:boolean){
           if(e.code===1)permissionBlocked=true;
           setLastResult('error-'+e.code);
           setError(e.code===1?deniedMessage:'ตรวจตำแหน่งไม่สำเร็จ · แตะเพื่อลองใหม่');
+          if(e.code!==1&&source==='automatic')retry();
         },{enableHighAccuracy:true,maximumAge:5000,timeout:18000});
+        // WebKit may fail to deliver even its timeout callback on resume.
+        firstFixTimer=window.setTimeout(()=>{
+          if(!visible()||ticket!==generation||foregroundFix)return;
+          stop();setReading(null);setChecking(false);setLastResult('first-fix-timeout');
+          setError('ตรวจตำแหน่งไม่สำเร็จ · แตะเพื่อลองใหม่');
+          if(source==='automatic')retry();
+        },20000);
       }catch{
         setLastResult('exception');stop();setReading(null);setChecking(false);setError('ตรวจตำแหน่งไม่สำเร็จ · แตะเพื่อลองใหม่');
       }
     };
     const startAutomatically=async()=>{
-      if(!visible()||watch!==null||attempted)return;
+      if(!visible()||watch!==null||attempted||permissionPending)return;
       attempted=true;setChecking(true);setError('');
       const ticket=generation;
       // Let React StrictMode cancel its initial effect before a permission prompt.
@@ -120,17 +137,28 @@ export function useForegroundLocation(enabled:boolean){
       if(!visible()||ticket!==generation)return;
       let permission:PermissionState|undefined;
       // Only a confirmed grant permits silent GPS startup. A prompt or unknown state may open a system dialog.
+      permissionPending=true;
       let timeout=0;
       try{
         if(navigator.permissions?.query){
           permission=await Promise.race([
-            navigator.permissions.query({name:'geolocation'}).then(p=>p.state),
+            navigator.permissions.query({name:'geolocation'}).then(p=>{
+              if(visible()&&ticket===generation){
+                if(permissionStatus)permissionStatus.removeEventListener?.('change',permissionChanged);
+                permissionStatus=p;
+                permissionStatus.addEventListener?.('change',permissionChanged);
+              }
+              return p.state;
+            }),
             new Promise<undefined>(resolve=>{timeout=window.setTimeout(()=>resolve(undefined),800);})
           ]);
         }
       }catch{/* Unknown permission: require an intentional user tap. */}
-      finally{window.clearTimeout(timeout);}
-      if(!visible()||ticket!==generation||watch!==null)return;
+      finally{window.clearTimeout(timeout);permissionPending=false;}
+      if(!visible()||ticket!==generation||watch!==null){
+        if(visible()&&!attempted)void startAutomatically();
+        return;
+      }
       setPermissionState(permission??'unknown');
       if(permission==='granted')permissionBlocked=false;
       if(permission==='denied'||permissionBlocked){
@@ -144,13 +172,31 @@ export function useForegroundLocation(enabled:boolean){
       setError('');
     
     };
-    requestRef.current=()=>{if(!visible())return;stop();attempted=true;permissionBlocked=false;setReading(null);startWatch('manual');};
-    const suspend=()=>{stop();attempted=false;setReading(null);setChecking(false);};
-    const visibility=()=>{if(document.visibilityState==='visible')void startAutomatically();else suspend();};
+    const permissionChanged=()=>{
+      if(!visible()||!permissionStatus)return;
+      const state=permissionStatus.state;
+      setPermissionState(state);
+      if(state==='denied'){stop();permissionBlocked=true;setReading(null);setChecking(false);setAutomaticState('blocked');setError(deniedMessage);return;}
+      if(state==='granted'&&watch===null){permissionBlocked=false;attempted=false;retries=0;void startAutomatically();}
+    };
+    requestRef.current=()=>{if(!visible())return;stop();attempted=true;permissionBlocked=false;retries=0;setReading(null);startWatch('manual');};
+    const suspend=()=>{stop();attempted=false;retries=0;setReading(null);setChecking(false);};
+    const resume=()=>{
+      if(!visible())return;
+      const now=Date.now();
+      // A frozen iOS web app can resume without delivering pagehide/visibilitychange.
+      // Detect the long timer gap, discard the old fix and restart once.
+      if(now-lastHeartbeat>30000){suspend();}
+      lastHeartbeat=now;
+      void startAutomatically();
+    };
+    const visibility=()=>{if(document.visibilityState==='visible')resume();else suspend();};
     document.addEventListener('visibilitychange',visibility);
     window.addEventListener('pagehide',suspend);window.addEventListener('pageshow',visibility);
+    window.addEventListener('focus',resume);
+    const heartbeat=window.setInterval(()=>{if(visible())resume();},5000);
     void startAutomatically();
-    return()=>{disposed=true;stop();requestRef.current=()=>{};document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',suspend);window.removeEventListener('pageshow',visibility);};
+    return()=>{disposed=true;stop();window.clearInterval(heartbeat);permissionStatus?.removeEventListener?.('change',permissionChanged);requestRef.current=()=>{};document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',suspend);window.removeEventListener('pageshow',visibility);window.removeEventListener('focus',resume);};
   },[enabled]);
   return {reading,error,checking,request:()=>requestRef.current(),permissionState,automaticState,lastRequest,lastResult};
 }

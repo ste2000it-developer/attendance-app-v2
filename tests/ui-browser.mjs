@@ -213,6 +213,12 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
         if(permission==='granted'){
           await gpsPage.waitForFunction(()=>window.qaWatchCalls===2);
           await output.filter({hasText:'ready'}).waitFor();
+          // Simulate a suspended webview which resumes without visibilitychange.
+          await gpsPage.evaluate(()=>{const realNow=Date.now;Date.now=()=>realNow()+3600000;window.dispatchEvent(new Event('focus'));});
+          await gpsPage.waitForFunction(()=>window.qaWatchCalls===3);
+          await output.filter({hasText:'ready'}).waitFor();
+          await gpsPage.evaluate(()=>window.dispatchEvent(new Event('focus')));
+          assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),3);
         }else{
           await gpsPage.waitForTimeout(100);
           assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),1);
