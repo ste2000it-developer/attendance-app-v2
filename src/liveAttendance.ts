@@ -75,7 +75,7 @@ let foregroundFix:{reading:GeoReading;at:number}|null=null;
 export function useForegroundLocation(enabled:boolean){
   const [reading,setReading]=useState<GeoReading|null>(null);
   const [error,setError]=useState('');
-  const [checking,setChecking]=useState(false);
+  const [checking,setChecking]=useState(enabled);
   const [permissionState,setPermissionState]=useState<PermissionState|'unknown'|'not-checked'>('not-checked');
   const [automaticState,setAutomaticState]=useState('not-started');
   const [lastRequest,setLastRequest]=useState<'none'|'automatic'|'manual'>('none');
@@ -88,7 +88,7 @@ export function useForegroundLocation(enabled:boolean){
     if(!navigator.geolocation){setError('อุปกรณ์ไม่รองรับ GPS');setChecking(false);setAutomaticState('unsupported');return;}
     let watch:number|null=null,disposed=false,generation=0,attempted=false,permissionBlocked=false;
     let retryTimer=0,firstFixTimer=0,retries=0,lastHeartbeat=Date.now(),permissionStatus:PermissionStatus|undefined;
-    let permissionPending=false;
+    let permissionPending=false,blurredWithFix=false;
     const stop=()=>{generation++;window.clearTimeout(firstFixTimer);window.clearTimeout(retryTimer);if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;foregroundFix=null;};
     // Retry a stalled provider once, only after a fresh permission check.
     // Never retry permission denial or request location in the background.
@@ -116,7 +116,7 @@ export function useForegroundLocation(enabled:boolean){
           setLastResult('error-'+e.code);
           setError(e.code===1?deniedMessage:'ตรวจตำแหน่งไม่สำเร็จ · แตะเพื่อลองใหม่');
           if(e.code!==1&&source==='automatic')retry();
-        },{enableHighAccuracy:true,maximumAge:5000,timeout:18000});
+        },{enableHighAccuracy:true,maximumAge:0,timeout:18000});
         // WebKit may fail to deliver even its timeout callback on resume.
         firstFixTimer=window.setTimeout(()=>{
           if(!visible()||ticket!==generation||foregroundFix)return;
@@ -180,7 +180,7 @@ export function useForegroundLocation(enabled:boolean){
       if(state==='granted'&&watch===null){permissionBlocked=false;attempted=false;retries=0;void startAutomatically();}
     };
     requestRef.current=()=>{if(!visible())return;stop();attempted=true;permissionBlocked=false;retries=0;setReading(null);startWatch('manual');};
-    const suspend=()=>{stop();attempted=false;retries=0;setReading(null);setChecking(false);};
+    const suspend=()=>{blurredWithFix=false;stop();attempted=false;retries=0;setReading(null);setChecking(false);};
     const resume=()=>{
       if(!visible())return;
       const now=Date.now();
@@ -190,13 +190,23 @@ export function useForegroundLocation(enabled:boolean){
       lastHeartbeat=now;
       void startAutomatically();
     };
-    const visibility=()=>{if(document.visibilityState==='visible')resume();else suspend();};
+    // Some standalone webviews only emit blur/focus when switching apps.
+    // Refresh even after a short return, but never interrupt a pending GPS
+    // permission dialog (no fix yet). Visibility/pagehide already reset the flag.
+    const blur=()=>{blurredWithFix=!!foregroundFix&&watch!==null;};
+    const focus=()=>{
+      if(!visible())return;
+      if(blurredWithFix){suspend();}
+      resume();
+    };
+    const visibility=()=>{if(document.visibilityState==='visible'){blurredWithFix=false;resume();}else suspend();};
+    const pageShow=(event:PageTransitionEvent)=>{if(event.persisted&&visible())suspend();visibility();};
     document.addEventListener('visibilitychange',visibility);
-    window.addEventListener('pagehide',suspend);window.addEventListener('pageshow',visibility);
-    window.addEventListener('focus',resume);
+    window.addEventListener('pagehide',suspend);window.addEventListener('pageshow',pageShow);
+    window.addEventListener('blur',blur);window.addEventListener('focus',focus);
     const heartbeat=window.setInterval(()=>{if(visible())resume();},5000);
     void startAutomatically();
-    return()=>{disposed=true;stop();window.clearInterval(heartbeat);permissionStatus?.removeEventListener?.('change',permissionChanged);requestRef.current=()=>{};document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',suspend);window.removeEventListener('pageshow',visibility);window.removeEventListener('focus',resume);};
+    return()=>{disposed=true;stop();window.clearInterval(heartbeat);permissionStatus?.removeEventListener?.('change',permissionChanged);requestRef.current=()=>{};document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',suspend);window.removeEventListener('pageshow',pageShow);window.removeEventListener('blur',blur);window.removeEventListener('focus',focus);};
   },[enabled]);
   return {reading,error,checking,request:()=>requestRef.current(),permissionState,automaticState,lastRequest,lastResult};
 }

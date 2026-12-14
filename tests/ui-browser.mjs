@@ -187,10 +187,10 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
       const gpsContext=await browser.newContext({viewport});
       await gpsContext.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
       await gpsContext.addInitScript(({permission})=>{
-        window.qaWatchCalls=0;
+        window.qaWatchCalls=0;window.qaWatchOptions=[];
         Object.defineProperty(navigator,'permissions',{configurable:true,value:permission==='unknown'?undefined:{query:async()=>({state:permission})}});
         Object.defineProperty(navigator,'geolocation',{configurable:true,value:{
-          watchPosition(ok){const id=++window.qaWatchCalls;setTimeout(()=>ok({coords:{latitude:13.7,longitude:100.5,accuracy:10},timestamp:Date.now()}),0);return id;},
+          watchPosition(ok,_error,options){const id=++window.qaWatchCalls;window.qaWatchOptions.push(options);setTimeout(()=>ok({coords:{latitude:13.7+id/1000,longitude:100.5,accuracy:10},timestamp:Date.now()}),0);return id;},
           clearWatch(){}
         }});
       },{permission});
@@ -219,6 +219,13 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
           await output.filter({hasText:'ready'}).waitFor();
           await gpsPage.evaluate(()=>window.dispatchEvent(new Event('focus')));
           assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),3);
+          // A short app switch which only sends blur/focus must also refresh.
+          await gpsPage.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});
+          await gpsPage.waitForFunction(()=>window.qaWatchCalls===4);
+          await output.filter({hasText:'ready'}).waitFor();
+          assert(await gpsPage.evaluate(()=>window.qaWatchOptions.every(o=>o.maximumAge===0)),'Every foreground watch must request a fresh fix');
+          await gpsPage.evaluate(()=>window.dispatchEvent(new Event('focus')));
+          assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),4);
         }else{
           await gpsPage.waitForTimeout(100);
           assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),1);
