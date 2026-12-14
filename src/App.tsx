@@ -484,6 +484,17 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
             authError={sandbox?null:authError}
             sandbox={sandbox}
             onEnterSandbox={onEnterSandbox}
+            onGpsDiagnostics={account?.role==='dev'&&!sandbox?()=>openInfo('ตรวจสอบ GPS',[
+              'Build: '+(import.meta.env.VITE_BUILD_ID||'local').slice(0,12),
+              'Mode: '+(window.matchMedia('(display-mode: standalone)').matches?'standalone':'browser'),
+              'Permission at auto-check: '+location.permissionState,
+              'Auto-check: '+location.automaticState,
+              'Last request: '+location.lastRequest,
+              'Last result: '+location.lastResult,
+              'GPS fix: '+(location.reading?'received':'none'),
+              'Sites: '+(sites.ready?String(eligibleSites.length):'loading'),
+              'Area: '+(locationDecision?.status??'not-checked'),
+            ].join(' · ')):undefined}
             onGoogleSignIn={sandbox?()=>{}:handleGoogleSignIn}
             onGoogleSignOut={sandbox?()=>{}:handleGoogleSignOut}
           />

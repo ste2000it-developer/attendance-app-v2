@@ -18,6 +18,7 @@ type ProfilePageProps = {
   onBack: () => void;
   sandbox?:boolean;
   onEnterSandbox?:()=>void;
+  onGpsDiagnostics?:()=>void;
   onHistory: () => void;
   onLeave: () => void;
   authUser: User | null;
@@ -34,7 +35,7 @@ type ProfilePageProps = {
  * and the actual employee record are connected. No invented personal data.
  */
 export default function ProfilePage({
-  onBack, onHistory, onLeave, account, sandbox=false, onEnterSandbox,
+  onBack, onHistory, onLeave, account, sandbox=false, onEnterSandbox, onGpsDiagnostics,
   authUser, authReady, authBusy, authError, onGoogleSignIn, onGoogleSignOut,
 }: ProfilePageProps) {
   const [showSettings,setShowSettings]=useState(false);
@@ -181,6 +182,9 @@ export default function ProfilePage({
       {account?.role==='dev'&&authUser&&<section className="profile-section profile-dev" aria-labelledby="profile-dev-title">
         <div className="profile-section__heading"><div className="profile-section__title"><Wrench size={19}/><h2 id="profile-dev-title">เครื่องมือ Dev</h2></div><span className="profile-dev__tag">DEV</span></div>
         <div className="profile-shortcuts__list profile-dev__list">
+          {onGpsDiagnostics&&<button type="button" className="profile-shortcut" onClick={onGpsDiagnostics}>
+            <span className="profile-shortcut__icon"><MapPin size={21}/></span><span className="profile-shortcut__body"><strong>ตรวจสอบ GPS</strong><small>ดูสถานะสิทธิ์และผลตรวจอัตโนมัติ · ไม่ขอสิทธิ์เพิ่ม</small></span><ChevronRight size={19}/>
+          </button>}
           {onEnterSandbox&&<button type="button" className="profile-shortcut" disabled={resetBusy||pushBusy||photo.busy} onClick={onEnterSandbox}>
             <span className="profile-shortcut__icon"><Wrench size={21}/></span><span className="profile-shortcut__body"><strong>Dev Mode · โหมดทดลอง</strong><small>จำลองการทำงานโดยไม่กระทบข้อมูลจริง</small></span><ChevronRight size={19}/>
           </button>}
