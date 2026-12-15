@@ -156,7 +156,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('.dev-sites-sheet__footer button').click();
   await page.locator('.dev-sites-sheet').waitFor({state:'hidden'});
   await context.close();
-  // GPS starts automatically only with a confirmed grant; opening must never prompt.
+  // Foreground GPS attempts once even when WebKit cannot confirm permission.
   if(viewport.width===390){
     // Keep the original splash in place and simulate the app taking over the root theme.
     const splashContext=await browser.newContext({viewport});
@@ -201,12 +201,6 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
         await output.filter({hasText:'กรุณาอนุญาต GPS'}).waitFor();
         assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),0);
       }else{
-        if(permission!=='granted'){
-          await output.filter({hasText:'checking'}).waitFor();
-          await gpsPage.waitForTimeout(1000);
-          assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),0,'Opening with prompt/unknown permission must not call GPS');
-          await gpsPage.getByRole('button',{name:'retry'}).click();
-        }
         await output.filter({hasText:'ready'}).waitFor();
         assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),1);
         await gpsPage.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'));});
@@ -227,9 +221,16 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
           await gpsPage.evaluate(()=>window.dispatchEvent(new Event('focus')));
           assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),4);
         }else{
-          await gpsPage.waitForTimeout(100);
-          assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),1);
+          // iOS may keep reporting prompt/unknown after a successful fix.
+          // The next foreground entry must still attempt a new fix.
+          await gpsPage.waitForFunction(()=>window.qaWatchCalls===2);
+          await output.filter({hasText:'ready'}).waitFor();
+          assert.equal(await gpsPage.locator('#qa-gps-lat').innerText(),'13.702');
+          await gpsPage.evaluate(()=>window.dispatchEvent(new Event('focus')));
+          assert.equal(await gpsPage.evaluate(()=>window.qaWatchCalls),2);
         }
+        await gpsPage.getByRole('button',{name:'publish punch fix'}).click();
+        assert.equal(await gpsPage.locator('#qa-gps-lat').innerText(),'13.999');
       }
       await gpsContext.close();
       console.log('PASS GPS '+engine+' '+permission);

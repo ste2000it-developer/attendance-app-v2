@@ -354,7 +354,7 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
     }
     punchLock.current=true;setPunchBusy(true);setPunchStage('กำลังตรวจตำแหน่ง');
     try{
-      const result=await punch(authUser.uid,active,sites.ready&&!sites.error?sites.sites:[],account.workPattern==='field',setPunchStage);
+      const result=await punch(authUser.uid,active,sites.ready&&!sites.error?sites.sites:[],account.workPattern==='field',setPunchStage,location.publishFix);
       setPunchStage('กำลังอัปเดตข้อมูล');
       live.confirmPunch(result);
       setNow(new Date());

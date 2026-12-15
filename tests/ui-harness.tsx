@@ -29,7 +29,7 @@ function PushFixture(){
 }
 function GpsFixture(){
  const state=useForegroundLocation(true);
- return <div><output id="qa-gps">{state.reading?'ready':state.error||'checking'}</output><button onClick={state.request}>retry</button></div>;
+ return <div><output id="qa-gps">{state.reading?'ready':state.error||'checking'}</output><output id="qa-gps-lat">{state.reading?.latitude??''}</output><button onClick={state.request}>retry</button><button onClick={()=>state.publishFix({latitude:13.999,longitude:100.5,accuracyMeters:10},Date.now())}>publish punch fix</button></div>;
 }
 const isSites=location.search.includes('sites=1');
 const sites=[{id:'qa',name:'ศูนย์ทดสอบจุดตอกบัตรที่มีชื่อสถานที่ยาว',kind:'site' as const,latitude:13.7,longitude:100.5,radiusMeters:100,enabled:true}];

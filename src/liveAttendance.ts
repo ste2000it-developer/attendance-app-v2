@@ -78,9 +78,10 @@ export function useForegroundLocation(enabled:boolean){
   const [checking,setChecking]=useState(enabled);
   const [permissionState,setPermissionState]=useState<PermissionState|'unknown'|'not-checked'>('not-checked');
   const [automaticState,setAutomaticState]=useState('not-started');
-  const [lastRequest,setLastRequest]=useState<'none'|'automatic'|'manual'>('none');
+  const [lastRequest,setLastRequest]=useState<'none'|'automatic'|'manual'|'punch'>('none');
   const [lastResult,setLastResult]=useState('none');
   const requestRef=useRef<()=>void>(()=>{});
+  const publishFixRef=useRef<(reading:GeoReading,at:number)=>void>(()=>{});
   useEffect(()=>{
     setReading(null);setError('');setChecking(enabled);
     setPermissionState('not-checked');setAutomaticState('not-started');setLastRequest('none');setLastResult('none');
@@ -88,7 +89,7 @@ export function useForegroundLocation(enabled:boolean){
     if(!navigator.geolocation){setError('อุปกรณ์ไม่รองรับ GPS');setChecking(false);setAutomaticState('unsupported');return;}
     let watch:number|null=null,disposed=false,generation=0,attempted=false,permissionBlocked=false;
     let retryTimer=0,firstFixTimer=0,retries=0,lastHeartbeat=Date.now(),permissionStatus:PermissionStatus|undefined;
-    let permissionPending=false,blurredWithFix=false;
+    let permissionPending=false,blurredWithFix=false,lastAmbiguousAttempt=0,ambiguousPending=false;
     const stop=()=>{generation++;window.clearTimeout(firstFixTimer);window.clearTimeout(retryTimer);if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;foregroundFix=null;};
     // Retry a stalled provider once, only after a fresh permission check.
     // Never retry permission denial or request location in the background.
@@ -98,7 +99,7 @@ export function useForegroundLocation(enabled:boolean){
     };
     const visible=()=>!disposed&&document.visibilityState==='visible';
     const deniedMessage='กรุณาอนุญาต GPS ในการตั้งค่าอุปกรณ์';
-    const startWatch=(source:'automatic'|'manual')=>{
+    const startWatch=(source:'automatic'|'manual',confirmedGrant=false)=>{
       if(!visible()||watch!==null)return;
       const ticket=++generation;
       setError('');setChecking(true);setLastRequest(source);setLastResult('waiting');
@@ -106,26 +107,28 @@ export function useForegroundLocation(enabled:boolean){
         watch=navigator.geolocation.watchPosition(p=>{
           if(!visible()||ticket!==generation)return;
           window.clearTimeout(firstFixTimer);
-          permissionBlocked=false;
+          permissionBlocked=false;ambiguousPending=false;
           foregroundFix={reading:{latitude:p.coords.latitude,longitude:p.coords.longitude,accuracyMeters:p.coords.accuracy},at:p.timestamp};
           setReading(foregroundFix.reading);setError('');setChecking(false);setLastResult('position-received');
         },e=>{
           if(!visible()||ticket!==generation)return;
           stop();setReading(null);setChecking(false);
+          ambiguousPending=false;
           if(e.code===1)permissionBlocked=true;
           setLastResult('error-'+e.code);
           setError(e.code===1?deniedMessage:'ตรวจตำแหน่งไม่สำเร็จ · แตะเพื่อลองใหม่');
-          if(e.code!==1&&source==='automatic')retry();
+          if(e.code!==1&&source==='automatic'&&confirmedGrant)retry();
         },{enableHighAccuracy:true,maximumAge:0,timeout:18000});
         // WebKit may fail to deliver even its timeout callback on resume.
         firstFixTimer=window.setTimeout(()=>{
           if(!visible()||ticket!==generation||foregroundFix)return;
           stop();setReading(null);setChecking(false);setLastResult('first-fix-timeout');
           setError('ตรวจตำแหน่งไม่สำเร็จ · แตะเพื่อลองใหม่');
-          if(source==='automatic')retry();
+          ambiguousPending=false;
+          if(source==='automatic'&&confirmedGrant)retry();
         },20000);
       }catch{
-        setLastResult('exception');stop();setReading(null);setChecking(false);setError('ตรวจตำแหน่งไม่สำเร็จ · แตะเพื่อลองใหม่');
+        ambiguousPending=false;setLastResult('exception');stop();setReading(null);setChecking(false);setError('ตรวจตำแหน่งไม่สำเร็จ · แตะเพื่อลองใหม่');
       }
     };
     const startAutomatically=async()=>{
@@ -136,7 +139,7 @@ export function useForegroundLocation(enabled:boolean){
       await Promise.resolve();
       if(!visible()||ticket!==generation)return;
       let permission:PermissionState|undefined;
-      // Only a confirmed grant permits silent GPS startup. A prompt or unknown state may open a system dialog.
+      // A prompt/unknown state does not reliably indicate whether an installed iOS app has usable access.
       permissionPending=true;
       let timeout=0;
       try{
@@ -153,7 +156,7 @@ export function useForegroundLocation(enabled:boolean){
             new Promise<undefined>(resolve=>{timeout=window.setTimeout(()=>resolve(undefined),800);})
           ]);
         }
-      }catch{/* Unknown permission: require an intentional user tap. */}
+      }catch{/* Try one real foreground request when the permissions API is unavailable. */}
       finally{window.clearTimeout(timeout);permissionPending=false;}
       if(!visible()||ticket!==generation||watch!==null){
         if(visible()&&!attempted)void startAutomatically();
@@ -164,12 +167,16 @@ export function useForegroundLocation(enabled:boolean){
       if(permission==='denied'||permissionBlocked){
         permissionBlocked=true;setAutomaticState('blocked');setChecking(false);setError(deniedMessage);return;
       }
-      if(permission==='granted'){setAutomaticState('started');startWatch('automatic');return;}
-      setAutomaticState('waiting-for-permission');
-      // Never trigger a system permission request merely by opening the app.
-      // Safari can forget one-time permissions between PWA launches.
-      setChecking(false);
-      setError('');
+      if(permission==='granted'){setAutomaticState('started');startWatch('automatic',true);return;}
+      // Always attempt GPS on foreground entry, even if WebKit reports prompt
+      // or unknown. The OS may ask for permission; don't loop if its prompt
+      // temporarily interrupts the foreground request.
+      if(ambiguousPending&&Date.now()-lastAmbiguousAttempt<30000){
+        setAutomaticState('permission-request-interrupted');setChecking(false);
+        setError('แตะเพื่อตรวจตำแหน่งอีกครั้ง');return;
+      }
+      lastAmbiguousAttempt=Date.now();ambiguousPending=true;
+      setAutomaticState('started-with-unconfirmed-permission');startWatch('automatic');
     
     };
     const permissionChanged=()=>{
@@ -179,7 +186,14 @@ export function useForegroundLocation(enabled:boolean){
       if(state==='denied'){stop();permissionBlocked=true;setReading(null);setChecking(false);setAutomaticState('blocked');setError(deniedMessage);return;}
       if(state==='granted'&&watch===null){permissionBlocked=false;attempted=false;retries=0;void startAutomatically();}
     };
-    requestRef.current=()=>{if(!visible())return;stop();attempted=true;permissionBlocked=false;retries=0;setReading(null);startWatch('manual');};
+    requestRef.current=()=>{if(!visible())return;stop();attempted=true;permissionBlocked=false;retries=0;ambiguousPending=false;setReading(null);startWatch('manual');};
+    publishFixRef.current=(reading,at)=>{
+      if(!visible()||Date.now()-at>5000||at>Date.now()||(foregroundFix&&foregroundFix.at>at))return;
+      window.clearTimeout(firstFixTimer);window.clearTimeout(retryTimer);
+      ambiguousPending=false;permissionBlocked=false;
+      foregroundFix={reading,at};
+      setReading(reading);setError('');setChecking(false);setLastRequest('punch');setLastResult('position-received');
+    };
     const suspend=()=>{blurredWithFix=false;stop();attempted=false;retries=0;setReading(null);setChecking(false);};
     const resume=()=>{
       if(!visible())return;
@@ -206,23 +220,24 @@ export function useForegroundLocation(enabled:boolean){
     window.addEventListener('blur',blur);window.addEventListener('focus',focus);
     const heartbeat=window.setInterval(()=>{if(visible())resume();},5000);
     void startAutomatically();
-    return()=>{disposed=true;stop();window.clearInterval(heartbeat);permissionStatus?.removeEventListener?.('change',permissionChanged);requestRef.current=()=>{};document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',suspend);window.removeEventListener('pageshow',pageShow);window.removeEventListener('blur',blur);window.removeEventListener('focus',focus);};
+    return()=>{disposed=true;stop();window.clearInterval(heartbeat);permissionStatus?.removeEventListener?.('change',permissionChanged);requestRef.current=()=>{};publishFixRef.current=()=>{};document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',suspend);window.removeEventListener('pageshow',pageShow);window.removeEventListener('blur',blur);window.removeEventListener('focus',focus);};
   },[enabled]);
-  return {reading,error,checking,request:()=>requestRef.current(),permissionState,automaticState,lastRequest,lastResult};
+  return {reading,error,checking,request:()=>requestRef.current(),publishFix:(reading:GeoReading,at:number)=>publishFixRef.current(reading,at),permissionState,automaticState,lastRequest,lastResult};
 }
-export function readLocation():Promise<GeoReading>{
+export function readLocation(onLocation?:(reading:GeoReading,at:number)=>void):Promise<GeoReading>{
   return new Promise((resolve,reject)=>{
     if(!navigator.geolocation){reject(new Error('อุปกรณ์นี้ไม่รองรับ GPS'));return;}
-    navigator.geolocation.getCurrentPosition(p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracyMeters:p.coords.accuracy}),e=>reject(new Error(e.code===1?'กรุณาอนุญาตตำแหน่งในเบราว์เซอร์':'ตรวจตำแหน่งไม่สำเร็จ กรุณาลองใหม่')),{enableHighAccuracy:true,maximumAge:5000,timeout:12000});
+    navigator.geolocation.getCurrentPosition(p=>{const reading={latitude:p.coords.latitude,longitude:p.coords.longitude,accuracyMeters:p.coords.accuracy};onLocation?.(reading,p.timestamp);resolve(reading);},e=>reject(new Error(e.code===1?'กรุณาอนุญาตตำแหน่งในเบราว์เซอร์':'ตรวจตำแหน่งไม่สำเร็จ กรุณาลองใหม่')),{enableHighAccuracy:true,maximumAge:0,timeout:12000});
   });
 }
-export async function punch(uid:string,checkout:boolean,sites:LiveSite[],_fieldWorker:boolean,onProgress:(message:string)=>void=()=>{}):Promise<CommittedPunch>{
+export async function punch(uid:string,checkout:boolean,sites:LiveSite[],_fieldWorker:boolean,onProgress:(message:string)=>void=()=>{},onLocation?:(reading:GeoReading,at:number)=>void):Promise<CommittedPunch>{
   const eligible=sites.filter(s=>s.enabled);
   if(!checkout&&!eligible.length)throw new Error('ยังไม่มีพื้นที่ตอกบัตรที่เปิดใช้งาน กรุณาติดต่อแอดมิน');
   const cached=foregroundFix;
   const age=cached?Date.now()-cached.at:Infinity;
   const usable=cached&&document.visibilityState==='visible'&&age>=0&&age<=5000&&(checkout?validateCheckOut(cached.reading).allowed:validateCheckIn(cached.reading,eligible).status==='allowed');
-  const geo=usable?cached.reading:await readLocation();
+  const geo=usable?cached.reading:await readLocation(onLocation);
+  if(usable)onLocation?.(cached.reading,cached.at);
   const decision=validateCheckIn(geo,eligible);
   if(checkout){
     const result=validateCheckOut(geo);
