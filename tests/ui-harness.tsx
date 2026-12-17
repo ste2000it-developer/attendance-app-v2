@@ -2,6 +2,7 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import type {User} from 'firebase/auth';
 import ProfilePage from '../src/ProfilePage';
+import AdminEmployeeAvatar,{type AvatarSource} from '../src/AdminEmployeeAvatar';
 import HistoryPage from '../src/HistoryPage';
 import AdminLeavePanel, {type LeaveFilter} from '../src/AdminLeavePanel';
 import type {Employee} from '../src/domain/attendanceRules';
@@ -64,9 +65,21 @@ function AdminLeaveFixture(){
   readAttachment={async()=>new Blob([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lfoAAAAASUVORK5CYII='),c=>c.charCodeAt(0))],{type:'image/png'})}
  /></main></div></div>;
 }
+function AvatarSyncFixture(){
+ const generation=React.useRef(1);
+ const present=React.useRef(true);
+ const [reads,setReads]=React.useState(0);
+ const [checks,setChecks]=React.useState(0);
+ const source=React.useMemo<AvatarSource>(()=>({
+   version:async()=>{setChecks(n=>n+1);if(!present.current)throw Object.assign(new Error('missing'),{code:'storage/object-not-found'});return String(generation.current);},
+   read:async()=>{setReads(n=>n+1);const canvas=document.createElement('canvas');canvas.width=2;canvas.height=2;const ctx=canvas.getContext('2d')!;ctx.fillStyle=generation.current===1?'#1547b4':'#06bb35';ctx.fillRect(0,0,2,2);return await new Promise<Blob>(resolve=>canvas.toBlob(b=>resolve(b!),'image/png'));}
+ }),[]);
+ const refresh=()=>window.dispatchEvent(new Event('focus'));
+ return <div><AdminEmployeeAvatar uid="qa-photo" enabled source={source}/><output id="qa-avatar-reads">{reads}</output><output id="qa-avatar-checks">{checks}</output><button onClick={refresh}>refresh avatar</button><button onClick={()=>{generation.current++;present.current=true;refresh();}}>change avatar</button><button onClick={()=>{present.current=false;refresh();}}>delete avatar</button></div>;
+}
 const isSites=location.search.includes('sites=1');
 const sites=[{id:'qa',name:'ศูนย์ทดสอบจุดตอกบัตรที่มีชื่อสถานที่ยาว',kind:'site' as const,latitude:13.7,longitude:100.5,radiusMeters:100,enabled:true}];
-createRoot(document.getElementById('root')!).render(location.search.includes('overnight=1')?<div className="app-shell" data-view="history" data-period="day"><div className="app-scroll"><HistoryPage sandbox initialDate="2026-12-07" records={[{id:'2026-12-07',employeeId:'preview',date:'2026-12-07',checkIn:'2026-12-07T01:00:00Z',checkOut:null}]} onBack={noop}/></div></div>:isAdminLeave?<AdminLeaveFixture/>:isSandbox?<AppScreen sandbox onExitSandbox={noop}/>:isSuccess?<div className="app-shell" data-period={successNight?'night':'day'} data-view="home"><div className="dialog-backdrop"><section className="app-dialog app-dialog--success" role="dialog" aria-labelledby="dialog-title"><PunchSuccess open={false} date="2026-12-10" time="2026-12-10T10:12:00Z" location="สถานที่ทดสอบชื่อยาวสำหรับตรวจสอบการตัดบรรทัด" onClose={noop}/></section></div></div>:isPush?<PushFixture/>:isGps?<React.StrictMode><GpsFixture/></React.StrictMode>:isSites?<dialog open className="dev-sites-sheet"><div className="dev-sites-sheet__inner"><div className="dev-sites-sheet__content"><SitesPanelView compact source={{sites,ready:true,error:''}}/></div></div></dialog>:isForm?
+createRoot(document.getElementById('root')!).render(location.search.includes('avatar-sync=1')?<AvatarSyncFixture/>:location.search.includes('overnight=1')?<div className="app-shell" data-view="history" data-period="day"><div className="app-scroll"><HistoryPage sandbox initialDate="2026-12-07" records={[{id:'2026-12-07',employeeId:'preview',date:'2026-12-07',checkIn:'2026-12-07T01:00:00Z',checkOut:null}]} onBack={noop}/></div></div>:isAdminLeave?<AdminLeaveFixture/>:isSandbox?<AppScreen sandbox onExitSandbox={noop}/>:isSuccess?<div className="app-shell" data-period={successNight?'night':'day'} data-view="home"><div className="dialog-backdrop"><section className="app-dialog app-dialog--success" role="dialog" aria-labelledby="dialog-title"><PunchSuccess open={false} date="2026-12-10" time="2026-12-10T10:12:00Z" location="สถานที่ทดสอบชื่อยาวสำหรับตรวจสอบการตัดบรรทัด" onClose={noop}/></section></div></div>:isPush?<PushFixture/>:isGps?<React.StrictMode><GpsFixture/></React.StrictMode>:isSites?<dialog open className="dev-sites-sheet"><div className="dev-sites-sheet__inner"><div className="dev-sites-sheet__content"><SitesPanelView compact source={{sites,ready:true,error:''}}/></div></div></dialog>:isForm?
  <main className="live-access"><section className="live-panel live-register"><div className="live-fields">
  <label>ชื่อ<input id="qa-name" placeholder="ชื่อ"/></label>
  <label>ผิดพลาด<input id="qa-invalid" aria-invalid="true" defaultValue=""/></label>

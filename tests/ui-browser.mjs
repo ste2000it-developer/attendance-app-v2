@@ -22,6 +22,21 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   // Fixtures must never read or write Firebase.
   await context.route('**/*',route=>{const url=new URL(route.request().url());return url.hostname==='127.0.0.1'?route.continue():route.abort();});
   const page=await context.newPage();
+  // Read-only avatar sync: same revision does not download again; replacing and deleting
+  // the employee's image updates the existing admin component without navigation.
+  await page.goto(base+'tests/ui-harness.html?avatar-sync=1');
+  const avatar=page.locator('.hr-employee-avatar');
+  await avatar.locator('img').waitFor();
+  const firstAvatar=await avatar.locator('img').getAttribute('src');
+  await page.getByRole('button',{name:'refresh avatar',exact:true}).click();
+  await page.waitForFunction(()=>Number(document.querySelector('#qa-avatar-checks').textContent)>=2);
+  assert.equal(await page.locator('#qa-avatar-reads').textContent(),'1');
+  await page.getByRole('button',{name:'change avatar',exact:true}).click();
+  await page.waitForFunction(old=>{const img=document.querySelector('.hr-employee-avatar img');return img&&img.src!==old&&img.complete&&img.naturalWidth>0;},firstAvatar);
+  assert.equal(await page.locator('#qa-avatar-reads').textContent(),'2');
+  await page.getByRole('button',{name:'delete avatar',exact:true}).click();
+  await page.locator('.hr-employee-avatar[data-photo-state=missing]').waitFor();
+  assert.equal(await avatar.locator('img').count(),0);
   await page.goto(base+'tests/ui-harness.html');
   await page.getByRole('button',{name:'เปลี่ยนรูปโปรไฟล์'}).waitFor();
   assert.equal(await page.locator('input[type=file][aria-label="เลือกรูปโปรไฟล์"]').count(),1);
@@ -322,7 +337,9 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
         await page.locator('.hr-edit-panel input[name='+field+']').fill(value);
       }
       await page.locator('.hr-edit-panel button[type=submit]').click();
-      await page.getByText('QA012',{exact:true}).first().waitFor();
+      await page.locator('.hr-employee-detail').getByText('รหัส QA012',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'กลับรายชื่อ',exact:true}).click();
+      await page.locator('.hr-employee-directory-row').filter({hasText:'QA012'}).waitFor();
       await touchNav.getByRole('button',{name:'รายงาน',exact:true}).click();
       await page.locator('.hr-year-months button').first().click();
       await page.locator('.hr-report-timecard tbody tr').first().waitFor();
