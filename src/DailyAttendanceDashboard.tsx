@@ -85,7 +85,7 @@ function DashboardContent({employees,employeesReady,employeesError,leaves,leaves
     <label className="daily-search"><Search size={19}/><input type="search" aria-label="ค้นหาพนักงานวันนี้" placeholder="ค้นหาชื่อ หรือรหัสพนักงาน" value={search} onChange={e=>setSearch(e.target.value)}/></label>
     <div className="daily-list">
     {filtered.length===0?<div className="daily-empty"><Users size={25}/><span>{ready?'ไม่มีรายการในตัวกรองนี้':'กำลังตรวจข้อมูลพนักงาน'}</span></div>:filtered.map(({e,s,value})=>{
-      const row=value?.record,open=expanded===e.id;
+      const row=value?.record??(s?.ready&&!s.error?s.records.find(r=>r.date===(s.openDate??date))??s.records.find(r=>r.date===date):undefined),open=expanded===e.id;
       const status=s?.error?'โหลดไม่สำเร็จ':!value?'กำลังโหลด…':label[value.status]??'รอตรวจสอบ';
       return <article key={e.id} className="daily-person">
         <button type="button" className="daily-row" aria-expanded={open} onClick={()=>setExpanded(open?null:e.id)}>
@@ -98,7 +98,7 @@ function DashboardContent({employees,employeesReady,employeesError,leaves,leaves
           {!!value?.leaveText&&<small>การลาที่อนุมัติ: {value.leaveText}</small>}
           {value?.ot&&<small>OT กำลังดำเนินการ · ยังไม่สรุปจนตอกออก</small>}
           {s?.manualReady&&s.manual.length>0&&<div className="daily-manual"><strong>เวลาที่กรอกย้อนหลังรอตรวจ</strong>{s.manual.map(m=><button type="button" key={m.date} onClick={()=>onReport(e.id,m.date,m)}><span>{reportDate(m.date)} · <span className={m.manualIn?'hr-manual-text':undefined}>{reportTime(m.checkIn)}{m.manualIn?' *':''}</span> – <span className={m.manualOut?'hr-manual-text':undefined}>{reportTime(m.checkOut)}{m.manualOut?' *':''}</span></span><ChevronRight size={17}/></button>)}</div>}
-          <button type="button" className="daily-report" onClick={()=>onReport(e.id,row?.date??date,row??(s?.ready?null:undefined))}><Clock3 size={17}/> ดูรายละเอียด / ตรวจสอบเวลา <ChevronRight size={17}/></button>
+          <button type="button" className="daily-report" onClick={()=>onReport(e.id,row?.date??date,row??(s?.ready&&!s.error?null:undefined))}><Clock3 size={17}/> ดูรายละเอียด / ตรวจสอบเวลา <ChevronRight size={17}/></button>
         </div>}
       </article>;
     })}

@@ -43,7 +43,7 @@ function EmployeeReport({employee,leaves,leavesReady,leavesError,initialDate,ini
   const cycle=reportTotals(cycleRows);
   // The selected date is loaded directly, even if the yearly history or calendar is still loading.
   const dayReady=level==='day'&&daily.ready;
-  const dayContextReady=leavesReady&&!leavesError&&holidays.ready&&!holidays.error;
+  const dayContextReady=leavesReady&&!leavesError&&holidays.ready&&!holidays.error&&(level!=='day'||daily.confirmed);
   const [dayYear,dayMonth]=level==='day'&&day?attendanceCycleMonth(day).split('-').map(Number):[year,month];
   const dayRows=level==='day'&&dayReady?reportMonth(employee,dayYear,dayMonth,daily.record?[daily.record]:[],dayContextReady?leaves:[],dayContextReady?holidays.dates:new Set<string>(),dayContextReady?holidays.synced:new Set<number>(),today):[];
   const selected=level==='day'?dayRows.find(r=>r.date===day):undefined;
