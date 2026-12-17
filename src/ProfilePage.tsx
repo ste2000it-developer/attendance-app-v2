@@ -18,6 +18,7 @@ type ProfilePageProps = {
   onBack: () => void;
   sandbox?:boolean;
   onEnterSandbox?:()=>void;
+  onOpenAdmin?:()=>void;
   onGpsDiagnostics?:()=>void;
   onHistory: () => void;
   onLeave: () => void;
@@ -35,7 +36,7 @@ type ProfilePageProps = {
  * and the actual employee record are connected. No invented personal data.
  */
 export default function ProfilePage({
-  onBack, onHistory, onLeave, account, sandbox=false, onEnterSandbox, onGpsDiagnostics,
+  onBack, onHistory, onLeave, account, sandbox=false, onEnterSandbox, onGpsDiagnostics, onOpenAdmin,
   authUser, authReady, authBusy, authError, onGoogleSignIn, onGoogleSignOut,
 }: ProfilePageProps) {
   const [showSettings,setShowSettings]=useState(false);
@@ -182,6 +183,9 @@ export default function ProfilePage({
       {account?.role==='dev'&&authUser&&<section className="profile-section profile-dev" aria-labelledby="profile-dev-title">
         <div className="profile-section__heading"><div className="profile-section__title"><Wrench size={19}/><h2 id="profile-dev-title">เครื่องมือ Dev</h2></div><span className="profile-dev__tag">DEV</span></div>
         <div className="profile-shortcuts__list profile-dev__list">
+          {!sandbox&&account.active===true&&onOpenAdmin&&<button type="button" className="profile-shortcut" disabled={resetBusy||pushBusy||photo.busy} onClick={onOpenAdmin}>
+            <span className="profile-shortcut__icon"><ShieldCheck size={21}/></span><span className="profile-shortcut__body"><strong>เข้าหน้าแอดมิน</strong><small>จัดการพนักงาน ตรวจใบลา และรายงาน</small></span><ChevronRight size={19}/>
+          </button>}
           {onGpsDiagnostics&&<button type="button" className="profile-shortcut" onClick={onGpsDiagnostics}>
             <span className="profile-shortcut__icon"><MapPin size={21}/></span><span className="profile-shortcut__body"><strong>ตรวจสอบ GPS</strong><small>ดูสถานะสิทธิ์และผลตรวจอัตโนมัติ · ไม่ขอสิทธิ์เพิ่ม</small></span><ChevronRight size={19}/>
           </button>}

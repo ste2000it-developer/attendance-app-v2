@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { User } from 'firebase/auth';
 import { collection, deleteField, doc, onSnapshot, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db, type LiveAccount } from './liveAccount';
+import { canAccessAdmin, canSwitchToAdmin } from './domain/adminAccess';
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
 import type { DemoEmployee } from './HRPreview';
 import App from './App';
@@ -88,7 +89,7 @@ function useProfileErrors() {
 function ProfileWarning({errors}:{errors:ProfileErrors}) {
   return Object.keys(errors).length ? <p className="live-validation-warning" role="alert">กรุณากรอกข้อมูลให้ครบ ({Object.keys(errors).length} ช่อง)</p>:null;
 }
-function Admin({user,onSignOut,authBusy}:Props){
+function Admin({user,onSignOut,authBusy,onBackToEmployee}:Props & {onBackToEmployee?:()=>void}){
   const [employees,setEmployees]=useState<DemoEmployee[]>([]);
   const [loaded,setLoaded]=useState(false);
   const [error,setError]=useState('');
@@ -113,7 +114,7 @@ function Admin({user,onSignOut,authBusy}:Props){
       tx.update(ref,{code,firstName:employee.firstName,lastName:employee.lastName,nickname:employee.nickname??'',department:employee.department,position:employee.position,startDate:employee.startDate,workPattern:employee.workPattern,...('scheduleType' in old.data()?{scheduleType:deleteField()}: {})});
     });
   };
-  return <Suspense fallback={<main className="live-access"><section className="live-panel"><AccessLoading title="กำลังเปิดระบบ Admin" detail="กำลังโหลดหน้าจอจัดการ"/></section></main>}><HRPreview live={{employees,loaded,error,email:user.email??'',busy:authBusy,signOut:onSignOut,save,setActive:(uid,active)=>updateDoc(doc(db,'users',uid),{active})}}/></Suspense>;
+  return <Suspense fallback={<main className="live-access"><section className="live-panel"><AccessLoading title="กำลังเปิดระบบ Admin" detail="กำลังโหลดหน้าจอจัดการ"/></section></main>}><HRPreview live={{employees,loaded,error,email:user.email??'',busy:authBusy,signOut:onSignOut,onBackToEmployee,save,setActive:(uid,active)=>updateDoc(doc(db,'users',uid),{active})}}/></Suspense>;
 }
 export default function LiveAccess({user,onSignOut,authBusy}:Props) {
   const [account,setAccount]=useState<LiveAccount|null>(null);
@@ -126,6 +127,7 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
   const [slow,setSlow]=useState(false);
   const saveLock=useRef(false);
   const [retry,setRetry]=useState(0);
+  const [devAdminOpen,setDevAdminOpen]=useState(false);
   useEffect(()=>{
     setReady(false);setError('');
     let confirmed=false;
@@ -146,15 +148,18 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
   },[ready,error,account,user.uid]);
   const missingCode=account?.active===true && (account.role==='employee'||account.role==='dev') && !account.code;
   const employeeReady=ready&&!error&&account?.active===true&&(account.role==='employee'||account.role==='dev')&&!missingCode;
+  const devAdminAllowed=ready&&!error&&canSwitchToAdmin(account);
+  const showAdmin=ready&&!error&&canAccessAdmin(account)&&(account?.role==='admin'||(devAdminAllowed&&devAdminOpen));
+  useEffect(()=>{if(!devAdminAllowed)setDevAdminOpen(false);},[devAdminAllowed]);
   useLayoutEffect(()=>{
-    if(!ready||employeeReady)return;
+    if(!ready||(employeeReady&&!showAdmin))return;
     // A completed lookup that stays on registration/error/admin is a light surface.
     const root=document.documentElement;
     delete root.dataset.bootTheme;delete root.dataset.view;delete root.dataset.period;delete root.dataset.calendarOpen;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content','#ffffff');
-  },[ready,employeeReady]);
-  if(ready && !error && account?.active===true && account.role==='admin') return <Admin user={user} onSignOut={onSignOut} authBusy={authBusy}/>;
-  if(employeeReady&&account) return <App account={account}/>;
+  },[ready,employeeReady,showAdmin]);
+  if(showAdmin) return <Admin user={user} onSignOut={onSignOut} authBusy={authBusy} onBackToEmployee={devAdminAllowed?()=>setDevAdminOpen(false):undefined}/>;
+  if(employeeReady&&account) return <App account={account} onOpenAdmin={devAdminAllowed?()=>setDevAdminOpen(true):undefined}/>;
   const submit=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
     if(saveLock.current||!user.email||!user.emailVerified) return;

@@ -14,7 +14,7 @@ service firebase.storage {
         && account().role in ['employee','dev'];
     }
     function admin() {
-      return googleUser() && account().active == true && account().role == 'admin';
+      return googleUser() && account().active == true && account().role in ['admin', 'dev'];
     }
     function linked(uid, id) {
       let d = firestore.get(/databases/(default)/documents/leaveRequests/$(id)).data;

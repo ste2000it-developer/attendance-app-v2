@@ -24,7 +24,7 @@ import LiveHolidayPanel from './LiveHolidayPanel';
 
 type Tab = 'overview' | 'employees' | 'schedules' | 'holidays' | 'leave' | 'reports';
 export type DemoEmployee = Employee & { googleEmail: string };
-export type LiveHR = { employees: DemoEmployee[]; loaded:boolean; error:string; email:string; busy:boolean; signOut:()=>void; save:(employee:DemoEmployee)=>Promise<void>; setActive:(id:string,active:boolean)=>Promise<void> };
+export type LiveHR = { employees: DemoEmployee[]; loaded:boolean; error:string; email:string; busy:boolean; signOut:()=>void; onBackToEmployee?:()=>void; save:(employee:DemoEmployee)=>Promise<void>; setActive:(id:string,active:boolean)=>Promise<void> };
 type DemoLeave = LeaveRequest & { id: string; reviewedAt?: string; attachmentName?:string };
 const primaryTabs: Tab[] = ['overview', 'leave', 'schedules', 'reports'];
 const setupTabs: Tab[] = ['employees', 'holidays'];
@@ -326,7 +326,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
           </div>
           <div className="hr-header__actions">
             <span className="hr-preview-pill"><span /> {live?'ระบบจริง':'โหมดทดลอง'}</span>
-            {live?<button type="button" className="hr-secondary" disabled={live.busy} onClick={live.signOut}>ออกจากระบบ</button>:<a className="hr-header__back" href="./?employee-preview=1"><ArrowLeft size={16} /> หน้าตอกบัตร</a>}
+            {live?.onBackToEmployee?<button type="button" className="hr-secondary" disabled={live.busy} onClick={live.onBackToEmployee}><ArrowLeft size={16}/> กลับหน้าตอกบัตร</button>:live?<button type="button" className="hr-secondary" disabled={live.busy} onClick={live.signOut}>ออกจากระบบ</button>:<a className="hr-header__back" href="./?employee-preview=1"><ArrowLeft size={16} /> หน้าตอกบัตร</a>}
           </div>
         </header>
         <div className="hr-demo-banner" role="status">

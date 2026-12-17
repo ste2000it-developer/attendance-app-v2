@@ -16,7 +16,8 @@ import {AttendanceSelect,AttendanceDate} from '../src/AttendanceControls';
 import '../src/live-access.css';
 import '../src/styles.css';
 const noop=()=>{};
-const role={role:'dev' as const,active:true,code:'QA',firstName:'ทดสอบ',lastName:'ระบบ'};
+const roleParam=new URLSearchParams(location.search).get('role');
+const role={role:roleParam==='employee'?'employee' as const:'dev' as const,active:roleParam!=='inactive-dev',code:'QA',firstName:'ทดสอบ',lastName:'ระบบ'};
 const user={uid:'ui-qa-fixture',email:'qa@example.invalid'} as User;
 document.documentElement.dataset.view='profile';document.documentElement.dataset.period='night';
 const isForm=location.search.includes('form=1');
@@ -70,4 +71,9 @@ createRoot(document.getElementById('root')!).render(isAdminLeave?<AdminLeaveFixt
  <label>ประเภท<AttendanceSelect aria-label="ประเภทพื้นที่" defaultValue="site"><option value="site">ไซต์งาน</option><option value="office">สำนักงาน</option></AttendanceSelect></label>
  <label>วันที่<AttendanceDate aria-label="วันที่เริ่มงาน" defaultValue="2026-12-08"/></label>
  </div></section></main>:
- <div className="app-shell" data-view="profile" data-period="night"><div className="app-scroll"><ProfilePage account={role} authUser={user} authReady authBusy={false} authError={null} onBack={noop} onHistory={noop} onLeave={noop} onGoogleSignIn={noop} onGoogleSignOut={noop}/></div></div>);
+<ProfileFixture/>);
+function ProfileFixture(){
+ const [opened,setOpened]=React.useState(false);
+ return <div className="app-shell" data-view="profile" data-period="night"><div className="app-scroll"><ProfilePage account={role} authUser={user} authReady authBusy={false} authError={null} onBack={noop} onHistory={noop} onLeave={noop} onGoogleSignIn={noop} onGoogleSignOut={noop} onOpenAdmin={()=>setOpened(true)}/><output id="qa-admin-open" hidden>{String(opened)}</output></div></div>;
+}
+

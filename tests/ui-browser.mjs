@@ -31,6 +31,12 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.getByRole('button',{name:'กลับโปรไฟล์'}).click();
   await page.getByRole('heading',{name:'โปรไฟล์',exact:true}).waitFor();
   await page.getByRole('button',{name:'ตั้งค่า',exact:false}).click();
+  // Active Dev can request Admin access without losing the existing tools.
+  const adminEntry=page.getByRole('button',{name:'เข้าหน้าแอดมิน',exact:false});
+  assert(await adminEntry.isVisible());
+  await check(page,'.profile-dev__list');
+  await adminEntry.click();
+  assert.equal(await page.locator('#qa-admin-open').textContent(),'true');
   await page.getByRole('button',{name:'ล้างข้อมูลทุกคน'}).click();
   await check(page,'.dev-reset-sheet__check');
   const input=page.locator('.dev-reset-sheet__phrase input');
@@ -44,6 +50,12 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   // Never trigger the destructive action.
   await page.locator('.dev-reset-sheet__actions button').first().click();
   await page.locator('.dev-reset-sheet').waitFor({state:'hidden'});
+  for(const role of ['employee','inactive-dev']){
+    await page.goto(base+'tests/ui-harness.html?role='+role);
+    await page.getByRole('button',{name:'ตั้งค่า',exact:false}).click();
+    assert.equal(await page.getByRole('button',{name:'เข้าหน้าแอดมิน',exact:false}).count(),0);
+  }
+
   for(const mode of ['', '&light=1']){
     await page.goto(base+'tests/ui-harness.html?success=1'+mode);
     await check(page,'.app-dialog--success');

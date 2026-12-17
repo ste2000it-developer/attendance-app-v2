@@ -11,7 +11,7 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
     function isAdmin() {
-      return googleUser() && account().role == 'admin' && account().active == true;
+      return googleUser() && account().role in ['admin', 'dev'] && account().active == true;
     }
     function isDev() {
       return googleUser() && account().role == 'dev' && account().active == true;
