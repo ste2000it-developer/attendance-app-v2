@@ -1,5 +1,5 @@
 import { useCallback,useEffect,useState } from 'react';
-import { CalendarDays,ChevronDown,ChevronRight,Clock3,Search,Users } from 'lucide-react';
+import { CalendarDays,ChevronDown,ChevronRight,Clock3,Search,Users,AlertCircle } from 'lucide-react';
 import { collection,onSnapshot,or,query,where, type Timestamp } from 'firebase/firestore';
 import { db } from './liveAccount';
 import { useAttendance } from './liveAttendance';
@@ -37,7 +37,7 @@ function DailySource({uid,date,publish}:{uid:string;date:string;publish:(uid:str
 function previewSource(e:Employee,date:string,index:number):Source{
   const checkIn=new Date(bangkokInstant(date,index===0?'08:12':'08:00')).toISOString();
   const records=index===0?[{id:date,employeeId:e.id,date,checkIn,checkOut:null}]:[];
-  return {date,records,openDate:index===0?date:undefined,ready:true,error:'',manual:index===0?[{id:nextThaiDay(date,-1),employeeId:e.id,date:nextThaiDay(date,-1),checkIn:new Date(bangkokInstant(nextThaiDay(date,-1),'08:00')).toISOString(),checkOut:new Date(bangkokInstant(nextThaiDay(date,-1),'17:00')).toISOString(),manualOut:true}]:[],manualReady:true,manualError:''};
+  return {date,records,openDate:index===0?date:undefined,ready:true,error:'',manual:index===0?[{id:nextThaiDay(date,-1),employeeId:e.id,date:nextThaiDay(date,-1),checkIn:new Date(bangkokInstant(nextThaiDay(date,-1),'08:00')).toISOString(),checkOut:new Date(bangkokInstant(nextThaiDay(date,-1),'17:00')).toISOString(),manualIn:true}]:[],manualReady:true,manualError:''};
 }
 export default function DailyAttendanceDashboard({employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport}:Props){
   const [now,setNow]=useState(Date.now);
@@ -77,8 +77,17 @@ function DashboardContent({employees,employeesReady,employeesError,leaves,leaves
   };
   const count=(f:Filter)=>f==='manual'?(manualReady?rows.reduce((n,r)=>n+(r.s?.manual.length??0),0):'—'):f==='all'?(employeesReady&&!employeesError?active.length:'—'):ready&&(!['waiting','late','leave','ot'].includes(f)||synced.has(Number(date.slice(0,4))))?active.filter(r=>match(r,f)).length:'—';
   const filtered=rows.filter(r=>match(r,filter)&&[r.e.code,r.e.firstName,r.e.lastName,r.e.nickname,r.e.department].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const pendingRows=rows.flatMap(({e,s})=>(s?.manualReady&&!s.manualError?s.manual:[]).map(m=>({e,m})));
+  const manualLabel=(m:AttendanceRecord)=>m.manualIn&&m.manualOut?'กรอกเวลาเข้าและออกย้อนหลัง':m.manualIn?'กรอกเวลาเข้าย้อนหลัง':'กรอกเวลาออกย้อนหลัง';
   return <>
     <div className="daily-title"><div><small>สถานะพนักงานวันนี้</small><h2><CalendarDays size={23}/>{reportDate(date)}</h2></div><span className="daily-live"><i/>{preview?'ตัวอย่าง':'ข้อมูลสด'}</span></div>
+    {pendingRows.length>0&&<section className="daily-review-queue" aria-label="เวลาย้อนหลังรอตรวจสอบ">
+      <header><AlertCircle size={22}/><div><strong>รอตรวจสอบเวลาย้อนหลัง</strong><small>{pendingRows.length} รายการ · กดเพื่อเปิดวันนั้นโดยตรง</small></div></header>
+      {pendingRows.map(({e,m})=><button type="button" className="daily-review-item" key={e.id+':'+m.date} disabled={preview} onClick={()=>onReport(e.id,m.date)}>
+        <span className="daily-review-identity"><strong>{e.code||'—'} · {e.firstName} {e.lastName}</strong><small>{reportDate(m.date)}</small><b>{manualLabel(m)}</b></span>
+        <span className="daily-review-values">{m.manualIn&&<span>เข้า <strong>{reportTime(m.checkIn)}</strong></span>}{m.manualOut&&<span>ออก <strong>{reportTime(m.checkOut)}</strong></span>}</span><ChevronRight size={18}/>
+      </button>)}
+    </section>}
     <div className="daily-summary" aria-label="ตัวกรองสถานะ">{filters.map(([key,name])=><button key={key} type="button" aria-pressed={filter===key} className={filter===key?'selected':''} data-kind={key} onClick={()=>setFilter(key)}><strong>{count(key)}</strong><span>{name}</span></button>)}</div>
     {employeesError||leavesError||calendarError||active.some(r=>r.s?.error)||rows.some(r=>r.s?.manualError)?<p className="daily-warning" role="alert">{employeesError||leavesError||(calendarError?'โหลดปฏิทินบริษัทไม่ได้':'โหลดข้อมูลเวลาบางรายการไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อและสิทธิ์')}</p>:!ready||!manualReady?<p className="daily-warning" role="status">กำลังโหลดข้อมูลจากระบบ…</p>:null}
     {calendarReady&&!synced.has(Number(date.slice(0,4)))&&<p className="daily-warning">ยังไม่มีปฏิทินบริษัทที่ยืนยันแล้ว · สถานะสายและ OT ที่ต้องใช้ปฏิทินจะแสดงเป็นรอตรวจข้อมูล</p>}
@@ -90,14 +99,14 @@ function DashboardContent({employees,employeesReady,employeesError,leaves,leaves
       return <article key={e.id} className="daily-person">
         <button type="button" className="daily-row" aria-expanded={open} onClick={()=>setExpanded(open?null:e.id)}>
           <span className="daily-avatar">{e.firstName.slice(0,1)||'•'}</span><span className="daily-name"><strong>{e.firstName} {e.lastName}</strong><small>{e.code||'ยังไม่มีรหัส'}{e.department?' · '+e.department:''}</small></span>
-          <span className="daily-row-end"><span className="daily-badge" data-kind={value?.status}>{status}</span>{(value?.late??0)>0&&<small className="daily-late">สาย {value?.late} นาที</small>}{!!s?.manual.length&&<small>ย้อนหลัง {s.manual.length} รายการ</small>}</span><ChevronDown className={open?'daily-chevron open':'daily-chevron'} size={19}/>
+          <span className="daily-row-end"><span className="daily-badge" data-kind={value?.status}>{status}</span>{(value?.late??0)>0&&<small className="daily-late">สาย {value?.late} นาที</small>}{!!s?.manual.length&&<small className="daily-manual-badge">{s.manual.some(m=>m.manualIn)?'เวลาเข้าย้อนหลัง':'เวลาออกย้อนหลัง'} · รอตรวจ {s.manual.length}</small>}</span><ChevronDown className={open?'daily-chevron open':'daily-chevron'} size={19}/>
         </button>
         {open&&<div className="daily-detail">
           <div className="daily-times"><div><span>เข้างาน</span><strong>{reportTime(row?.checkIn)}{row?.manualIn?' *':''}</strong></div><div><span>เลิกงาน</span><strong>{reportTime(row?.checkOut)}{row?.manualOut?' *':''}</strong></div></div>
           {row&&row.date!==date&&<small>กะเริ่มวันที่ {reportDate(row.date)} · ยังไม่ปิดกะ</small>}
           {!!value?.leaveText&&<small>การลาที่อนุมัติ: {value.leaveText}</small>}
           {value?.ot&&<small>OT กำลังดำเนินการ · ยังไม่สรุปจนตอกออก</small>}
-          {s?.manualReady&&s.manual.length>0&&<div className="daily-manual"><strong>เวลาที่กรอกย้อนหลังรอตรวจ</strong>{s.manual.map(m=><button type="button" key={m.date} disabled={preview} onClick={()=>onReport(e.id,m.date)}><span>{reportDate(m.date)} · {reportTime(m.checkIn)} – {reportTime(m.checkOut)}</span><ChevronRight size={17}/></button>)}</div>}
+          {s?.manualReady&&s.manual.length>0&&<div className="daily-manual"><strong>เวลาที่กรอกย้อนหลังรอตรวจ</strong>{s.manual.map(m=><button type="button" key={m.date} disabled={preview} onClick={()=>onReport(e.id,m.date)}><span>{reportDate(m.date)} · {manualLabel(m)}<br/>{reportTime(m.checkIn)} – {reportTime(m.checkOut)}</span><ChevronRight size={17}/></button>)}</div>}
           <button type="button" className="daily-report" disabled={preview} onClick={()=>onReport(e.id,row?.date??date)}><Clock3 size={17}/> ดูรายละเอียด / ตรวจสอบเวลา <ChevronRight size={17}/></button>
         </div>}
       </article>;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from './liveAccount';
+import { decodeRecord } from './liveAttendance';
 import { effectiveShift, latenessMinutes, overtimeMinutes, cycleTimecard, toThaiDate, type AttendanceRecord, type Employee, type LeaveRequest } from './domain/attendanceRules';
 
 export function useReportHolidays(year:number){
@@ -14,6 +15,21 @@ export function useReportHolidays(year:number){
     return ()=>stops.forEach(stop=>stop());
   },[year]);
   return {dates:new Set(Object.values(data).flatMap(d=>d.dates)),synced:new Set(Object.keys(data).map(Number).filter(y=>data[y].synced)),ready:!!data[year-1]&&!!data[year],error:Object.values(data).some(d=>d.error)};
+}
+/** A selected day's timecard loads independently of the full history and calendar. */
+export function useReportDay(uid:string,date:string|undefined){
+  const key=date?uid+':'+date:'';
+  const [state,setState]=useState<{key:string;record:AttendanceRecord|null;ready:boolean;error:string}>({key:'',record:null,ready:false,error:''});
+  useEffect(()=>{
+    if(!date||!uid)return;
+    let active=true;
+    const stop=onSnapshot(doc(db,'attendance',uid,'days',date),{includeMetadataChanges:true},snap=>{
+      if(!active||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+      setState({key,record:snap.exists()?decodeRecord(uid,date,snap.data() as Parameters<typeof decodeRecord>[2]):null,ready:true,error:''});
+    },()=>{if(active)setState({key,record:null,ready:false,error:'โหลดเวลาเข้า–ออกของวันที่เลือกไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตและสิทธิ์'});});
+    return ()=>{active=false;stop();};
+  },[uid,date,key]);
+  return state.key===key?state:{key,record:null,ready:false,error:''};
 }
 export type ReportRow={date:string;record:AttendanceRecord|null;status:string;worked:number;absent:number;leave:number;late:number|null;ot:number|null;leaveType:string;unknown:boolean};
 export function reportMonth(employee:Employee,year:number,month:number,records:AttendanceRecord[],leaves:LeaveRequest[],holidays:ReadonlySet<string>,synced:ReadonlySet<number>,today=toThaiDate(new Date())):ReportRow[]{

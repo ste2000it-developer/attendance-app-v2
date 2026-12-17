@@ -8,7 +8,7 @@ type SiteData={name:string;point:GeoPoint;radiusMeters:number;enabled:boolean;ki
 type PunchData={checkIn:Timestamp|null;checkOut:Timestamp|null;inSiteId?:string;outSiteId?:string|null;manualIn?:boolean;manualOut?:boolean;hrReviewed?:boolean;lateExemptionReason?:string};
 type State={date:string;open:boolean};
 export type CommittedPunch={siteId:string|null;date:string;open:boolean;record:AttendanceRecord|null};
-function decodeRecord(uid:string,date:string,v:PunchData):AttendanceRecord|null{
+export function decodeRecord(uid:string,date:string,v:PunchData):AttendanceRecord|null{
   if(!v.checkIn?.toDate&&!v.checkOut?.toDate)return null;
   return {id:date,employeeId:uid,date,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId,manualIn:v.manualIn===true,manualOut:v.manualOut===true,hrReviewed:v.hrReviewed===true,lateExemptionReason:v.lateExemptionReason};
 }

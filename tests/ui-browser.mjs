@@ -144,6 +144,17 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await dateField.click();await check(page,'.leave-picker');
   await page.locator('.leave-picker__close').click();await page.locator('.leave-picker').waitFor({state:'hidden'});
   // Admin leave management uses the real panel with synthetic requests only.
+  // The overview exposes manual clock-in as a visible priority item without expanding a row.
+  await page.goto(base+'?hr-preview=1&hr-sample=1');
+  await check(page,'.daily-review-queue');
+  await check(page,'.daily-review-item');
+  assert((await page.locator('.daily-review-item').first().innerText()).includes('กรอกเวลาเข้าย้อนหลัง'));
+  assert((await page.locator('.daily-review-item').first().innerText()).includes('08:00'));
+  await page.locator('.daily-summary button[data-kind=manual]').click();
+  assert.equal(await page.locator('.daily-person').count(),1);
+  await page.locator('.daily-row').first().click();
+  await check(page,'.daily-manual');
+  assert((await page.locator('.daily-manual button').first().innerText()).includes('กรอกเวลาเข้าย้อนหลัง'));
   await page.goto(base+'?hr-preview=1');
   await page.locator('.hr-header h1').waitFor();
   const touchNav=page.locator('.hr-mobile-tabs');
