@@ -441,13 +441,13 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
             </div>
           </section>
           {!live&&<><div className="hr-section-head hr-section-head--overview">
-            <div><h3>{live?'ข้อมูลบริษัท':'ข้อมูลในระบบทดลอง'}</h3><p>{live?'รายชื่อพนักงานจาก Firebase':'สรุปรายการที่เพิ่มในหน้านี้เท่านั้น'}</p></div>
+            <div><h3>ข้อมูลในระบบทดลอง</h3><p>สรุปรายการที่เพิ่มในหน้านี้เท่านั้น</p></div>
           </div>
           <div className="hr-stats">
-            <article><Users /><strong>{live&&(!live.loaded||live.error)?'—':employees.length}</strong><span>พนักงาน</span></article>
+            <article><Users /><strong>{employees.length}</strong><span>พนักงาน</span></article>
             
-            <article><ClipboardList /><strong>{live&&(!liveLeaves.ready||liveLeaves.error)?'—':pendingCount}</strong><span>คำขอลารอตรวจ</span></article>
-            <article><Clock3 /><strong>{live?'—':punches.length}</strong><span>{live?'ดูเวลาในรายงาน':'รายการเวลา'}</span></article>
+            <article><ClipboardList /><strong>{pendingCount}</strong><span>คำขอลารอตรวจ</span></article>
+            <article><Clock3 /><strong>{punches.length}</strong><span>รายการเวลา</span></article>
           </div>
           <details className="hr-card hr-system-details">
             <summary><Info size={17} /> รายละเอียดระบบทดลอง <ChevronDown size={17} /></summary>

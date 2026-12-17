@@ -7,7 +7,7 @@ import { useReportHolidays,reportDate,reportTime } from './liveReports';
 import { dailyAttendanceStatus,toThaiDate,bangkokInstant,nextThaiDay,type AttendanceRecord,type Employee,type LeaveRequest } from './domain/attendanceRules';
 import './hr-daily-dashboard.css';
 
-type Source={records:AttendanceRecord[];openDate?:string;ready:boolean;error:string;manual:AttendanceRecord[];manualReady:boolean;manualError:string};
+type Source={date:string;records:AttendanceRecord[];openDate?:string;ready:boolean;error:string;manual:AttendanceRecord[];manualReady:boolean;manualError:string};
 type Props={employees:Employee[];employeesReady:boolean;employeesError:string;leaves:LeaveRequest[];leavesReady:boolean;leavesError:string;preview:boolean;onReport:(id:string,date:string)=>void};
 const label:Record<string,string>={working:'เข้างานแล้ว',finished:'เลิกงานแล้ว',checkout:'ยังไม่ตอกออก',ot:'กำลังทำ OT',incomplete:'เวลาไม่ครบ',holiday:'วันหยุด',leave:'ลา',scheduled:'ยังไม่ถึงเวลางาน',waiting:'ยังไม่ตอกเข้า',unknown:'รอตรวจข้อมูล',inactive:'ยังไม่เริ่มงาน / ปิดบัญชี'};
 const filters=[['all','ทั้งหมด'],['arrived','เข้างานแล้ว'],['waiting','ยังไม่ตอกเข้า'],['late','สาย'],['leave','ลา'],['ot','กำลังทำ OT'],['incomplete','ตรวจเวลาเข้า–ออก'],['manual','กรอกย้อนหลัง']] as const;
@@ -31,13 +31,13 @@ function DailySource({uid,date,publish}:{uid:string;date:string;publish:(uid:str
       setManualReady(true);setManualError('');
     },()=>{setManualReady(false);setManualError('โหลดรายการกรอกย้อนหลังไม่ได้');});
   },[uid]);
-  useEffect(()=>publish(uid,{records:a.records,openDate:a.state?.open?a.state.date:undefined,ready:a.ready,error:a.error,manual,manualReady,manualError}),[uid,a.records,a.state,a.ready,a.error,manual,manualReady,manualError,publish]);
+  useEffect(()=>publish(uid,{date,records:a.records,openDate:a.state?.open?a.state.date:undefined,ready:a.ready,error:a.error,manual,manualReady,manualError}),[uid,date,a.records,a.state,a.ready,a.error,manual,manualReady,manualError,publish]);
   return null;
 }
 function previewSource(e:Employee,date:string,index:number):Source{
   const checkIn=new Date(bangkokInstant(date,index===0?'08:12':'08:00')).toISOString();
   const records=index===0?[{id:date,employeeId:e.id,date,checkIn,checkOut:null}]:[];
-  return {records,openDate:index===0?date:undefined,ready:true,error:'',manual:index===0?[{id:nextThaiDay(date,-1),employeeId:e.id,date:nextThaiDay(date,-1),checkIn:new Date(bangkokInstant(nextThaiDay(date,-1),'08:00')).toISOString(),checkOut:new Date(bangkokInstant(nextThaiDay(date,-1),'17:00')).toISOString(),manualOut:true}]:[],manualReady:true,manualError:''};
+  return {date,records,openDate:index===0?date:undefined,ready:true,error:'',manual:index===0?[{id:nextThaiDay(date,-1),employeeId:e.id,date:nextThaiDay(date,-1),checkIn:new Date(bangkokInstant(nextThaiDay(date,-1),'08:00')).toISOString(),checkOut:new Date(bangkokInstant(nextThaiDay(date,-1),'17:00')).toISOString(),manualOut:true}]:[],manualReady:true,manualError:''};
 }
 export default function DailyAttendanceDashboard({employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport}:Props){
   const [now,setNow]=useState(Date.now);
@@ -60,7 +60,7 @@ function LiveContent(props:ContentProps){
 }
 function DashboardContent({employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport,sources,now,date,filter,setFilter,search,setSearch,expanded,setExpanded,holidays,synced,calendarReady,calendarError}:ContentProps&{holidays:ReadonlySet<string>;synced:ReadonlySet<number>;calendarReady:boolean;calendarError:boolean}){
   const rows=employees.map(e=>{
-    const s=sources[e.id];
+    const s=sources[e.id]?.date===date?sources[e.id]:undefined;
     const ready=!!s?.ready&&!s.error&&leavesReady&&!leavesError&&calendarReady&&!calendarError;
     const value=ready?dailyAttendanceStatus(e,date,s.records,s.openDate,leaves,holidays,synced,now):null;
     return {e,s,value,active:e.active&&(!e.startDate||e.startDate<=date)};
@@ -75,7 +75,7 @@ function DashboardContent({employees,employeesReady,employeesError,leaves,leaves
     const v=r.value;if(!v)return false;
     return f==='arrived'?v.arrived:f==='late'?(v.late??0)>0:f==='leave'?v.leave:f==='ot'?v.ot:f==='incomplete'?v.incomplete||v.status==='checkout':v.status==='waiting';
   };
-  const count=(f:Filter)=>f==='manual'?(manualReady?rows.reduce((n,r)=>n+r.s.manual.length,0):'—'):f==='all'?(employeesReady&&!employeesError?active.length:'—'):ready?active.filter(r=>match(r,f)).length:'—';
+  const count=(f:Filter)=>f==='manual'?(manualReady?rows.reduce((n,r)=>n+(r.s?.manual.length??0),0):'—'):f==='all'?(employeesReady&&!employeesError?active.length:'—'):ready&&(!['waiting','late','leave','ot'].includes(f)||synced.has(Number(date.slice(0,4))))?active.filter(r=>match(r,f)).length:'—';
   const filtered=rows.filter(r=>match(r,filter)&&[r.e.code,r.e.firstName,r.e.lastName,r.e.nickname,r.e.department].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   return <>
     <div className="daily-title"><div><small>สถานะพนักงานวันนี้</small><h2><CalendarDays size={23}/>{reportDate(date)}</h2></div><span className="daily-live"><i/>{preview?'ตัวอย่าง':'ข้อมูลสด'}</span></div>
@@ -103,6 +103,6 @@ function DashboardContent({employees,employeesReady,employeesError,leaves,leaves
       </article>;
     })}
     </div>
-    <p className="daily-note">จำนวนสถานะอาจซ้อนกันได้ · ไม่ถือว่าขาดงานเพียงเพราะยังไม่ตอกบัตร · รายการย้อนหลังนับเป็นใบเวลา</p>
+    <p className="daily-note">จำนวนสถานะอาจซ้อนกันได้ · ไม่ถือว่าขาดงานเพียงเพราะยังไม่ตอกบัตร · รายการย้อนหลังนับเป็นจำนวนรายการ</p>
   </>;
 }

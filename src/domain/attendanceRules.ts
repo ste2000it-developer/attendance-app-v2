@@ -324,6 +324,6 @@ export function dailyAttendanceStatus(employee:Employee,date:string,records:read
   const incomplete=!!record&&(!record.checkIn||(!!record.checkIn&&!record.checkOut&&!open)||!!open&&open.date!==date);
   const ended=!!open&&rowKnown&&rowShift.kind==='work'&&now>=bangkokInstant(open.date,'17:00')&&!overtime;
   const eligible=employee.active&&!!employee.startDate&&employee.startDate<=date;
-  const status=!eligible?'inactive':openDate&&!open?'unknown':open?(overtime?'ot':ended?'checkout':'working'):daily?.checkIn&&daily.checkOut?'finished':daily?'incomplete':!known?'unknown':shift.kind!=='work'?'holiday':full?'leave':am?'leave':now<bangkokInstant(date,'08:00')?'scheduled':'waiting';
+  const status=!eligible?'inactive':openDate&&!open?'unknown':open?(overtime?'ot':ended?'checkout':'working'):daily?.checkIn&&daily.checkOut?'finished':daily?'incomplete':!known?'unknown':shift.kind!=='work'?'holiday':full?'leave':am||pm?'leave':now<bangkokInstant(date,'08:00')?'scheduled':'waiting';
   return {record,status,late,ot:overtime,incomplete,leave:eligible&&approved.length>0&&known&&shift.kind==='work',leaveText:approved.map(l=>l.type+' ('+(l.portion==='full'?'เต็มวัน':l.portion==='morning'?'ครึ่งวันเช้า':'ครึ่งวันบ่าย')+')').join(' / '),arrived:!!daily?.checkIn||!!open,eligible};
 }
