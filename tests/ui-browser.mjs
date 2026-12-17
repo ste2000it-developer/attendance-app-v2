@@ -210,6 +210,23 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   const exportButton=page.getByRole('button',{name:'Export Excel',exact:true});
   assert(await exportButton.isVisible());
   assert.equal(await exportButton.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(21, 71, 180)');
+  // Verify the actual downloaded workbook against the V1 print layout.
+  if(engine==='chromium'&&viewport.width===1280){
+    const downloadPromise=page.waitForEvent('download');
+    await exportButton.click();
+    const download=await downloadPromise;
+    const ExcelJS=(await import('exceljs')).default;
+    const book=new ExcelJS.Workbook();
+    await book.xlsx.readFile(await download.path());
+    assert.equal(book.worksheets.length,3);
+    const sheet=book.worksheets[0];
+    assert.equal(sheet.getCell('A1').value,'S.TUNTIVIVAT ENGINEERING 2000 CO.,LTD.');
+    assert.equal(sheet.getCell('A8').value,'วันที่');
+    assert.equal(sheet.getCell('H8').value,'หมายเหตุ');
+    assert.equal(sheet.pageSetup.orientation,'portrait');
+    assert.equal(sheet.pageSetup.paperSize,9);
+    assert.equal(book.worksheets[2].name,'สรุปรอบเดือน');
+  }
   await page.locator('.company-detail-toggle').first().click();
   await check(page,'.company-details');
   assert((await page.locator('.company-details').innerText()).includes('OT วันหยุด'));

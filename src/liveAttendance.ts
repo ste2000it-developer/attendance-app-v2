@@ -10,7 +10,7 @@ type State={date:string;open:boolean};
 export type CommittedPunch={siteId:string|null;date:string;open:boolean;record:AttendanceRecord|null};
 export function decodeRecord(uid:string,date:string,v:PunchData):AttendanceRecord|null{
   if(!v.checkIn?.toDate&&!v.checkOut?.toDate)return null;
-  return {id:date,employeeId:uid,date,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId,manualIn:v.manualIn===true,manualOut:v.manualOut===true,hrReviewed:v.hrReviewed===true,lateExemptionReason:v.lateExemptionReason};
+  return {id:date,employeeId:uid,date,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId,checkOutSiteId:v.outSiteId,manualIn:v.manualIn===true,manualOut:v.manualOut===true,hrReviewed:v.hrReviewed===true,lateExemptionReason:v.lateExemptionReason};
 }
 export function useSites(enabled:boolean){
   const [sites,setSites]=useState<LiveSite[]>([]);

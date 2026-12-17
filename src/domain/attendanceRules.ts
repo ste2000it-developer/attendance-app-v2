@@ -41,6 +41,7 @@ export type AttendanceRecord = {
   checkIn: string | null; // ISO instant with explicit offset or Z
   checkOut: string | null;
   checkInSiteId?: string;
+  checkOutSiteId?: string | null;
   checkInLocation?: GeoReading;
   checkOutLocation?: GeoReading;
   manualIn?: boolean;
