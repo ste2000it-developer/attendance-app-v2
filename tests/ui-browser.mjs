@@ -243,6 +243,15 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('.hr-mobile-tabs:visible,.hr-sidebar:visible').getByRole('button',{name:'รายงาน',exact:true}).click();
   await check(page,'.company-report');
   assert.equal(await page.locator('.company-person').count(),2);
+  // Month arrows must fit their grid tracks, with separate hit targets.
+  const periodControls=await page.locator('.company-period').evaluate(el=>Array.from(el.querySelectorAll('button')).map(button=>{const r=button.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};}));
+  assert.equal(periodControls.length,3);
+  for(let i=1;i<periodControls.length;i++){
+    assert(periodControls[i].left-periodControls[i-1].right>=9,'Month controls need a visible gap');
+    assert(Math.abs(periodControls[i].top-periodControls[0].top)<=1,'Month controls align vertically');
+    assert(Math.abs(periodControls[i].bottom-periodControls[0].bottom)<=1,'Month controls have equal heights');
+  }
+
   const exportButton=page.getByRole('button',{name:'Export Excel',exact:true});
   assert(await exportButton.isVisible());
   assert.equal(await exportButton.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(21, 71, 180)');

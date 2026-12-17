@@ -16,7 +16,11 @@
 .company-heading,.company-person-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 .company-heading>div,.company-name{min-width:0;overflow-wrap:anywhere}.company-heading p{margin-top:3px}
 .company-heading button{flex:none;white-space:nowrap;min-height:44px}
-.company-period{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;max-width:420px}.company-period>button{min-height:44px;padding:0;display:grid;place-items:center}
+.hr-page .company-period{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:10px;align-items:center;width:100%;max-width:420px;min-width:0}
+.hr-page .company-period>button.hr-secondary{box-sizing:border-box;width:48px;min-width:0;max-width:100%;height:48px;min-height:48px;padding:0;display:grid;place-items:center;margin:0}
+.hr-page .company-period>.attendance-picker{min-width:0;width:100%;margin:0}
+.hr-page .company-period .attendance-picker-trigger{box-sizing:border-box;width:100%;min-width:0;height:48px;min-height:48px;margin:0}
+.hr-page .company-period :is(button,.attendance-picker-trigger):focus-visible{outline-offset:-2px}
 .company-overview{display:grid;grid-template-columns:1fr 1fr;border:1px solid transparent;border-radius:10px;background:#f5f8fc}.company-overview>div{display:grid;gap:3px;text-align:center;padding:12px;line-height:1.35}.company-overview>div+div{border-left:1px solid #d4dce5}.company-overview strong{font-size:24px;color:var(--employee-primary,#1547b4)}.company-overview span{font-size:13px;color:#4e5e6d}
 .company-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.company-search{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;flex:1;min-width:150px;border:1px solid #d4dce5;padding:0 11px;border-radius:9px;background:#fff}
 .hr-page .company-search input{border:0!important;box-shadow:none!important;min-width:0;width:100%;min-height:44px;padding:8px 0!important;font-size:16px;background:transparent!important}.company-tools>button{min-height:44px;white-space:nowrap}.company-tools>button[aria-pressed=true]{background:var(--employee-primary-soft,#eaf0fa);color:var(--employee-primary,#1547b4);border-color:#7399dc}
