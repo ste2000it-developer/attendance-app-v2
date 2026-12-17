@@ -1,16 +1,117 @@
-import {ArrowLeft,CalendarDays,ClipboardList,Users,LayoutDashboard} from 'lucide-react';
+import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
+import {ArrowLeft,CalendarDays,ChevronLeft,ChevronRight,Clock3,MapPin,Plus,RefreshCw,BriefcaseBusiness,ChevronDown,CheckCircle2} from 'lucide-react';
 import type {LiveAccount} from './liveAccount';
 import {canAccessEngineer} from './domain/adminAccess';
+import {AttendanceDate} from './AttendanceControls';
+import {useSheetSwipe} from './useSheetSwipe';
+import {blankJob,calendarDays,jobDate,jobTime,jobDraft,jobsOnDay,monthShift,JOB_STATUS} from './domain/jobCalendar';
+import type {CalendarJob,JobDraft,JobStatus} from './domain/jobCalendar';
+import {cancelCompanyJob,saveCompanyJob,useJobCalendar} from './liveJobCalendar';
 import './engineer-workspace.css';
+
+const weekday=['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.'];
+const months=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const dateLabel=(d:string)=>d.split('-').reverse().join('/');
+const monthLabel=(m:string)=>months[Number(m.slice(5))-1]+' '+m.slice(0,4);
+const jobSpan=(j:CalendarJob)=>dateLabel(jobDate(j.startsAt))+' '+jobTime(j.startsAt)+' – '+(jobDate(j.startsAt)!==jobDate(j.endsAt)?dateLabel(jobDate(j.endsAt))+' ':'')+jobTime(j.endsAt);
+function Status({status}:{status:JobStatus}){return <span className={'eng-status eng-'+status}>{JOB_STATUS[status]}</span>;}
+
+function JobEditor({initial,existing,canWrite,onDismiss,onSaved}:{initial:JobDraft;existing?:CalendarJob;canWrite:boolean;onDismiss:()=>void;onSaved:(message:string,date:string)=>void}){
+ const [draft,setDraft]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState(''),[confirmCancel,setConfirmCancel]=useState(false),[closing,setClosing]=useState(false);
+ const ref=useRef<HTMLDialogElement>(null),lock=useRef(false),heading=useId();
+ const closed=existing?.status==='cancelled';
+ const disabled=busy||closing||closed||!canWrite;
+ const dismiss=()=>{if(!lock.current)setClosing(true);};
+ const swipe=useSheetSwipe(dismiss,busy||closing);
+ useEffect(()=>{const el=ref.current;el?.showModal();return()=>{if(el?.open)el.close();};},[]);
+ useEffect(()=>{if(!closing)return;const timer=window.setTimeout(onDismiss,window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:200);return()=>window.clearTimeout(timer);},[closing,onDismiss]);
+ function field<K extends keyof JobDraft>(key:K,value:JobDraft[K]){setDraft(prev=>({...prev,[key]:value}));setError('');setConfirmCancel(false);}
+ const run=async(cancel:boolean)=>{
+   if(lock.current||disabled)return;
+   lock.current=true;setBusy(true);setError('');
+   try{
+    if(cancel&&existing){await cancelCompanyJob(existing);onSaved('ยกเลิกกำหนดการแล้ว',initial.startDate);}
+    else{await saveCompanyJob(draft,existing);onSaved('บันทึกกำหนดการเรียบร้อย',draft.startDate);}
+   }catch(e){setError(e instanceof Error&& !('code' in e)?e.message:'บันทึกไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อและสิทธิ์แล้วลองใหม่');}
+   finally{lock.current=false;setBusy(false);}
+ };
+ const submit=(e:FormEvent)=>{e.preventDefault();void run(false);};
+ return <dialog className={'eng-dialog'+(closing?' eng-closing':'')} ref={ref} aria-labelledby={heading} onCancel={e=>{e.preventDefault();dismiss();}} onClick={e=>{if(e.target===e.currentTarget)dismiss();}} {...swipe}>
+   <form onSubmit={submit} className="eng-form">
+    <div className="eng-dialog-header" data-sheet-drag><div className="eng-handle"/><div><h2 id={heading}>{closed?'กำหนดการที่ยกเลิก':existing?'แก้ไขกำหนดการ':'สร้างกำหนดการ'}</h2><button className="eng-icon" type="button" disabled={busy||closing} onClick={dismiss} aria-label="ปิด"><ChevronDown size={23}/></button></div></div>
+    <div className="eng-form-scroll">
+     <label>ชื่องาน <span className="eng-required">*</span><input required maxLength={150} value={draft.title} disabled={disabled} onChange={e=>field('title',e.target.value)} placeholder="เช่น ตรวจระบบปรับอากาศ"/></label>
+     <label>ลูกค้า / โครงการ<input maxLength={150} value={draft.project} disabled={disabled} onChange={e=>field('project',e.target.value)} placeholder="ชื่อบริษัทหรือโครงการ"/></label>
+     <label>สถานที่<input maxLength={200} value={draft.location} disabled={disabled} onChange={e=>field('location',e.target.value)} placeholder="อาคารหรือไซต์งาน"/></label>
+     <div className="eng-form-grid">
+      <label>วันที่เริ่ม<AttendanceDate aria-label="วันที่เริ่ม" value={draft.startDate} disabled={disabled} onChange={e=>{const startDate=e.target.value;setDraft(old=>({...old,startDate,endDate:old.endDate<startDate?startDate:old.endDate}));setError('');setConfirmCancel(false);}}/></label>
+      <label>เวลาเริ่ม<input aria-label="เวลาเริ่ม" type="time" required value={draft.startTime} disabled={disabled} onChange={e=>field('startTime',e.target.value)}/></label>
+      <label>วันที่สิ้นสุด<AttendanceDate aria-label="วันที่สิ้นสุด" value={draft.endDate} disabled={disabled} onChange={e=>field('endDate',e.target.value)}/></label>
+      <label>เวลาสิ้นสุด<input aria-label="เวลาสิ้นสุด" type="time" required value={draft.endTime} disabled={disabled} onChange={e=>field('endTime',e.target.value)}/></label>
+     </div>
+     <small className="eng-hint">หากเลิกงานเที่ยงคืน ให้เลือกวันที่ถัดไปและเวลา 00:00</small>
+     <label>รายละเอียด<textarea rows={3} maxLength={2000} value={draft.details} disabled={disabled} onChange={e=>field('details',e.target.value)} placeholder="รายละเอียดที่ทีมงานควรทราบ"/></label>
+     {existing&&!closed&&<label>สถานะ<select value={draft.status} disabled={disabled} onChange={e=>field('status',e.target.value as JobStatus)}>{(['unassigned','in_progress','completed'] as const).map(s=><option key={s} value={s}>{JOB_STATUS[s]}</option>)}</select></label>}
+     {closed&&<Status status="cancelled"/>}
+     {error&&<p role="alert" className="eng-error">{error}</p>}
+     {!canWrite&&!closed&&<p role="status" className="eng-error">ยังไม่ได้ยืนยันข้อมูลกับเซิร์ฟเวอร์ ไม่สามารถบันทึกได้ในขณะนี้</p>}
+     {confirmCancel&&<div className="eng-confirm"><strong>ยืนยันยกเลิกกำหนดการนี้?</strong><p>จะเก็บประวัติงานไว้ แต่ไม่สามารถแก้ไขรายการที่ยกเลิกแล้วได้</p><button type="button" disabled={disabled} className="eng-danger" onClick={()=>void run(true)}>ยืนยันยกเลิกงาน</button><button type="button" disabled={busy} onClick={()=>setConfirmCancel(false)}>กลับไปแก้ไข</button></div>}
+    </div>
+    <footer className="eng-form-footer">{existing&&!closed&&!confirmCancel&&<button type="button" className="eng-cancel-action" disabled={disabled} onClick={()=>setConfirmCancel(true)}>ยกเลิกงาน</button>}<button type="button" disabled={busy||closing} onClick={dismiss}>{closed?'ปิด':'ปิดหน้าต่าง'}</button>{!closed&&!confirmCancel&&<button type="submit" className="eng-primary" disabled={disabled}>{busy?'กำลังบันทึก...':'บันทึกงาน'}</button>}</footer>
+   </form>
+ </dialog>;
+}
+
 export default function EngineerWorkspace({account,onBack}:{account:LiveAccount;onBack:()=>void}){
- if(!canAccessEngineer(account))return null;
+ const allowed=canAccessEngineer(account);
+ const today=jobDate(Date.now());
+ const [selected,setSelected]=useState(today),[month,setMonth]=useState(today.slice(0,7)),[retry,setRetry]=useState(0);
+ const [editor,setEditor]=useState<{initial:JobDraft;existing?:CalendarJob}|null>(null);
+ const [notice,setNotice]=useState('');
+ const {rows,ready,confirmed,error}=useJobCalendar(allowed,month,retry);
+ const writable=ready&&confirmed&&!error;
+ if(!allowed)return null;
+ const chooseDay=(date:string)=>{setSelected(date);setMonth(date.slice(0,7));setNotice('');};
+ const navigate=(value:string)=>{if(value)chooseDay(value===today.slice(0,7)?today:value+'-01');};
+ const showNew=()=>setEditor({initial:blankJob(selected)});
+ const currentJobs=jobsOnDay(rows,selected);
  return <main className="engineer-workspace">
-  <header><button type="button" onClick={onBack}><ArrowLeft size={20}/> กลับหน้าตอกบัตร</button><strong>STE · ENGINEER</strong></header>
+  <header className="eng-header"><button type="button" className="eng-back" onClick={onBack}><ArrowLeft size={20}/><span>หน้าตอกบัตร</span></button><strong>STE</strong><span className="eng-role">{account.role==='dev'?'Dev':'Engineer'}</span></header>
   <section className="engineer-content">
-   <h1>ระบบจัดงาน</h1><p>{account.firstName} {account.lastName} · {account.role==='dev'?'Dev':'Engineer'}</p>
-   <div className="engineer-status">เปิดสิทธิ์ Engineer แล้ว · ระบบจัดงานอยู่ระหว่างการพัฒนา</div>
-   <div className="engineer-menu">{[{Icon:LayoutDashboard,title:'ภาพรวม',detail:'งานวันนี้และสถานะทีม'},{Icon:CalendarDays,title:'ปฏิทิน',detail:'วางแผนงานบริษัท'},{Icon:ClipboardList,title:'จัดทีม',detail:'มอบหมายช่างรายวัน'},{Icon:Users,title:'พนักงาน',detail:'ตรวจสอบความพร้อมของทีม'}].map(({Icon,title,detail})=><div key={title}><Icon size={24}/><strong>{title}</strong><small>{detail}</small><span>ยังไม่เปิดใช้งาน</span></div>)}</div>
-   <p className="engineer-note">สิทธิ์นี้ไม่สามารถเข้าถึงการอนุมัติใบลา รายงาน HR หรือแก้ไขเวลาตอกบัตรของผู้อื่น</p>
+   <div className="eng-title"><div><h1>ปฏิทินจัดงาน</h1><p>{account.firstName} {account.lastName}</p></div><button type="button" className="eng-primary" onClick={showNew} disabled={!writable}><Plus size={20}/> <span>สร้างงาน</span></button></div>
+   {notice&&<div className="eng-notice" role="status"><CheckCircle2 size={19}/>{notice}</div>}
+   {error?<div className="eng-error" role="alert">{error}<button type="button" onClick={()=>setRetry(n=>n+1)}><RefreshCw size={16}/> ลองใหม่</button></div>:!ready||!confirmed?<div className="eng-loading" role="status">{ready&&rows.length?'ข้อมูลล่าสุดที่บันทึกไว้ · กำลังเชื่อมต่อ…':'กำลังโหลดปฏิทินงาน…'}</div>:null}
+   <div className="eng-layout">
+    <section className="eng-card eng-calendar" aria-label="ปฏิทินงานรายเดือน">
+     <div className="eng-calendar-toolbar">
+      <div className="eng-month-nav"><button className="eng-icon" type="button" aria-label="เดือนก่อนหน้า" disabled={month<='1900-01'} onClick={()=>navigate(monthShift(month,-1))}><ChevronLeft size={22}/></button><AttendanceDate mode="month" aria-label="เลือกเดือน" value={month} onChange={e=>navigate(e.target.value)}/><button className="eng-icon" type="button" aria-label="เดือนถัดไป" disabled={month>='2100-12'} onClick={()=>navigate(monthShift(month,1))}><ChevronRight size={22}/></button></div>
+      <button type="button" className="eng-today" onClick={()=>chooseDay(today)}>วันนี้</button>
+     </div>
+     <h2 className="eng-month-label">{monthLabel(month)}</h2>
+     <div className="eng-grid">
+      {weekday.map(d=><div key={d} className="eng-weekday">{d}</div>)}
+      {calendarDays(month).map(date=>{
+        const items=jobsOnDay(rows,date);
+        return <button className={'eng-day'+(date.slice(0,7)!==month?' eng-outside':'')+(date===today?' eng-is-today':'')+(selected===date?' eng-selected':'')} type="button" key={date} aria-pressed={selected===date} aria-label={dateLabel(date)+' · '+items.length+' งาน'} onClick={()=>chooseDay(date)}>
+         <span className="eng-day-number">{Number(date.slice(8))}</span>
+         <span className="eng-day-events" aria-hidden="true">{items.slice(0,2).map(j=><span key={j.id} className={'eng-event eng-'+j.status} title={j.title}><span className="eng-dot"/><span className="eng-event-title">{j.title}</span></span>)}{items.length>2&&<small>+{items.length-2}</small>}</span>
+        </button>;
+      })}
+     </div>
+     <div className="eng-legend">{(Object.keys(JOB_STATUS) as JobStatus[]).map(s=><Status key={s} status={s}/>)}</div>
+    </section>
+    <section className="eng-card eng-agenda" aria-label="กำหนดการวันที่เลือก">
+     <div className="eng-agenda-heading"><div><h2><CalendarDays size={20}/> {dateLabel(selected)}</h2><p>{ready&&!error?currentJobs.length+' กำหนดการ':'กำหนดการ'}</p></div><button type="button" className="eng-icon eng-add-small" onClick={showNew} disabled={!writable} aria-label="สร้างงานในวันที่เลือก"><Plus size={24}/></button></div>
+     {ready&&!error&&currentJobs.length>0?<div className="eng-jobs">{currentJobs.map(job=><button type="button" key={job.id} className="eng-job" onClick={()=>setEditor({initial:jobDraft(job),existing:job})}>
+       <div className="eng-job-head"><Status status={job.status}/><ChevronRight size={18}/></div><strong>{job.title}</strong>
+       {job.project&&<span><BriefcaseBusiness size={15}/>{job.project}</span>}
+       {job.location&&<span><MapPin size={15}/>{job.location}</span>}
+       <span><Clock3 size={15}/>{jobSpan(job)}</span>
+       {job.details&&<p>{job.details}</p>}
+      </button>)}</div>:writable?<div className="eng-empty"><CalendarDays size={34}/><strong>ยังไม่มีกำหนดการ</strong><button type="button" onClick={showNew}>+ สร้างงานในวันนี้</button></div>:null}
+    </section>
+   </div>
   </section>
+  {editor&&<JobEditor initial={editor.initial} existing={editor.existing} canWrite={writable} onDismiss={()=>setEditor(null)} onSaved={(message,date)=>{setEditor(null);chooseDay(date);setNotice(message);}}/>}
  </main>;
 }

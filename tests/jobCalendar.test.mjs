@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {blankJob,calendarDays,jobDate,jobDraft,jobInstant,jobTime,jobsOnDay,monthRange,monthShift,validateJob} from '../src/domain/jobCalendar.ts';
+test('monthly grid starts on Monday and contains leap day',()=>{
+  const cells=calendarDays('2024-02');
+  assert.equal(cells[0],'2024-01-29');
+  assert.equal(cells.at(-1),'2024-03-03');
+  assert.ok(cells.includes('2024-02-29'));
+  assert.equal(cells.length%7,0);
+  assert.equal(monthShift('2026-12',1),'2027-01');
+  assert.equal(monthRange('2026-12').until,jobInstant('2027-01-01'));
+});
+test('Bangkok date and time round trip regardless of machine timezone',()=>{
+  assert.equal(new Date(jobInstant('2026-12-17','00:00')).toISOString(),'2026-12-16T17:00:00.000Z');
+  assert.equal(jobDate(jobInstant('2026-12-17','23:59')),'2026-12-17');
+  assert.equal(jobTime(jobInstant('2026-12-17','23:59')),'23:59');
+  assert.throws(()=>jobInstant('2026-02-29'));
+});
+test('jobs crossing midnight or multiple days appear on the correct dates',()=>{
+  const draft={...blankJob('2026-12-17'),title:'  งานทดสอบ  ',startTime:'20:00',endDate:'2026-12-19',endTime:'00:00'};
+  const job=validateJob(draft);
+  assert.equal(job.title,'งานทดสอบ');
+  assert.equal(jobsOnDay([job],'2026-12-17').length,1);
+  assert.equal(jobsOnDay([job],'2026-12-18').length,1);
+  assert.equal(jobsOnDay([job],'2026-12-19').length,0);
+  assert.equal(jobDraft(job).endDate,'2026-12-19');
+});
+test('invalid intervals and oversized fields are rejected',()=>{
+  const d={...blankJob('2026-12-17'),title:'งาน'};
+  assert.throws(()=>validateJob({...d,endTime:'00:00'}));
+  assert.throws(()=>validateJob({...d,endTime:d.startTime}));
+  assert.throws(()=>validateJob({...d,endDate:'2028-01-01'}));
+  assert.throws(()=>validateJob({...d,location:'x'.repeat(201)}));
+  assert.throws(()=>validateJob({...d,title:' '}));
+  assert.throws(()=>validateJob({...d,status:'unknown'}));
+});

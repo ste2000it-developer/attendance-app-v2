@@ -1,4 +1,9 @@
 rules_version = '2';
+// companyJobs/{autoId}: title (1–150), project (0–150), location (0–200),
+// details (0–2000), startsAt/endsAt (timestamps; positive span <= 366 days),
+// status (unassigned/in_progress/completed/cancelled), immutable createdAt/createdBy,
+// updatedAt/updatedBy (server time/current authenticated user). Engineer/Dev only.
+// Existing collections retain their existing schemas and access rules.
 service cloud.firestore {
   match /databases/{database}/documents {
     function googleUser() {
@@ -356,7 +361,40 @@ service cloud.firestore {
           : assignmentEmployee(resource.data.employeeId));
       allow delete: if false;
     }
+    function canManageCompanyJobs() {
+      return googleUser() && account().active == true
+        && account().role in ['engineer','dev'] && validCode(account().code);
+    }
+    function companyJobValid(d) {
+      let fields = ['title','project','location','details','startsAt','endsAt','status',
+                    'createdAt','createdBy','updatedAt','updatedBy'];
+      return d.keys().hasAll(fields) && d.keys().hasOnly(fields)
+        && textField(d.title,1,150) && textField(d.project,0,150)
+        && textField(d.location,0,200) && textField(d.details,0,2000)
+        && d.startsAt is timestamp && d.endsAt is timestamp
+        && d.endsAt > d.startsAt
+        && d.endsAt <= d.startsAt + duration.value(366,'d')
+        && d.status in ['unassigned','in_progress','completed','cancelled']
+        && d.createdAt is timestamp && textField(d.createdBy,1,128)
+        && d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+    }
+    match /companyJobs/{id} {
+      allow read: if canManageCompanyJobs();
+      allow create: if canManageCompanyJobs() && companyJobValid(request.resource.data)
+        && request.resource.data.status == 'unassigned'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      // Scheduling corrections are allowed between active statuses; cancellation is final.
+      allow update: if canManageCompanyJobs() && companyJobValid(request.resource.data)
+        && resource.data.status != 'cancelled'
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy
+        && (request.resource.data.status != 'cancelled'
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','updatedBy']));
+      allow delete: if false;
+    }
     match /appConfig/push { allow get: if activeUser(); allow list, write: if false; }
     match /{document=**} { allow read, write: if false; }
   }
 }
+
