@@ -317,6 +317,11 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
     }
   } else {
     assert.equal(await page.locator('.hr-leave-detail-sheet').count(),0,'Desktop preserves the inline expansion');
+    assert.equal(await firstLeave.evaluate(e=>getComputedStyle(e).borderLeftWidth),'0px');
+    assert.equal(await firstLeave.evaluate(e=>getComputedStyle(e).borderBottomWidth),'1px');
+    assert.equal(await firstLeave.locator('.hr-leave-status').evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
+    assert.equal(await firstLeave.locator('.hr-leave-status').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(148, 96, 27)');
+    assert.equal(await firstLeave.locator('.hr-leave-summary').evaluate(e=>getComputedStyle(e).boxShadow),'none');
   }
   await page.getByText('เหตุผลทดลองที่ต้องอ่านได้ครบทุกอุปกรณ์',{exact:true}).waitFor();
   await page.getByRole('button',{name:'ดูเอกสารแนบ',exact:true}).click();

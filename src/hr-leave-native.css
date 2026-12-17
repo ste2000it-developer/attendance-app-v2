@@ -384,3 +384,33 @@
   .hr-page[data-hr-view="leave"] .hr-leave-detail-sheet[open],
   .hr-page[data-hr-view="leave"] .hr-leave-detail-sheet[data-closing="true"] { animation: none; }
 }
+
+/* Desktop: one continuous leave list, not a collection of outlined cards.
+   Preserve the employee color as a small identity marker and keyboard focus. */
+@media (min-width:1101px) and (hover:hover), (min-width:1101px) and (pointer:fine), (min-width:1401px) {
+  .hr-page[data-hr-view="leave"] .hr-leave-list { gap:0; }
+  .hr-page[data-hr-view="leave"] .hr-leave-columns { border-radius:7px; padding-inline:14px; background:#eef2f8; }
+  .hr-page[data-hr-view="leave"] .hr-leave-request,
+  .hr-page[data-hr-view="leave"] .hr-leave-request[data-open="true"] {
+    border:0; border-bottom:1px solid #b9c6d1; border-radius:0; background:transparent;
+  }
+  .hr-page[data-hr-view="leave"] .hr-leave-summary {
+    border:0; border-radius:0; padding:14px; min-height:72px; background:transparent;
+  }
+  .hr-page[data-hr-view="leave"] .hr-leave-summary:hover { background:#f7f8fa; }
+  .hr-page[data-hr-view="leave"] .hr-leave-summary[aria-expanded="true"] { background:#f1f5fc; }
+  .hr-page[data-hr-view="leave"] .hr-leave-summary:focus { outline:none; box-shadow:none; }
+  .hr-page[data-hr-view="leave"] .hr-leave-summary:focus-visible { outline:2px solid #8eafea; outline-offset:-2px; }
+  .hr-page[data-hr-view="leave"] .hr-leave-person { position:relative; padding-inline-start:17px; }
+  .hr-page[data-hr-view="leave"] .hr-leave-person::before {
+    content:''; position:absolute; inset-inline-start:0; top:.57em;
+    width:8px; height:8px; border-radius:50%; background:var(--person-accent,#1547b4);
+  }
+  .hr-page[data-hr-view="leave"] .hr-leave-person strong { font-weight:700; }
+  .hr-page[data-hr-view="leave"] .hr-leave-summary .hr-leave-status { color:#fff; font-weight:650; border:0; border-radius:6px; }
+  .hr-page[data-hr-view="leave"] .hr-leave-summary .hr-leave-status--pending { background:#94601b; }
+  .hr-page[data-hr-view="leave"] .hr-leave-summary .hr-leave-status--approved { background:#087746; }
+  .hr-page[data-hr-view="leave"] .hr-leave-summary .hr-leave-status--rejected { background:#ba3a34; }
+  .hr-page[data-hr-view="leave"] .hr-leave-detail { border-radius:0; background:#f7f8fa; border-top:1px solid #e1e5eb; }
+  .hr-page[data-hr-view="leave"] .hr-leave-detail-actions { border-top-color:#d4dce5; }
+}
