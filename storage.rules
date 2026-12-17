@@ -11,7 +11,7 @@ service firebase.storage {
     }
     function employeeOwner(uid) {
       return googleUser() && request.auth.uid == uid && account().active == true
-        && account().role in ['employee','dev'];
+        && account().role in ['employee','engineer','dev'];
     }
     function admin() {
       return googleUser() && account().active == true && account().role in ['admin', 'dev'];

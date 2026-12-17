@@ -19,6 +19,7 @@ type ProfilePageProps = {
   sandbox?:boolean;
   onEnterSandbox?:()=>void;
   onOpenAdmin?:()=>void;
+  onOpenEngineer?:()=>void;
   onGpsDiagnostics?:()=>void;
   onHistory: () => void;
   onLeave: () => void;
@@ -36,14 +37,14 @@ type ProfilePageProps = {
  * and the actual employee record are connected. No invented personal data.
  */
 export default function ProfilePage({
-  onBack, onHistory, onLeave, account, sandbox=false, onEnterSandbox, onGpsDiagnostics, onOpenAdmin,
+  onBack, onHistory, onLeave, account, sandbox=false, onEnterSandbox, onGpsDiagnostics, onOpenAdmin, onOpenEngineer,
   authUser, authReady, authBusy, authError, onGoogleSignIn, onGoogleSignOut,
 }: ProfilePageProps) {
   const [showSettings,setShowSettings]=useState(false);
   const [showSites,setShowSites]=useState(false);
   const pageRef=useRef<HTMLElement>(null);
   const photoInput=useRef<HTMLInputElement>(null);
-  const photo=useProfilePhoto(account&&authUser&&['employee','dev'].includes(account.role)?authUser.uid:undefined,sandbox);
+  const photo=useProfilePhoto(account&&authUser&&['employee','engineer','dev'].includes(account.role)?authUser.uid:undefined,sandbox);
   const [removePhoto,setRemovePhoto]=useState(false);
   useLayoutEffect(()=>{pageRef.current?.closest('.app-scroll')?.scrollTo({top:0,behavior:'auto'});},[showSettings]);
   const changePhoto=(event:ChangeEvent<HTMLInputElement>)=>{
@@ -177,6 +178,7 @@ export default function ProfilePage({
 
         </div>
       </section>
+      {onOpenEngineer&&!sandbox&&<section className="profile-section" aria-label="ระบบ Engineer"><div className="profile-section__heading"><div className="profile-section__title"><CalendarDays size={19}/><h2>Engineer</h2></div></div><div className="profile-shortcuts__list"><button type="button" className="profile-shortcut" onClick={onOpenEngineer}><span className="profile-shortcut__icon"><ClipboardList size={21}/></span><span className="profile-shortcut__body"><strong>เข้าหน้าจัดงาน</strong><small>ปฏิทินบริษัทและการจัดทีม</small></span><ChevronRight size={19}/></button></div></section>}
       {(sandbox||account?.role==='dev')&&showSites&&<DevSitesSheet simulation={sandbox} onDismiss={()=>setShowSites(false)}/>}
       {(sandbox||account&&authUser)&&<section className="profile-section" aria-label="การแจ้งเตือน"><div className="profile-section__heading"><div className="profile-section__title"><Bell size={19}/><h2>การแจ้งเตือน</h2></div></div><div className="profile-details"><div className="profile-details__row"><span>Push Notification</span><strong>{pushOn?(sandbox?'เปิด (ทดลอง)':'เปิดบนอุปกรณ์นี้'):'ปิด'}</strong></div><button type="button" className="profile-google-auth__button" disabled={pushBusy} onClick={()=>void changePush()}>{pushBusy&&!pushTesting?'กำลังดำเนินการ...':pushOn?'ปิดการแจ้งเตือน':'เปิดการแจ้งเตือน'}</button>{pushOn&&<button type="button" className="profile-google-auth__button" style={{marginTop:8}} disabled={pushBusy} onClick={()=>void changePush(true)}>{pushTesting?<><LoaderCircle size={17} className="dev-reset-sheet__spinner"/> กำลังทดสอบ...</>:'ทดสอบการแจ้งเตือน'}</button>}<p style={{fontSize:12,lineHeight:1.5}} role="status">{pushNote||(sandbox?'โหมดทดลอง · ไม่ส่ง Push จริง':'แจ้งเตือนตอกบัตรและงานที่ได้รับมอบหมาย · iPhone/iPad ให้เพิ่มแอปบนหน้าจอโฮมก่อน')}</p></div></section>}
       {sandbox&&<section className="profile-section profile-dev" aria-label="เครื่องมือทดลอง"><div className="profile-section__heading"><div className="profile-section__title"><Wrench size={19}/><h2>เครื่องมือทดลอง</h2></div></div><div className="profile-shortcuts__list"><button className="profile-shortcut" type="button" onClick={()=>setShowSites(true)}><span className="profile-shortcut__icon"><MapPin size={21}/></span><span className="profile-shortcut__body"><strong>จัดการจุดตอกบัตรทดลอง</strong><small>เพิ่ม แก้ไข เปิด–ปิด และลบข้อมูลจำลอง</small></span><ChevronRight size={19}/></button></div></section>}

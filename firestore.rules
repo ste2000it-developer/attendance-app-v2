@@ -18,7 +18,7 @@ service cloud.firestore {
     }
     function activeUser() {
       return googleUser() && account().active == true
-        && account().role in ['employee', 'admin', 'dev'];
+        && account().role in ['employee', 'engineer', 'admin', 'dev'];
     }
     function textField(v, min, max) {
       return v is string && v.size() >= min && v.size() <= max;
@@ -46,7 +46,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid is string
         && (request.resource.data.uid == request.auth.uid || isAdmin())
-        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.role in ['employee','dev']
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.role in ['employee','engineer','dev']
         && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.code == code;
       allow update, delete: if false;
     }
@@ -62,25 +62,31 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && profileValid(request.resource.data);
       allow update: if (
-        isAdmin() && resource.data.role in ['employee','dev']
+        isAdmin() && resource.data.role in ['employee','engineer','dev']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','code','firstName','lastName','nickname','department','position','startDate','workPattern','scheduleType'])
         && request.resource.data.active is bool
         && (!request.resource.data.keys().hasAny(['scheduleType']) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['scheduleType']))
         && profileValid(request.resource.data)
         && (request.resource.data.code == resource.data.code || codeOwnedAfter(uid, request.resource.data.code))
       ) || (
-        own(uid) && resource.data.role in ['employee','dev'] && resource.data.active == true
+        own(uid) && resource.data.role in ['employee','engineer','dev'] && resource.data.active == true
         && resource.data.get('code', '') == ''
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['code'])
         && codeOwnedAfter(uid, request.resource.data.code)
       ) || (
         // One-time migration: a signed-in active account may delete only its obsolete schedule field.
         own(uid) && resource.data.active == true
-        && resource.data.role in ['employee','admin','dev']
+        && resource.data.role in ['employee','engineer','admin','dev']
         && resource.data.keys().hasAny(['scheduleType'])
         && !request.resource.data.keys().hasAny(['scheduleType'])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['scheduleType'])
       );
+      // Only Admin/Dev may grant or revoke the non-HR Engineer role. Never change Dev/Admin roles.
+      allow update: if isAdmin()
+        && resource.data.role in ['employee','engineer']
+        && request.resource.data.role in ['employee','engineer']
+        && resource.data.diff(request.resource.data).affectedKeys().hasOnly(['role'])
+        && validCode(resource.data.code) && profileValid(resource.data);
       allow delete: if false;
     }
     match /companyHolidays/{year} {
@@ -91,15 +97,14 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['dates','source','updatedAt','names','coverageFrom','coverageTo'])
         && request.resource.data.dates is list
         && request.resource.data.dates.size() <= 366
-        && request.resource.data.source in ['google-calendar','company-announcement']
+        && request.resource.data.source == 'company-announcement'
         && (!request.resource.data.keys().hasAny(['names']) || (request.resource.data.names is map && request.resource.data.names.size() <= 366))
-        && ((!request.resource.data.keys().hasAny(['coverageFrom','coverageTo']) && request.resource.data.source == 'google-calendar')
-          || (request.resource.data.coverageFrom == year + '-01-01' && request.resource.data.coverageTo == year + '-12-31'))
+        && request.resource.data.coverageFrom == year + '-01-01' && request.resource.data.coverageTo == year + '-12-31'
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }
     function employeeOwner(uid) {
-      return own(uid) && account().role in ['employee','dev'] && account().active == true
+      return own(uid) && account().role in ['employee','engineer','dev'] && account().active == true
         && validCode(account().code);
     }
     function twoDigits(n) {
@@ -212,7 +217,7 @@ service cloud.firestore {
     // Existing GPS evidence, employee flags and exemption metadata are not editable here.
     function correctionTarget(uid) {
       let person = get(/databases/$(database)/documents/users/$(uid)).data;
-      return person.role in ['employee','dev'];
+      return person.role in ['employee','engineer','dev'];
     }
     function correctionStateValid(uid,date) {
       let path = /databases/$(database)/documents/attendanceState/$(uid);
@@ -335,7 +340,7 @@ service cloud.firestore {
     }
     function assignmentEmployee(uid) {
       let person = get(/databases/$(database)/documents/users/$(uid)).data;
-      return person.active == true && person.role in ['employee','dev'];
+      return person.active == true && person.role in ['employee','engineer','dev'];
     }
     match /assignments/{id} {
       allow read: if isAdmin() || (employeeOwner(request.auth.uid) && resource.data.employeeId == request.auth.uid);

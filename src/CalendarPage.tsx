@@ -94,7 +94,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
     setHolidayData(null);
     return onSnapshot(doc(db, 'companyHolidays', String(year)), snap => {
       const data = snap.data();
-      setHolidayData({year, dates: Array.isArray(data?.dates) ? data.dates.filter((d: unknown): d is string => typeof d === 'string') : [], status: snap.exists() ? 'วันหยุดบริษัทจาก Google Calendar' : 'ปีนี้ยังไม่ได้ซิงก์วันหยุดบริษัท'});
+      setHolidayData({year, dates: Array.isArray(data?.dates) ? data.dates.filter((d: unknown): d is string => typeof d === 'string') : [], status: snap.exists() ? 'วันหยุดตามที่บริษัทกำหนด' : 'ปีนี้ยังไม่ได้กำหนดวันหยุดบริษัท'});
     }, () => setHolidayData({year,dates:[],status:'ไม่สามารถโหลดวันหยุดบริษัทได้'}));
   }, [live, year]);
   const holidays = holidayData?.year === year ? holidayData.dates : [];
