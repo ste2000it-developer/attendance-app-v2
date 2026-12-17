@@ -10,3 +10,13 @@ export function validateEmployeeIdentity(codeInput: string, emailInput: string, 
   if (employees.some(e => e.id !== editingId && e.googleEmail.trim().toLowerCase() === email)) return { ok: false, error: 'บัญชี Google นี้ถูกกำหนดให้พนักงานคนอื่นแล้ว' };
   return { ok: true, code, email };
 }
+
+/** List ordering only: natural employee-code order, with unassigned codes last. */
+const employeeCodeOrder = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+export function sortEmployeesByCode<T extends { id: string; code: string }>(employees: readonly T[]): T[] {
+  return [...employees].sort((a, b) => {
+    const left = a.code.trim(), right = b.code.trim();
+    if (!left || !right) return Number(!left) - Number(!right) || a.id.localeCompare(b.id);
+    return employeeCodeOrder.compare(left, right) || left.localeCompare(right, 'en') || a.id.localeCompare(b.id);
+  });
+}

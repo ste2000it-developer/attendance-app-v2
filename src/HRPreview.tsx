@@ -15,7 +15,7 @@ import { exportLeaveA5 } from './exportLeaveExcel';
 import { getAuth } from 'firebase/auth';
 import { countLeaveForExport, reviewLeave, useLiveLeaves, readLeaveAttachment } from './liveLeave';
 import AdminLeavePanel, { type LeaveFilter } from './AdminLeavePanel';
-import { validateEmployeeIdentity } from './domain/employeeIdentity';
+import { sortEmployeesByCode, validateEmployeeIdentity } from './domain/employeeIdentity';
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
 import { LiveSitesPanel } from './LiveAttendanceAdmin';
 import LiveReportPanel from './LiveReportPanel';
@@ -153,7 +153,8 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
     window.scrollTo({ top: 0 });
   };
   const [demoEmployees, setEmployees] = useState<DemoEmployee[]>(() => samplePreview ? previewEmployees : []);
-  const employees=live?.employees??demoEmployees;
+  const employeeSource=live?.employees??demoEmployees;
+  const employees=useMemo(()=>sortEmployeesByCode(employeeSource),[employeeSource]);
   const [employeeBusy,setEmployeeBusy]=useState(false);
   const [employeeMissing,setEmployeeMissing]=useState<string[]>([]);
   const [shifts, setShifts] = useState<{ employeeId: string; shift: DayShift }[]>([]);
