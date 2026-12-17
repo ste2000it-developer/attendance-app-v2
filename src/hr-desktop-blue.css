@@ -78,3 +78,45 @@
 .hr-page:not([data-hr-dark=true]) .hr-leave-filters button[data-filter=pending] strong {color:#956111}
 .hr-page:not([data-hr-dark=true]) .hr-leave-filters button[data-filter=approved] strong {color:#136b46}
 .hr-page:not([data-hr-dark=true]) .hr-leave-filters button[data-filter=rejected] strong {color:#aa3e50}
+
+/* Match the actual employee home screen, not the legacy HR palette.
+   #efefef canvas, white cards, #1547b4 primary, #0b3188 clock numerals,
+   #06bb35 clock-in green, #df9d1b clock-out amber, #69aee6 finished blue.
+   Small white-text badges use accessible darker versions of these hues. */
+.hr-page:not([data-hr-dark=true]){
+  --hr-bg:#efefef;--hr-ink:#20242c;--hr-muted:#67717f;
+  --hr-accent:var(--employee-primary,#1547b4);
+  --hr-soft:var(--employee-primary-soft,#eaf0fa);
+  --hr-border:#e1e5ed;background:var(--hr-bg);
+}
+html.hr-admin-active:has(.hr-page:not([data-hr-dark=true])),
+body.hr-admin-active:has(.hr-page:not([data-hr-dark=true])),
+body.hr-admin-active:has(.hr-page:not([data-hr-dark=true])) #root{background:#efefef!important}
+.hr-page:not([data-hr-dark=true]) .hr-workspace{background:#efefef}
+.hr-page:not([data-hr-dark=true]) :is(.hr-header,.hr-sidebar,.hr-mobile-tabs,.hr-card,.daily-board,.hr-demo-banner){background:#fff}
+.hr-page:not([data-hr-dark=true]) :is(.hr-table-wrap th,.hr-leave-columns,.hr-leave-detail,.hr-day-grid>div,.hr-detail-grid>div,.company-metrics,.company-details,.hr-employee-account,.hr-employee-note,.hr-holiday-list>div,.hr-empty-state,.company-detail-toggle){background:#f7f8fa}
+.hr-page:not([data-hr-dark=true]) :is(.hr-table-wrap tbody tr:nth-child(even),.hr-report-breadcrumb button){background:#f7f8fa}
+.hr-page:not([data-hr-dark=true]) :is(.hr-table-wrap tbody tr:hover,.hr-leave-summary[aria-expanded=true]){background:var(--hr-soft)}
+.hr-page:not([data-hr-dark=true]) :is(.daily-search,.company-search,.hr-leave-search){background:#f7f8fa;border-color:#e1e5ed;color:#67717f}
+.hr-page:not([data-hr-dark=true]) :is(.hr-leave-filters button,.daily-summary button,.hr-year-months button,.hr-task-grid button,.hr-stats article){background:#fff;color:#20242c;border-color:#e1e5ed}
+.hr-page:not([data-hr-dark=true]) :is(.hr-leave-filters button[aria-pressed=true],.daily-summary button.selected){background:var(--hr-soft);color:var(--hr-accent);border-color:var(--hr-accent)}
+.hr-page:not([data-hr-dark=true]) :is(.daily-title h2,.company-overview strong,.hr-stats article strong,.daily-summary button.selected strong,.hr-leave-filters button[data-filter=all] strong){color:#0b3188}
+.hr-page:not([data-hr-dark=true]) :is(.hr-leave-action.hr-leave-approve,.hr-leave-dialog .hr-leave-action.hr-leave-approve){background:#06bb35;border-color:#06bb35;color:#0b2915}
+.hr-page:not([data-hr-dark=true]) :is(.hr-leave-action.hr-leave-approve,.hr-leave-dialog .hr-leave-action.hr-leave-approve):hover:not(:disabled){background:#04a82f;border-color:#04a82f;color:#0b2915}
+.hr-page:not([data-hr-dark=true]) :is(.hr-leave-action.hr-leave-reject-solid,.hr-leave-dialog .hr-leave-action.hr-leave-reject-solid){background:#cf2027;border-color:#cf2027;color:#fff}
+.hr-page:not([data-hr-dark=true]) .hr-leave-action.hr-leave-reject{color:#cf2027;border-color:#e5c6c8;background:#fff}
+.hr-page:not([data-hr-dark=true]) .hr-leave-filters button[data-filter=pending] strong{color:#a16a00}
+.hr-page:not([data-hr-dark=true]) .hr-leave-filters button[data-filter=approved] strong{color:#00872a}
+.hr-page:not([data-hr-dark=true]) .hr-leave-filters button[data-filter=rejected] strong{color:#cf2027}
+.hr-page .hr-nav-count,.hr-page .hr-mobile-tabs .hr-nav-count{background:#cf2027;color:#fff}
+.hr-page:not([data-hr-dark=true]) .daily-live{color:#00872a}
+.hr-page:not([data-hr-dark=true]) .daily-live i{background:#06bb35}
+.hr-page:not([data-hr-dark=true]) .hr-sites-page .dev-site-panel__pin{background:#ffebeb;color:#cf2027}
+@media(max-width:1100px),(max-width:1400px) and (hover:none) and (pointer:coarse){
+  .hr-page[data-hr-view=leave]:not([data-hr-dark=true]){--la-bg:#efefef;--la-soft:#f7f8fa;--la-card:#fff}
+  .hr-page[data-hr-view=leave]:not([data-hr-dark=true]) .hr-header{background:#fff}
+  .hr-page[data-hr-view=leave]:not([data-hr-dark=true]) .hr-leave-panel{background:transparent}
+  .hr-page[data-hr-view=leave]:not([data-hr-dark=true]) :is(.hr-leave-list,.hr-leave-filters,.hr-leave-search){background:#fff}
+  .hr-page[data-hr-view=leave]:not([data-hr-dark=true]) .hr-leave-filters button[aria-pressed=true]{background:var(--hr-soft);box-shadow:none}
+  .hr-page[data-hr-view=leave]:not([data-hr-dark=true]) .hr-leave-summary[aria-expanded=true]{background:transparent}
+}
