@@ -139,6 +139,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.goto(base+'tests/ui-harness.html?admin-leave=1');
   await check(page,'.hr-leave-panel');
   await check(page,'.hr-leave-toolbar');
+  assert.equal(await page.locator('.hr-leave-search').evaluate(e=>getComputedStyle(e).flexDirection),'row');
   assert.equal(await page.locator('.hr-leave-request').count(),2);
   assert.equal(await page.locator('.hr-leave-request [aria-expanded=true]').count(),0);
   const search=page.getByRole('searchbox',{name:'ค้นหาพนักงานหรือประเภทการลา'});

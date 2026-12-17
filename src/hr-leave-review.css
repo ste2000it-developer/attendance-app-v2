@@ -13,7 +13,7 @@
 .hr-page .hr-leave-filters button[aria-pressed="true"] { background: #eaf7f1; border: 1.5px solid #078a78; color: #075d51; }
 .hr-page .hr-leave-filters button:hover { border-color: #078a78; }
 .hr-leave-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 17px; }
-.hr-page .hr-leave-search { display: flex; flex: 1 1 240px; align-items: center; gap: 10px; min-width: 0; padding: 0 13px; border: 1px solid #ccdcd7; border-radius: 10px; background: #fff; color: #54717a; }
+.hr-page .hr-leave-search { display: flex; flex-direction: row; flex: 1 1 240px; align-items: center; gap: 10px; min-width: 0; padding: 0 13px; border: 1px solid #ccdcd7; border-radius: 10px; background: #fff; color: #54717a; }
 .hr-page .hr-leave-search:focus-within { outline: 2px solid #078a78; outline-offset: 1px; }
 .hr-leave-search > svg { flex: none; }
 .hr-page .hr-leave-search input[type="search"] { border: 0; outline: none; background: transparent; color: #172d3a; padding: 10px 0; box-shadow: none; font-weight: 500; font-size: 16px; min-width: 0; width: 100%; }
