@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowLeft, BarChart3, CalendarDays, CalendarOff, CheckCircle2, ChevronDown,
   ChevronRight, ClipboardList, Clock3, Info, LayoutDashboard,
-  Plus, RefreshCcw, Search, ShieldCheck, Users, X,
+  Plus, RefreshCcw, Search, ShieldCheck, Users, X, LogOut,
 } from 'lucide-react';
 import {
   type AttendanceRecord, type DayShift, type Employee, type LeaveRequest,
@@ -21,6 +21,7 @@ import { LiveSitesPanel } from './LiveAttendanceAdmin';
 import LiveReportPanel from './LiveReportPanel';
 import LiveWorkPanel from './LiveWorkPanel';
 import LiveHolidayPanel from './LiveHolidayPanel';
+import './hr-touch-app.css';
 
 type Tab = 'overview' | 'employees' | 'schedules' | 'holidays' | 'leave' | 'reports';
 export type DemoEmployee = Employee & { googleEmail: string };
@@ -319,17 +320,20 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
       </aside>
       <div className="hr-workspace">
         <header className="hr-header">
-          <div>
-            <span className="hr-eyebrow">Attendance / ผู้ดูแลระบบ</span>
-            <h1>{tab === 'overview' ? 'จัดการงานวันนี้' : tabNames[tab]}</h1>
-            <p>{tabDescriptions[tab]}</p>
+          <div className="hr-header__identity">
+            <span className="hr-mobile-brand" aria-hidden="true"><img src={import.meta.env.BASE_URL + 'icon.svg'} alt="" /></span>
+            <div className="hr-header__titles">
+              <span className="hr-eyebrow">Attendance / ผู้ดูแลระบบ</span>
+              <h1>{tab === 'overview' ? 'จัดการงานวันนี้' : tabNames[tab]}</h1>
+              <p>{tabDescriptions[tab]}</p>
+            </div>
           </div>
           <div className="hr-header__actions">
             <span className="hr-preview-pill"><span /> {live?'ระบบจริง':'โหมดทดลอง'}</span>
-            {live?.onBackToEmployee?<button type="button" className="hr-secondary" disabled={live.busy} onClick={live.onBackToEmployee}><ArrowLeft size={16}/> กลับหน้าตอกบัตร</button>:live?<button type="button" className="hr-secondary" disabled={live.busy} onClick={live.signOut}>ออกจากระบบ</button>:<a className="hr-header__back" href="./?employee-preview=1"><ArrowLeft size={16} /> หน้าตอกบัตร</a>}
+            {live?.onBackToEmployee?<button type="button" className="hr-secondary hr-header__exit" aria-label="กลับหน้าตอกบัตร" disabled={live.busy} onClick={live.onBackToEmployee}><ArrowLeft size={17}/><span className="hr-desktop-action">กลับหน้าตอกบัตร</span><span className="hr-mobile-action">ตอกบัตร</span></button>:live?<button type="button" className="hr-secondary hr-header__exit" disabled={live.busy} onClick={live.signOut}><LogOut className="hr-mobile-action-icon" size={17} aria-hidden="true"/>ออกจากระบบ</button>:<a className="hr-header__back hr-header__exit" href="./?employee-preview=1" aria-label="กลับหน้าตอกบัตร"><ArrowLeft size={17}/><span className="hr-desktop-action">หน้าตอกบัตร</span><span className="hr-mobile-action">ตอกบัตร</span></a>}
           </div>
         </header>
-        <div className="hr-demo-banner" role="status">
+        <div className="hr-demo-banner" role="status" data-live={!!live}>
           <Info size={19} />
           <span>{live?'ข้อมูลพนักงาน ตอกบัตร การลา และรายงานเชื่อม Firebase · รอปฏิทินบริษัทเพื่อสรุปวันหยุดครบถ้วน':'พื้นที่ทดลองเท่านั้น — ข้อมูลที่กรอกจะหายเมื่อรีเฟรช ไม่มีการบันทึกเข้าระบบบริษัท'}</span>
         </div>
@@ -340,8 +344,9 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               className={tab === key ? 'active' : ''}
               aria-current={tab === key ? 'page' : undefined}
               onClick={() => navigate(key)}>
-              <Icon size={18} strokeWidth={1.9} />{tabNames[key]}
-              {key === 'leave' && pendingCount > 0 && <b className="hr-nav-count">{pendingCount}</b>}
+              <span className="hr-mobile-tab-icon"><Icon size={23} strokeWidth={1.9} aria-hidden="true" />
+                {key === 'leave' && pendingCount > 0 && <b className="hr-nav-count">{pendingCount > 99 ? '99+' : pendingCount}</b>}
+              </span><span className="hr-mobile-tab-label">{tabNames[key]}</span>
             </button>;
           })}
         </nav>
@@ -354,7 +359,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         {tab === 'overview' && <>
           <section className="hr-today">
             <div>
-              <span className="hr-today__eyebrow">ภาพรวมระบบ</span>
+              <span className="hr-today__eyebrow">ภาพรวมระบบ</span><span className="hr-today__mobile">วันนี้</span>
               <h2>วันนี้จัดการอะไรดี?</h2>
               <p>งานสำคัญอยู่ตรงนี้ เริ่มจัดการได้ทันที ไม่ต้องไล่หาเมนู</p>
             </div>
@@ -725,7 +730,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
                   onClick={() => setShowPunchForm(true)}><Plus size={17} /> เพิ่มเวลาทดลอง</button>
               </div>
               {!selected ? <div className="hr-empty-state"><Users size={25} />
-                <strong>เลือกพนักงานก่อน</strong></div> : <div className="hr-table-wrap" role="region" aria-label="บัตรตอกเวลาประจำเดือน" tabIndex={0}>
+                <strong>เลือกพนักงานก่อน</strong></div> : <div className="hr-table-wrap hr-report-timecard hr-report-timecard--demo" role="region" aria-label="บัตรตอกเวลาประจำเดือน" tabIndex={0}>
                 <table><thead><tr><th>วันที่</th><th>เข้า</th><th>ออก</th><th>สาย (นาที)</th><th>OT</th></tr></thead>
                   <tbody>{cycleTimecard(year, month, filteredPunches).map(row => {
                   const shift = effectiveShift(row.date, selected.workPattern, holidaySet,

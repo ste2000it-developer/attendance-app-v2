@@ -145,6 +145,43 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('.leave-picker__close').click();await page.locator('.leave-picker').waitFor({state:'hidden'});
   // Admin leave management uses the real panel with synthetic requests only.
   await page.goto(base+'?hr-preview=1');
+  await page.locator('.hr-header h1').waitFor();
+  const touchNav=page.locator('.hr-mobile-tabs');
+  const isTouchLayout=viewport.width<=1100;
+  assert.equal(await touchNav.isVisible(),isTouchLayout);
+  assert.equal(await page.locator('.hr-sidebar').isVisible(),!isTouchLayout);
+  if(isTouchLayout){
+    assert.equal(await touchNav.getByRole('button').count(),6);
+    const navBox=await touchNav.boundingBox();
+    assert(navBox&&Math.abs(navBox.y+navBox.height-viewport.height)<=1,'Admin bottom nav must sit at the bottom');
+    assert.equal(await touchNav.evaluate(e=>getComputedStyle(e).position),'fixed');
+    assert.equal(await touchNav.locator('button.active').evaluate(e=>getComputedStyle(e).color),'rgb(21, 71, 180)');
+    for(const name of ['พนักงาน','ตารางงาน','วันหยุด','รายงาน','ภาพรวม']){
+      await touchNav.getByRole('button',{name,exact:true}).click();
+      assert.equal(await touchNav.getByRole('button',{name,exact:true}).getAttribute('aria-current'),'page');
+      await check(page,'.hr-content-area');
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    }
+    if(viewport.width===390||viewport.width===768){
+      // Real demo forms and timecard rows, without accessing any production data.
+      await touchNav.getByRole('button',{name:'พนักงาน',exact:true}).click();
+      await page.getByRole('button',{name:'เพิ่มพนักงาน',exact:true}).click();
+      for(const [field,value] of Object.entries({code:'QA012',googleEmail:'qa012@example.invalid',firstName:'ทดสอบ',lastName:'หน้าจอมือถือ',department:'สำนักงาน',position:'ธุรการ'})){
+        await page.locator('.hr-edit-panel input[name='+field+']').fill(value);
+      }
+      await page.locator('.hr-edit-panel button[type=submit]').click();
+      await page.getByText('QA012',{exact:true}).first().waitFor();
+      await touchNav.getByRole('button',{name:'รายงาน',exact:true}).click();
+      await page.locator('.hr-year-months button').first().click();
+      await page.locator('.hr-report-timecard tbody tr').first().waitFor();
+      if(viewport.width<=700)assert.equal(await page.locator('.hr-report-timecard tbody tr').first().evaluate(e=>getComputedStyle(e).display),'grid');
+      assert(await page.locator('.hr-report-timecard').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Timecard must fit the touch layout');
+      await touchNav.getByRole('button',{name:'ภาพรวม',exact:true}).click();
+    }
+    await page.evaluate(()=>{window.scrollTo(0,document.documentElement.scrollHeight);});
+    await page.waitForFunction(()=>document.querySelector('.hr-footer').getBoundingClientRect().bottom<=document.querySelector('.hr-mobile-tabs').getBoundingClientRect().top+1);
+    assert(await page.locator('.hr-mobile-tabs button').evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().height>=44&&b.scrollWidth<=b.clientWidth+1)),'Touch tabs must fit and stay tappable');
+  }
   await page.locator('nav:visible').getByRole('button',{name:'การลา',exact:true}).click();
   await check(page,'.hr-leave-panel');
   assert.equal(await page.locator('.hr-leave-empty strong').innerText(),'ไม่มีใบลารออนุมัติ');
@@ -320,3 +357,25 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   console.log('PASS '+engine+' '+viewport.width+'x'+viewport.height);
  }}finally{await browser.close();}
 }
+
+ // Additional iPad portrait/landscape sizes. Touch emulation enables the app
+ // navigation at the large iPad size without changing desktop navigation.
+ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
+   const browser=await launcher.launch({headless:true});
+   try{for(const viewport of [{width:1024,height:1366},{width:1366,height:1024}]){
+     const context=await browser.newContext({viewport,hasTouch:true,isMobile:true,reducedMotion:'reduce',locale:'th-TH'});
+     await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+     const page=await context.newPage();
+     await page.goto(base+'?hr-preview=1');
+     const nav=page.locator('.hr-mobile-tabs');
+     await nav.waitFor({state:'visible'});
+     assert.equal(await page.locator('.hr-sidebar').isVisible(),false);
+     const bounds=await nav.boundingBox();
+     assert(bounds&&Math.abs(bounds.y+bounds.height-viewport.height)<=1);
+     await nav.getByRole('button',{name:'การลา',exact:true}).click();
+     await check(page,'.hr-leave-panel');
+     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+     await context.close();
+     console.log('PASS iPad admin app '+engine+' '+viewport.width+'x'+viewport.height);
+   }}finally{await browser.close();}
+ }

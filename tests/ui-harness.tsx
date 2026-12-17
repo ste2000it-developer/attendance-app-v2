@@ -15,6 +15,7 @@ import '../src/hr-redesign.css';
 import {AttendanceSelect,AttendanceDate} from '../src/AttendanceControls';
 import '../src/live-access.css';
 import '../src/styles.css';
+import '../src/hr-touch-app.css';
 const noop=()=>{};
 const roleParam=new URLSearchParams(location.search).get('role');
 const role={role:roleParam==='employee'?'employee' as const:'dev' as const,active:roleParam!=='inactive-dev',code:'QA',firstName:'ทดสอบ',lastName:'ระบบ'};

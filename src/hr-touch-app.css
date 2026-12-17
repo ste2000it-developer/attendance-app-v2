@@ -1,0 +1,326 @@
+/* Touch-size admin workspace. Employee styles and wide desktop layout are
+   intentionally unchanged. Reuse the employee app's blue, neutrals and icon rhythm. */
+.hr-page :is(.hr-mobile-brand,.hr-mobile-action,.hr-mobile-action-icon,.hr-today__mobile) { display: none; }
+
+@media (max-width: 1100px), (max-width: 1400px) and (hover: none) and (pointer: coarse) {
+  .hr-page {
+    --hr-accent: var(--employee-primary, #1547b4);
+    --hr-accent-dark: #123a94;
+    --hr-soft: var(--employee-primary-soft, #eaf0fa);
+    --hr-bg: #f1f2f5;
+    --hr-ink: #20242c;
+    --hr-muted: #67717f;
+    --hr-border: #e2e6ed;
+    --hr-gutter: 18px;
+    --hr-bottom-bar: 69px;
+    display: block;
+    min-height: 100dvh;
+    background: var(--hr-bg);
+    color: var(--hr-ink);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  html.hr-admin-active { scroll-padding-top: calc(80px + env(safe-area-inset-top,0px)); scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom,0px)); }
+  .hr-page .hr-sidebar { display: none; }
+  .hr-page .hr-workspace { min-height: 100dvh; }
+  /* Keep the header and bottom tabs present while the content scrolls.
+     Safe-area padding protects the clock, camera cutout and home indicator. */
+  .hr-page .hr-header {
+    position: sticky; top: 0; z-index: 24;
+    display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between;
+    gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) max(var(--hr-gutter), env(safe-area-inset-right, 0px)) 10px max(var(--hr-gutter), env(safe-area-inset-left, 0px));
+    background: #fff; border-bottom: 1px solid var(--hr-border);
+  }
+  .hr-page .hr-header__identity { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+  .hr-page .hr-header__titles { min-width: 0; }
+  .hr-page .hr-mobile-brand {
+    display: grid; place-items: center; width: 39px; height: 39px; flex: none;
+    background: var(--hr-soft); border-radius: 12px; overflow: hidden;
+  }
+  .hr-page .hr-mobile-brand img { width: 100%; height: 100%; display: block; object-fit: contain; }
+  .hr-page .hr-header .hr-eyebrow { color: var(--hr-muted); font-size: 11px; font-weight: 600; line-height: 1.35; margin: 0 0 2px; letter-spacing: 0; }
+  .hr-page .hr-header h1 { color: var(--hr-ink); font-size: 22px; font-weight: 750; line-height: 1.25; margin: 0; letter-spacing: -.02em; }
+  .hr-page .hr-header p, .hr-page .hr-preview-pill, .hr-page .hr-desktop-action { display: none; }
+  .hr-page .hr-header__actions { flex: none; gap: 0; padding: 0; }
+  .hr-page .hr-header__exit {
+    display: inline-flex; justify-content: center; align-items: center; gap: 5px;
+    min-height: 44px; padding: 8px 10px; border: 1px solid var(--hr-border);
+    border-radius: 11px; color: var(--hr-accent); background: #fff;
+    text-decoration: none; font-size: 13px; font-weight: 650; white-space: nowrap;
+  }
+  .hr-page .hr-header__exit:hover { background: var(--hr-soft); border-color: #b4c8ef; }
+  .hr-page :is(.hr-mobile-action,.hr-mobile-action-icon,.hr-today__mobile) { display: inline-block; }
+
+  .hr-page .hr-mobile-tabs {
+    position: fixed; inset: auto 0 0; z-index: 25;
+    display: grid; grid-template-columns: repeat(6,minmax(0,1fr));
+    align-items: stretch; gap: 3px;
+    min-height: calc(var(--hr-bottom-bar) + env(safe-area-inset-bottom, 0px));
+    padding: 5px max(8px, env(safe-area-inset-right,0px), calc((100vw - 850px)/2)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px, env(safe-area-inset-left,0px), calc((100vw - 850px)/2));
+    background: #fff; border: 0; border-top: 1px solid var(--hr-border);
+    box-shadow: 0 -3px 15px #20242c08; overflow: visible;
+  }
+  .hr-page .hr-mobile-tabs button {
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    gap: 3px; min-width: 0; min-height: 56px; padding: 5px 1px;
+    border: 0; border-radius: 10px; background: transparent;
+    color: var(--hr-muted); font-size: 12px; font-weight: 500; line-height: 1.25;
+  }
+  .hr-page .hr-mobile-tabs button svg { width: 23px; height: 23px; flex: none; }
+  .hr-page .hr-mobile-tabs button.active {
+    border: 0; background: var(--hr-soft); color: var(--hr-accent); font-weight: 750;
+  }
+  .hr-page .hr-mobile-tabs button:not(:disabled):active { background: #e1e9f8; transform: scale(.96); }
+  .hr-mobile-tab-icon { display: grid; place-items: center; position: relative; width: 28px; height: 27px; }
+  .hr-mobile-tab-label { white-space: nowrap; }
+  .hr-page .hr-mobile-tabs .hr-nav-count {
+    position: absolute; top: -5px; right: -12px;
+    min-width: 17px; height: 17px; padding: 0 3px; border: 1.5px solid #fff;
+    background: #ba3a34; color: #fff; font-size: 10px; line-height: 1; font-weight: 750;
+  }
+
+  /* Full-width app canvas; content stays comfortably bounded on large tablets. */
+  .hr-page .hr-demo-banner {
+    width: calc(100% - var(--hr-gutter)*2);
+    max-width: 1040px; margin: 12px auto 0;
+    padding: 9px 12px; border-radius: 12px; gap: 8px;
+    font-size: 12px; line-height: 1.5; font-weight: 500;
+  }
+  .hr-page .hr-demo-banner[data-live="true"] { background: #fff; border-color: var(--hr-border); color: var(--hr-muted); }
+  .hr-page .hr-demo-banner[data-live="true"] > svg { color: var(--hr-accent); }
+  .hr-page .hr-content-area {
+    max-width: calc(1040px + var(--hr-gutter)*2); width: 100%;
+    padding: 14px max(var(--hr-gutter), env(safe-area-inset-right,0px)) calc(var(--hr-bottom-bar) + env(safe-area-inset-bottom,0px) + 12px) max(var(--hr-gutter), env(safe-area-inset-left,0px));
+  }
+  .hr-page .hr-content { gap: 14px; }
+  .hr-page .hr-footer { padding: 18px 4px 8px; color: var(--hr-muted); font-size: 12px; line-height: 1.45; }
+  .hr-page .hr-footer svg { flex: none; }
+  .hr-page .hr-card { background: #fff; padding: 18px; border: 1px solid var(--hr-border); border-radius: 17px; box-shadow: none; }
+  .hr-page .hr-card h3, .hr-page .hr-section-head h3 { color: var(--hr-ink); font-size: 19px; font-weight: 750; line-height: 1.45; }
+  .hr-page .hr-card p, .hr-page .hr-section-head p { color: var(--hr-muted); font-size: 13px; line-height: 1.6; }
+  .hr-page .hr-card-heading { margin-bottom: 14px; gap: 10px; }
+  .hr-page .hr-card-heading--actions > :is(.hr-primary,.hr-secondary) { flex: 0 0 auto; }
+  .hr-page .hr-section-head { margin-bottom: 9px; }
+  .hr-page .hr-section-head--overview { margin: 2px 0 -5px; }
+  .hr-page .hr-section-head--overview p, .hr-page .hr-task-board .hr-section-head p { display: none; }
+
+  /* Use the employee app's flat blue/white cards rather than a web hero. */
+  .hr-page .hr-today {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border: 0; background: var(--hr-soft); border-radius: 15px;
+    padding: 13px 16px; color: var(--hr-accent);
+  }
+  .hr-page .hr-today__mobile { font-size: 17px; font-weight: 750; }
+  .hr-page .hr-today :is(.hr-today__eyebrow,h2,p) { display: none; }
+  .hr-page .hr-today__date { color: var(--hr-accent); background: transparent; border: 0; padding: 0; margin: 0; font-size: 14px; font-weight: 650; gap: 7px; }
+  .hr-page .hr-task-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+  .hr-page .hr-task-grid button {
+    gap: 10px; min-width: 0; min-height: 82px; background: #fff; border: 1px solid var(--hr-border);
+    padding: 13px; border-radius: 15px; color: var(--hr-ink);
+  }
+  .hr-page .hr-task-grid button:hover { background: #f8faff; border-color: #b4c8ef; }
+  .hr-page .hr-task-grid strong { color: var(--hr-ink); font-size: 16px; font-weight: 700; }
+  .hr-page .hr-task-grid small { color: var(--hr-muted); font-size: 12px; font-weight: 500; line-height: 1.45; }
+  .hr-page .hr-task-icon { background: var(--hr-soft); color: var(--hr-accent); width: 44px; height: 44px; border-radius: 12px; }
+  .hr-page .hr-task-icon--warm { background: #fff0d8; color: #9c6319; }
+  .hr-page .hr-task-grid button > svg { color: #8490a5; }
+  .hr-page .hr-stats { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }
+  .hr-page .hr-stats article {
+    background: #fff; border: 1px solid var(--hr-border); border-radius: 14px;
+    padding: 13px; gap: 6px; box-shadow: none;
+  }
+  .hr-page .hr-stats article svg { width: 34px; height: 34px; padding: 7px; border-radius: 10px; background: var(--hr-soft); color: var(--hr-accent); }
+  .hr-page .hr-stats article strong { color: var(--hr-ink); font-size: 23px; font-weight: 750; line-height: 1.2; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+  .hr-page .hr-stats article > span { color: var(--hr-muted); font-size: 12px; font-weight: 550; line-height: 1.35; }
+  .hr-page .hr-report-summary .hr-stats { grid-template-columns: repeat(auto-fit,minmax(min(135px,100%),1fr)); margin: 10px 0; }
+  .hr-page .hr-system-details { padding: 0 15px; }
+  .hr-page .hr-system-details summary { color: var(--hr-muted); }
+  .hr-page .hr-message { border-color: #b4c8ef; background: var(--hr-soft); color: #21417c; }
+
+  /* All standard fields and non-destructive actions share the employee palette.
+     Leave approval/rejection and other semantic status colors stay distinct. */
+  .hr-page button:focus-visible, .hr-page a:focus-visible, .hr-page input:focus-visible,
+  .hr-page select:focus-visible, .hr-page summary:focus-visible, .hr-page textarea:focus-visible {
+    outline-color: #91b0ef;
+  }
+  .hr-page .hr-primary {
+    color: #fff; background: var(--hr-accent); border-color: var(--hr-accent); border-radius: 12px;
+    font-weight: 650; min-height: 46px;
+  }
+  .hr-page .hr-primary:hover:not(:disabled) { background: var(--hr-accent-dark); border-color: var(--hr-accent-dark); }
+  .hr-page .hr-secondary:not(.hr-header__exit) {
+    color: var(--hr-accent); background: #fff; border-color: #d5deee; border-radius: 12px;
+    font-weight: 650; min-height: 46px;
+  }
+  .hr-page .hr-secondary:hover:not(:disabled) { background: var(--hr-soft); border-color: #b4c8ef; }
+  .hr-page .hr-text-button:not(.hr-text-button--approve):not(.hr-text-button--reject), .hr-page .hr-icon-button {
+    color: var(--hr-accent); background: var(--hr-soft); border-color: #d9e2f5; border-radius: 10px; font-weight: 650;
+  }
+  .hr-page .hr-text-button:not(.hr-text-button--approve):not(.hr-text-button--reject) { min-height: 44px; }
+  .hr-page .hr-date-link { color: var(--hr-accent); min-height: 44px; font-size: 14px; }
+  .hr-page .hr-card label { color: #343c48; font-size: 14px; font-weight: 650; }
+  .hr-page .hr-card input:not([type="checkbox"]):not([type="radio"]), .hr-page .hr-card select,
+  .hr-page .hr-card textarea {
+    border-color: #d5dce6; border-radius: 11px; color: var(--hr-ink); font-size: 16px; font-weight: 500;
+  }
+  .hr-page .hr-card textarea { width: 100%; min-width: 0; padding: 12px; border: 1px solid #d5dce6; font-family: inherit; resize: vertical; background: #fff; }
+  .hr-page .hr-card input::placeholder { color: #78818f; }
+  .hr-page .hr-edit-panel { border-top: 1px solid var(--hr-border); }
+  .hr-page .hr-list-search { margin-bottom: 12px; }
+  .hr-page .hr-list-search > svg { color: var(--hr-muted); }
+  .hr-page .hr-empty-state { background: #f7f8fa; border-color: var(--hr-border); padding: 24px 13px; border-radius: 13px; }
+  .hr-page .hr-empty-state > svg { color: var(--hr-accent); }
+  .hr-page .hr-empty-state strong { color: var(--hr-ink); font-size: 16px; font-weight: 650; }
+  .hr-page .hr-employee-account, .hr-page .hr-employee-note, .hr-page :is(.hr-detail-grid,.hr-day-grid) > div {
+    background: #f7f8fa; border-color: var(--hr-border); color: var(--hr-muted);
+  }
+  .hr-page .hr-employee-account > svg, .hr-page .hr-employee-note > svg { color: var(--hr-accent); }
+  .hr-page .hr-table-wrap { border-color: var(--hr-border); }
+  .hr-page .hr-table-wrap th { background: #eef2f8; color: #46536b; }
+  .hr-page .hr-table-wrap :is(th,td) { border-color: var(--hr-border); }
+  .hr-page .hr-table-wrap tbody tr:nth-child(even) { background: #f8f9fb; }
+  .hr-page .hr-table-wrap tbody tr:hover { background: #f1f5fc; }
+  .hr-page .hr-table-main, .hr-page :is(.hr-detail-grid,.hr-day-grid) strong { color: var(--hr-ink); }
+  .hr-page .hr-holiday-list > div { background: #f8f9fb; border-color: var(--hr-border); }
+  .hr-page .hr-holiday-list > div > span > svg { color: var(--hr-accent); }
+  .hr-page .hr-holiday-list > div > span { flex: none; color: var(--hr-ink); font-weight: 650; }
+  .hr-page .hr-holiday-list > div > strong { text-align: right; overflow-wrap: anywhere; font-weight: 650; }
+  .hr-page .hr-report-breadcrumb { border-color: var(--hr-border); }
+  .hr-page .hr-report-breadcrumb button { background: #f3f5f9; color: var(--hr-accent); min-height: 44px; }
+  .hr-page .hr-report-breadcrumb button[aria-current="step"] { background: var(--hr-soft); color: var(--hr-accent); }
+  .hr-page .hr-year-months { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin-top: 12px; }
+  .hr-page .hr-year-months button { border-color: var(--hr-border); color: var(--hr-accent); min-height: 80px; }
+  .hr-page .hr-year-months button:hover { background: var(--hr-soft); border-color: #b4c8ef; }
+  .hr-page .hr-year-months strong { color: var(--hr-ink); font-weight: 700; }
+  .hr-page .hr-year-months small { color: var(--hr-muted); }
+
+  .hr-page .hr-leave-panel { padding: 16px; }
+  .hr-page .hr-leave-heading { margin-bottom: 12px; }
+  .hr-page .hr-leave-filters { gap: 7px; margin-bottom: 12px; }
+  .hr-page .hr-leave-filters button {
+    border-color: var(--hr-border); border-radius: 11px; min-height: 68px; padding: 10px;
+    color: var(--hr-ink); font-weight: 600;
+  }
+  .hr-page .hr-leave-filters button strong { font-weight: 750; }
+  .hr-page .hr-leave-filters button[aria-pressed="true"] { background: var(--hr-soft); border-color: #9db5e8; color: var(--hr-accent); }
+  .hr-page .hr-leave-filters button:hover { border-color: #9db5e8; }
+  .hr-page .hr-leave-search { border-color: #d5dce6; border-radius: 11px; color: var(--hr-muted); }
+  .hr-page .hr-card .hr-leave-search input[type="search"] { border: 0; padding: 10px 0; background: transparent; }
+  .hr-page .hr-leave-search:focus-within { outline-color: var(--hr-accent); }
+  .hr-page .hr-leave-request { border-color: var(--hr-border); border-left-color: var(--person-accent); border-radius: 12px; }
+  .hr-page .hr-leave-request[data-open="true"] { border-color: #b4c8ef; border-left-color: var(--person-accent); }
+  .hr-page .hr-leave-summary { color: var(--hr-ink); }
+  .hr-page .hr-leave-summary:hover { background: #f7f9fd; }
+  .hr-page .hr-leave-person strong { font-weight: 750; }
+  .hr-page .hr-leave-detail { background: #f7f8fa; border-color: var(--hr-border); border-radius: 0 0 11px 8px; }
+  .hr-page .hr-leave-columns { background: #eef2f8; color: #46536b; }
+  .hr-page .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid) { border-color: #d5deee; background: #fff; color: var(--hr-accent); }
+  .hr-page .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid):hover { background: var(--hr-soft); }
+  .hr-page .hr-leave-dialog { border-color: var(--hr-border); }
+  .hr-page .hr-leave-confirm-summary { background: #f3f5f9; border-color: var(--hr-border); }
+  /* AttendanceDate/Select already use native modal sheets. Palette only. */
+  body.hr-admin-active .attendance-picker-sheet button:is([aria-pressed=true],.is-selected,[aria-expanded=true]) { background: #eaf0fa; color: var(--employee-primary); border-color: #b4c8ef; }
+}
+
+@media (max-width: 780px) {
+  .hr-page { --hr-gutter: 14px; }
+  .hr-page .hr-task-grid { grid-template-columns: 1fr; gap: 7px; }
+  .hr-page .hr-task-grid button { min-height: 67px; padding: 10px 13px; }
+  .hr-page .hr-card { padding: 15px; }
+  .hr-page .hr-leave-panel { padding: 13px; }
+  .hr-page .hr-year-months { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .hr-page .hr-report-summary .hr-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .hr-page .hr-stats article strong { overflow-wrap: anywhere; }
+  .hr-page .hr-employee-table tr { border-color: var(--hr-border); border-radius: 12px; }
+  .hr-page .hr-employee-table td:first-child { border-color: var(--hr-border)!important; }
+  .hr-page .hr-holiday-list > div { min-height: 56px; padding: 10px; gap: 8px; }
+}
+@media (max-width: 540px) {
+  .hr-page { --hr-gutter: 12px; --hr-bottom-bar: 67px; }
+  .hr-page .hr-header { gap: 6px; }
+  .hr-page .hr-header__identity { gap: 7px; }
+  .hr-page .hr-mobile-brand { width: 34px; height: 34px; border-radius: 10px; }
+  .hr-page .hr-header .hr-eyebrow { font-size: 10px; }
+  .hr-page .hr-header h1 { font-size: 19px; }
+  .hr-page .hr-header__exit { padding: 7px 8px; font-size: 12px; }
+  .hr-page .hr-mobile-tabs { gap: 1px; padding-inline: max(3px,env(safe-area-inset-left,0px)) max(3px,env(safe-area-inset-right,0px)); }
+  .hr-page .hr-mobile-tabs button { font-size: 11px; gap: 2px; min-height: 54px; }
+  .hr-page .hr-mobile-tabs button svg { width: 22px; height: 22px; }
+  .hr-page .hr-content { gap: 12px; }
+  .hr-page .hr-card { padding: 13px; border-radius: 15px; }
+  .hr-page .hr-card h3, .hr-page .hr-section-head h3 { font-size: 17px; }
+  .hr-page .hr-task-grid strong { font-size: 15px; }
+  .hr-page .hr-task-grid small { font-size: 12px; }
+  .hr-page .hr-stats { gap: 7px; }
+  .hr-page .hr-stats article { padding: 11px 9px; }
+  .hr-page .hr-stats article strong { font-size: 22px; }
+  .hr-page .hr-stats article > span { font-size: 11px; }
+  .hr-page .hr-year-months { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .hr-page .hr-year-months strong { font-size: 14px; }
+  .hr-page .hr-leave-panel { padding: 11px; }
+  .hr-page .hr-leave-filters { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+  .hr-page .hr-leave-filters button { min-height: 64px; padding: 8px 5px; align-items: center; text-align: center; justify-content: center; gap: 3px; }
+  .hr-page .hr-leave-filters button strong { font-size: 21px; }
+  .hr-page .hr-leave-filters button span { font-size: 11px; }
+  .hr-page .hr-leave-toolbar { margin-bottom: 11px; }
+  .hr-page .hr-leave-result { font-size: 12px; }
+  .hr-page .hr-leave-summary { padding: 11px 9px; row-gap: 6px; }
+  .hr-page .hr-leave-detail { padding: 11px; }
+  .hr-page .hr-leave-dialog { border-radius: 22px 22px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom,0px)); }
+
+}
+@media (max-width: 700px) {
+  /* On phones, records read like app list cards instead of a wide spreadsheet.
+     The original table/row/cell content and all existing actions are retained. */
+  .hr-page :is(.hr-report-timecard,.hr-assignment-table) { border: 0; overflow: visible; border-radius: 0; margin-top: 12px; }
+  .hr-page :is(.hr-report-timecard,.hr-assignment-table) :is(table,tbody) { display: block; width: 100%; min-width: 0; }
+  .hr-page :is(.hr-report-timecard,.hr-assignment-table) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .hr-page :is(.hr-report-timecard,.hr-assignment-table) tr {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0;
+    border: 1px solid var(--hr-border); border-radius: 12px; margin-bottom: 8px;
+    padding: 9px; background: #fff;
+  }
+  .hr-page :is(.hr-report-timecard,.hr-assignment-table) tbody tr:nth-child(even) { background: #f8f9fb; }
+  .hr-page :is(.hr-report-timecard,.hr-assignment-table) td {
+    min-width: 0; min-height: 38px; padding: 7px 8px; border: 0;
+    white-space: normal; overflow-wrap: anywhere; font-size: 14px;
+  }
+  .hr-page :is(.hr-report-timecard,.hr-assignment-table) td:first-child {
+    grid-column: 1/-1; border-bottom: 1px solid var(--hr-border);
+    min-height: 44px; font-weight: 700; padding: 0 8px 3px;
+  }
+  .hr-page .hr-report-timecard--live td:nth-child(2) { grid-column: 1/-1; border-bottom: 1px solid var(--hr-border); }
+  .hr-page :is(.hr-report-timecard,.hr-assignment-table) td::before {
+    display: block; font-size: 11px; font-weight: 550; color: var(--hr-muted); line-height: 1.35; margin-bottom: 3px;
+  }
+  .hr-page .hr-report-timecard--live td:nth-child(2)::before { content: 'สถานะ'; }
+  .hr-page .hr-report-timecard--live td:nth-child(3)::before, .hr-page .hr-report-timecard--demo td:nth-child(2)::before { content: 'เข้า'; }
+  .hr-page .hr-report-timecard--live td:nth-child(4)::before, .hr-page .hr-report-timecard--demo td:nth-child(3)::before { content: 'ออก'; }
+  .hr-page .hr-report-timecard--live td:nth-child(5)::before, .hr-page .hr-report-timecard--demo td:nth-child(4)::before { content: 'สาย (นาที)'; }
+  .hr-page .hr-report-timecard--live td:nth-child(6)::before, .hr-page .hr-report-timecard--demo td:nth-child(5)::before { content: 'OT'; }
+  .hr-page .hr-assignment-table td:nth-child(2) { grid-column: 1/-1; }
+  .hr-page .hr-assignment-table td:nth-child(2)::before { content: 'งาน'; }
+  .hr-page .hr-assignment-table td:nth-child(3)::before { content: 'สถานะ'; }
+  .hr-page .hr-assignment-table td:nth-child(4) { grid-column: 1/-1; display: flex; gap: 7px; flex-wrap: wrap; border-top: 1px solid var(--hr-border); }
+  .hr-page .hr-assignment-table td:nth-child(4):empty { display: none; }
+  .hr-page .hr-report-timecard .hr-excuse input { min-width: 0; }
+}
+@media (min-width: 600px) and (max-width: 780px) {
+  .hr-page .hr-task-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .hr-page .hr-task-grid button { display: grid; grid-template-columns: minmax(0,1fr) 16px; row-gap: 8px; min-height: 114px; align-items: start; }
+  .hr-page .hr-task-icon { grid-column: 1/-1; }
+  .hr-page .hr-task-grid button > svg { align-self: center; }
+}
+@media (max-width: 359px) {
+  .hr-page { --hr-gutter: 10px; }
+  .hr-page .hr-mobile-brand { width: 31px; height: 31px; }
+  .hr-page .hr-header h1 { font-size: 18px; }
+  .hr-page .hr-header__exit { padding-inline: 6px; font-size: 11px; }
+  .hr-page .hr-mobile-tabs button { font-size: 10px; }
+  .hr-page .hr-leave-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .hr-page .hr-leave-filters button { flex-direction: row; min-height: 44px; gap: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hr-page .hr-mobile-tabs button { transition: none; }
+}
