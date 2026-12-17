@@ -1,7 +1,7 @@
 /* Match desktop admin to the employee app's blue palette, preserving status colors and the touch layout. */
 @media (min-width:1101px) and (hover:hover), (min-width:1101px) and (pointer:fine), (min-width:1401px) {
  body.hr-admin-active,body.hr-admin-active #root{background:#fff!important}
- .hr-page{--hr-accent:#1547b4;--hr-accent-dark:#123a94;--hr-soft:#eaf0fa;--hr-ink:#20242c;--hr-muted:#4e5e6d;--hr-bg:#fff;--hr-border:#e1e5eb}
+ .hr-page{--hr-accent:var(--employee-primary,#1547b4);--hr-accent-dark:#123a94;--hr-soft:var(--employee-primary-soft,#eaf0fa);--hr-ink:#20242c;--hr-muted:#4e5e6d;--hr-bg:#fff;--hr-border:#e1e5eb}
  .hr-page :is(.hr-sidebar,.hr-header,.hr-brand,.hr-card,.hr-task-grid button,.hr-stats article,.hr-year-months button,.hr-report-breadcrumb,.hr-detail-grid>div,.hr-day-grid>div,.hr-employee-account,.hr-employee-note,.hr-holiday-list>div,.hr-table-wrap){border-color:var(--hr-border)}
  .hr-page :is(.hr-brand__icon,.hr-primary){background:var(--hr-accent);border-color:var(--hr-accent);color:#fff;box-shadow:none}
  .hr-page .hr-primary:hover:not(:disabled){background:var(--hr-accent-dark);border-color:var(--hr-accent-dark)}
@@ -44,3 +44,37 @@
 @media(max-width:600px){.hr-page .hr-sites-page .dev-site-actions{flex-basis:100%;justify-content:flex-end}.hr-page .hr-sites-page .hr-card-heading--actions{flex-wrap:wrap}}
 
 .hr-page .hr-sites-page .hr-employee-account{border-color:#e1e5eb;border-bottom-color:#b9c6d1}
+
+/* Shared employee-app palette, for admin only. Keep layout, divider weights
+   and dark leave surfaces unchanged. No new independent accent colors. */
+.hr-page:not([data-hr-dark=true]) {
+  --hr-accent:var(--employee-primary,#1547b4);
+  --hr-soft:var(--employee-primary-soft,#eaf0fa);
+  --hr-ink:#20242c;
+  --hr-muted:#67717f;
+  --hr-border:#e1e5ed;
+}
+.hr-page:not([data-hr-dark=true]) :is(.hr-header h1,.hr-brand strong,.hr-card h3,.hr-section-head h3,.hr-table-main,.hr-day-grid strong,.hr-detail-grid strong,.hr-leave-person strong,.hr-leave-kind,.company-name strong) {color:var(--hr-ink)}
+.hr-page:not([data-hr-dark=true]) :is(.hr-brand small,.hr-header p,.hr-sidebar__label,.hr-footer,.hr-card label,.hr-table-wrap td small,.hr-leave-period small,.hr-leave-person small,.hr-leave-kind small,.company-name small,.company-metrics span,.company-details span,.hr-leave-result) {color:var(--hr-muted)}
+.hr-page:not([data-hr-dark=true]) .hr-primary {background:var(--hr-accent);border-color:var(--hr-accent);color:#fff}
+.hr-page:not([data-hr-dark=true]) .hr-primary:hover:not(:disabled) {background:var(--hr-accent-dark,#123a94);border-color:var(--hr-accent-dark,#123a94)}
+.hr-page:not([data-hr-dark=true]) :is(.hr-secondary,.hr-icon-button,.hr-header__back,.hr-back,.hr-date-link,.company-open,.daily-more) {color:var(--hr-accent)}
+.hr-page:not([data-hr-dark=true]) :is(.hr-secondary,.hr-icon-button):hover:not(:disabled) {background:var(--hr-soft);border-color:#b4c8ef}
+.hr-page:not([data-hr-dark=true]) :is(.hr-tabs button.active,.hr-tabs button.active svg,.hr-mobile-tabs button.active) {color:var(--hr-accent)}
+.hr-page:not([data-hr-dark=true]) :is(.hr-task-icon:not(.hr-task-icon--warm),.hr-stats article svg,.hr-sites-page .dev-site-panel__pin,.hr-empty-state>svg,.daily-avatar) {background:var(--hr-soft);color:var(--hr-accent)}
+.hr-page:not([data-hr-dark=true]) :is(.hr-report-breadcrumb button[aria-current=step],.hr-filter-tabs button.active,.hr-radius-presets button.selected,.hr-place-search__result.is-selected,.hr-report-scope button[aria-pressed=true]) {background:var(--hr-soft);color:var(--hr-accent);border-color:#b4c8ef}
+.hr-page:not([data-hr-dark=true]) :is(.hr-maplibre-map .maplibregl-ctrl-attrib a,.hr-place-search__result>svg:first-child,.hr-place-search__check,.hr-place-search__credit a,.hr-flow-header>div>span,.hr-holiday-list>div>span>svg) {color:var(--hr-accent)}
+.hr-page:not([data-hr-dark=true]) :is(.hr-card input:not([type=checkbox]),.hr-card select,.hr-card textarea,.attendance-picker-trigger):focus-visible {outline-color:var(--hr-accent)}
+.hr-page:not([data-hr-dark=true]) :is(.hr-card input:not([type=checkbox]),.hr-card select,.hr-card textarea):focus {border-color:var(--hr-accent)}
+.hr-page :is(input[type=checkbox],input[type=radio]) {accent-color:var(--employee-primary,#1547b4)}
+.hr-page:not([data-hr-dark=true]) .hr-card :is(.hr-status-info:not(.hr-status-info--retry):not(.hr-status-info--outside),.hr-message) {background:var(--hr-soft);border-color:#b4c8ef;color:var(--hr-accent)}
+.hr-page:not([data-hr-dark=true]) .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid) {color:var(--hr-accent)}
+/* The same semantic hues as employee leave status labels, with sufficient
+   contrast for white lettering on the admin's solid tags. */
+.hr-page .hr-leave-action.hr-leave-approve,.hr-page .hr-leave-dialog .hr-leave-action.hr-leave-approve {background:#136b46;border-color:#136b46;color:#fff}
+.hr-page .hr-leave-action.hr-leave-reject-solid {background:#aa3e50;border-color:#aa3e50;color:#fff}
+.hr-page:not([data-hr-dark=true]) .hr-leave-action.hr-leave-reject {color:#aa3e50;border-color:#e5babc}
+.hr-page .hr-nav-count,.hr-page .hr-mobile-tabs .hr-nav-count {background:#aa3e50;color:#fff}
+.hr-page:not([data-hr-dark=true]) .hr-leave-filters button[data-filter=pending] strong {color:#956111}
+.hr-page:not([data-hr-dark=true]) .hr-leave-filters button[data-filter=approved] strong {color:#136b46}
+.hr-page:not([data-hr-dark=true]) .hr-leave-filters button[data-filter=rejected] strong {color:#aa3e50}

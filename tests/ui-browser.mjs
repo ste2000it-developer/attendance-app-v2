@@ -295,6 +295,8 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   const firstLeave=page.locator('.hr-leave-request').filter({hasText:'QA001'});
   await firstLeave.locator('.hr-leave-summary').click();
   await check(page,'.hr-leave-detail');
+  assert.equal(await firstLeave.locator('.hr-leave-summary .hr-leave-status').evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
+  assert.equal(await firstLeave.locator('.hr-leave-summary .hr-leave-status').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(149, 97, 17)');
   if(isTouchLayout){
     const sheet=page.getByRole('dialog',{name:'รายละเอียดใบลา'});
     assert(await sheet.evaluate(e=>e.matches(':modal')),'Touch leave details must be a real modal');
@@ -320,7 +322,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
     assert.equal(await firstLeave.evaluate(e=>getComputedStyle(e).borderLeftWidth),'0px');
     assert.equal(await firstLeave.evaluate(e=>getComputedStyle(e).borderBottomWidth),'1px');
     assert.equal(await firstLeave.locator('.hr-leave-status').evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
-    assert.equal(await firstLeave.locator('.hr-leave-status').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(148, 96, 27)');
+    assert.equal(await firstLeave.locator('.hr-leave-status').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(149, 97, 17)');
     assert.equal(await firstLeave.locator('.hr-leave-summary').evaluate(e=>getComputedStyle(e).boxShadow),'none');
   }
   await page.getByText('เหตุผลทดลองที่ต้องอ่านได้ครบทุกอุปกรณ์',{exact:true}).waitFor();

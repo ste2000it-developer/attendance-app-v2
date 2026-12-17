@@ -11,8 +11,8 @@
     --la-line: #e4e7ec;
     --la-ink: #20242c;
     --la-muted: #67717f;
-    --la-blue: #1547b4;
-    --la-blue-soft: #eaf0fa;
+    --la-blue: var(--employee-primary,#1547b4);
+    --la-blue-soft: var(--employee-primary-soft,#eaf0fa);
     --la-green: #087746;
     --la-green-bg: #e5f6ed;
     --la-red: #b33432;
@@ -414,3 +414,10 @@
   .hr-page[data-hr-view="leave"] .hr-leave-detail { border-radius:0; background:#f7f8fa; border-top:1px solid #e1e5eb; }
   .hr-page[data-hr-view="leave"] .hr-leave-detail-actions { border-top-color:#d4dce5; }
 }
+
+/* Solid status tags use the employee leave screen's semantic colors,
+   consistently on desktop, mobile and the detail sheet. */
+.hr-page[data-hr-view="leave"] :is(.hr-leave-summary,.hr-leave-sheet-person) .hr-leave-status {color:#fff;font-weight:650;border:0}
+.hr-page[data-hr-view="leave"] :is(.hr-leave-summary,.hr-leave-sheet-person) .hr-leave-status--pending {background:#956111}
+.hr-page[data-hr-view="leave"] :is(.hr-leave-summary,.hr-leave-sheet-person) .hr-leave-status--approved {background:#136b46}
+.hr-page[data-hr-view="leave"] :is(.hr-leave-summary,.hr-leave-sheet-person) .hr-leave-status--rejected {background:#aa3e50}

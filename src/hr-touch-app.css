@@ -77,7 +77,7 @@
   .hr-page .hr-mobile-tabs .hr-nav-count {
     position: absolute; top: -5px; right: -12px;
     min-width: 17px; height: 17px; padding: 0 3px; border: 1.5px solid #fff;
-    background: #ba3a34; color: #fff; font-size: 10px; line-height: 1; font-weight: 750;
+    background: #aa3e50; color: #fff; font-size: 10px; line-height: 1; font-weight: 750;
   }
 
   /* Full-width app canvas; content stays comfortably bounded on large tablets. */
