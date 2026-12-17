@@ -220,6 +220,24 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.goto(base+'?hr-preview=1&hr-page=sites&hr-role=admin');
   assert.equal(await page.getByRole('button',{name:'เพิ่มพื้นที่',exact:true}).count(),0);
   assert.equal(await page.locator('.hr-sites-page .dev-site-edit').count(),0);
+  // Compact employee directory: reserved avatar, no email until opening detail.
+  await page.goto(base+'?hr-preview=1&hr-sample=1');
+  await page.locator('.hr-mobile-tabs:visible,.hr-sidebar:visible').getByRole('button',{name:'พนักงาน',exact:true}).click();
+  await check(page,'.hr-employee-directory-list');
+  const employeeRows=page.locator('.hr-employee-directory-row');
+  assert.equal(await employeeRows.count(),2);
+  assert.equal(await employeeRows.locator('.hr-employee-avatar').count(),2);
+  assert((await employeeRows.first().innerText()).includes('DEMO01'));
+  assert(!(await employeeRows.first().innerText()).includes('@'));
+  const rowBox=await employeeRows.first().boundingBox();
+  assert(rowBox&&rowBox.height<=120,'Employee row must be compact');
+  await employeeRows.first().click();
+  await check(page,'.hr-employee-detail');
+  assert.equal(await page.locator('.hr-employee-directory-list').count(),0);
+  assert((await page.locator('.hr-employee-detail').innerText()).includes('demo01@example.invalid'));
+  assert.equal(await page.locator('.hr-employee-detail .hr-employee-avatar').count(),1);
+  await page.getByRole('button',{name:'กลับรายชื่อ',exact:true}).click();
+  await check(page,'.hr-employee-directory-list');
   // All-employee report is the default Reports view in sample mode.
   await page.goto(base+'?hr-preview=1&hr-sample=1');
   await page.locator('.hr-mobile-tabs:visible,.hr-sidebar:visible').getByRole('button',{name:'รายงาน',exact:true}).click();

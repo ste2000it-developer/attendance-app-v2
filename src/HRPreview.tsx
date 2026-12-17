@@ -26,6 +26,8 @@ import LiveHolidayPanel from './LiveHolidayPanel';
 import './hr-touch-app.css';
 import './hr-leave-native.css';
 import './hr-desktop-blue.css';
+import AdminEmployeeAvatar from './AdminEmployeeAvatar';
+import './hr-employees-compact.css';
 import { getBangkokPeriod } from './theme';
 import { useAdminTouchLayout } from './useAdminTouchLayout';
 
@@ -152,6 +154,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
     setDailyReportTarget(target);
     if(next==='reports'){setReportScope(target?'individual':'company');if(target)setSummaryPeriod(attendanceCycleMonth(target.date));}
     setTab(next);
+    if(next==='employees')setOpenEmployeeId(null);
     if (next === 'schedules' && selected && !selected.active) setSelectedEmployee('');
     setNotice('');
     closeEmployeeForm();
@@ -462,9 +465,9 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
           </details></>}
         </>}
         {tab === 'employees' && <>
-          {!showEmployeeForm && <section className="hr-card hr-list-card">
+          {!showEmployeeForm && !focusedEmployee && <section className="hr-card hr-list-card hr-employee-directory">
             <div className="hr-card-heading hr-card-heading--actions">
-              <div><h3>รายชื่อพนักงาน</h3><p>ค้นหาชื่อ รหัส แผนก หรือบัญชี Google</p></div>
+              <div><h3>รายชื่อพนักงาน</h3><p>{employees.length} คน</p></div>
               {!live&&<button type="button" className="hr-primary" onClick={() => openEmployeeForm()}><Plus size={18} /> เพิ่มพนักงาน</button>}
             </div>
             {employees.length > 0 && <label className="hr-list-search">
@@ -481,29 +484,25 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
             </div> : !filteredEmployees.length ? <div className="hr-empty-state">
               <Search size={25} /><strong>ไม่พบพนักงานที่ค้นหา</strong>
               <button type="button" className="hr-secondary" onClick={() => setEmployeeQuery('')}>ล้างคำค้นหา</button>
-            </div> : <div className="hr-table-wrap hr-employee-table" role="region" aria-label="รายชื่อพนักงาน" tabIndex={0}>
-              <table><thead><tr><th>พนักงาน</th><th>แผนก / ตำแหน่ง</th><th>ลักษณะงาน</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
-                <tbody>{filteredEmployees.map(employee => <tr key={employee.id}>
-                  <td><strong className="hr-table-main">{employee.firstName} {employee.lastName}</strong>
-                    <small>{employee.code}{employee.nickname ? ' · ' + employee.nickname : ''}</small><small className="hr-employee-email">{employee.googleEmail}</small></td>
-                  <td>{employee.department}<small>{employee.position}</small></td>
-                  <td>{employee.workPattern === 'office' ? 'สำนักงาน' : 'ภาคสนาม'}</td>
-                  <td><span className={'hr-inline-status ' + (employee.active ? 'hr-inline-status--on' : 'hr-inline-status--off')}>
-                    <span className="hr-inline-status__dot" />{employee.active ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></td>
-                  <td className="hr-table-actions">
-                    <button type="button" className="hr-text-button" onClick={() =>
-                      setOpenEmployeeId(employee.id === openEmployeeId ? null : employee.id)}>ดูข้อมูล</button>
-                  </td></tr>)}</tbody>
-              </table>
+            </div> : <div className="hr-employee-directory-list" role="region" aria-label="รายชื่อพนักงาน">
+              {filteredEmployees.map(employee=><button type="button" key={employee.id} className="hr-employee-directory-row" aria-label={'ดูข้อมูล '+employee.firstName+' '+employee.lastName} onClick={()=>{setOpenEmployeeId(employee.id);window.scrollTo({top:0});}}>
+                <AdminEmployeeAvatar uid={employee.id} enabled={!!live}/>
+                <span className="hr-employee-directory-name"><strong>{employee.firstName} {employee.lastName}</strong><small>{employee.code||'ไม่มีรหัส'}{employee.nickname?' · '+employee.nickname:''}</small><small className="hr-employee-directory-mobile-meta">{[employee.department,employee.position].filter(Boolean).join(' · ')}</small></span>
+                <span className="hr-employee-directory-meta"><strong>{employee.department||'—'}</strong><small>{employee.position||'—'} · {employee.workPattern==='office'?'สำนักงาน':'ภาคสนาม'}</small></span>
+                <span className={'hr-employee-directory-status'+(employee.active?' is-active':'')}><i aria-hidden="true"/><span>{employee.active?'ใช้งาน':'ปิดใช้งาน'}</span></span>
+                <ChevronRight size={18} className="hr-employee-directory-chevron" aria-hidden="true"/>
+              </button>)}
             </div>}
-            {employees.length > 0 && <p className="hr-list-count">แสดง {filteredEmployees.length} จาก {employees.length} คน</p>}
+            {employeeQuery.trim()&&employees.length>0&&<p className="hr-list-count">แสดง {filteredEmployees.length} จาก {employees.length} คน</p>}
           </section>}
-          {!showEmployeeForm && focusedEmployee && <section className="hr-card hr-detail-card">
+          {!showEmployeeForm && focusedEmployee && <section className="hr-card hr-detail-card hr-employee-detail">
             <div className="hr-card-heading hr-card-heading--actions">
+              <button type="button" className="hr-secondary" onClick={()=>{setOpenEmployeeId(null);window.scrollTo({top:0});}}><ArrowLeft size={17}/> กลับรายชื่อ</button>
+            </div>
+            <div className="hr-employee-detail-identity">
+              <AdminEmployeeAvatar uid={focusedEmployee.id} enabled={!!live}/>
               <div><h3>{focusedEmployee.firstName} {focusedEmployee.lastName}</h3>
                 <p>รหัส {focusedEmployee.code}{focusedEmployee.nickname ? ' · ' + focusedEmployee.nickname : ''}</p></div>
-              <button type="button" className="hr-icon-button" aria-label="ปิดรายละเอียด" onClick={() => setOpenEmployeeId(null)}>
-                <X size={20} /></button>
             </div>
             <div className="hr-detail-grid">
               <div><span>แผนก</span><strong>{focusedEmployee.department}</strong></div>

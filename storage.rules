@@ -20,9 +20,9 @@ service firebase.storage {
       let d = firestore.get(/databases/(default)/documents/leaveRequests/$(id)).data;
       return d.employeeId == uid && d.attachmentName is string;
     }
-    // A private, fixed-size profile image, accessible only by its active owner.
+    // Private profile image: its owner manages it; active Admin/Dev may view it in the employee directory.
     match /profilePhotos/{uid}/avatar.jpg {
-      allow get: if employeeOwner(uid);
+      allow get: if employeeOwner(uid) || admin();
       allow create, update: if employeeOwner(uid)
         && request.resource.size > 0 && request.resource.size <= 512 * 1024
         && request.resource.contentType == 'image/jpeg';
