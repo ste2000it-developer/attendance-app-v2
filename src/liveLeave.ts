@@ -8,12 +8,13 @@ import { bangkokInstant, leaveDays, type LeaveRequest, type EmployeeWorkPattern 
 export type StoredLeave=LeaveRequest & {id:string; reviewedAt?:string; attachmentName?:string};
 const storage=getStorage(firebaseApp);
 const attachmentRef=(uid:string,id:string)=>ref(storage,'leaveAttachments/'+uid+'/'+id+'/document');
-export const attachmentLimit=2*1024*1024;
+export const attachmentLimitMB=10;
+export const attachmentLimit=attachmentLimitMB*1024*1024;
 export function attachmentType(file:File){
   const ext=file.name.split('.').pop()?.toLowerCase();
   const type=ext==='pdf'?'application/pdf':ext==='png'?'image/png':ext==='jpg'||ext==='jpeg'?'image/jpeg':'';
   if(!type||(file.type&&file.type!==type))throw new Error('รองรับเฉพาะ JPG, PNG หรือ PDF');
-  if(file.size<1||file.size>attachmentLimit)throw new Error('ไฟล์ต้องมีขนาดไม่เกิน 2 MB และไม่เป็นไฟล์ว่าง');
+  if(file.size<1||file.size>attachmentLimit)throw new Error(`ไฟล์ต้องมีขนาดไม่เกิน ${attachmentLimitMB} MB และไม่เป็นไฟล์ว่าง`);
   if(file.name.length>240)throw new Error('ชื่อไฟล์ยาวเกินไป');
   return type;
 }

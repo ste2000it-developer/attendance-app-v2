@@ -8,7 +8,7 @@ import {
   Baby, Stethoscope, Siren,
 } from 'lucide-react';
 import './leave.css';
-import { useLiveLeaves, submitLeave, attachmentType, downloadLeaveAttachment } from './liveLeave';
+import { useLiveLeaves, submitLeave, attachmentType, attachmentLimitMB, downloadLeaveAttachment } from './liveLeave';
 import type { LeaveType as DomainLeaveType } from './domain/attendanceRules';
 
 type LeaveType =
@@ -646,7 +646,7 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
                           }}><X size={18} aria-hidden="true" /></button>
                       )}
                     </div>
-                    <small className="leave-simple-file-hint">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 2 MB</small>
+                    <small className="leave-simple-file-hint">รองรับ JPG, PNG, PDF ขนาดไม่เกิน {attachmentLimitMB} MB</small>
                     {errorField === 'file' && <p className="leave-guide-error" role="alert">{formError}</p>}
                   </section>
 

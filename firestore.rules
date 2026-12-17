@@ -248,7 +248,7 @@ service cloud.firestore {
         && (!d.keys().hasAny(['attachmentName','attachmentType','attachmentSize']) || (
           textField(d.attachmentName,1,240)
           && d.attachmentType in ['image/jpeg','image/png','application/pdf']
-          && d.attachmentSize is int && d.attachmentSize > 0 && d.attachmentSize <= 2 * 1024 * 1024))
+          && d.attachmentSize is int && d.attachmentSize > 0 && d.attachmentSize <= 10 * 1024 * 1024))
         && d.status == 'pending' && d.createdAt == request.time;
     }
     match /leaveRequests/{id} {

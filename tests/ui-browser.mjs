@@ -104,6 +104,20 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.getByRole('button',{name:'การลา',exact:true}).click();await check(page,'.leave-page');
   await page.locator('.leave-new-request').click();await check(page,'.leave-modal');
   await focusCheck(page,'.leave-simple-reason');
+  // Verify the leave-only attachment limit without writing to Firebase.
+  if(viewport.width===390){
+    const input=page.getByLabel('เลือกเอกสารประกอบ');
+    const limit=10*1024*1024;
+    assert.equal(await page.locator('.leave-simple-file-hint').innerText(),'รองรับ JPG, PNG, PDF ขนาดไม่เกิน 10 MB');
+    await input.setInputFiles({name:'at-limit.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(limit)});
+    await page.getByText('at-limit.pdf',{exact:true}).waitFor();
+    await input.setInputFiles({name:'over-limit.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(limit+1)});
+    await page.getByText('ไฟล์ต้องมีขนาดไม่เกิน 10 MB และไม่เป็นไฟล์ว่าง',{exact:true}).waitFor();
+    assert.equal(await input.inputValue(),'');
+    await input.setInputFiles({name:'valid.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(3*1024*1024)});
+    await page.getByText('valid.pdf',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'ลบไฟล์ที่เลือก'}).click();
+  }
   await page.getByRole('button',{name:'เลือกประเภทการลา',exact:true}).click();await check(page,'.leave-type-sheet');
   await page.locator('.leave-type-option').first().click();await page.locator('.leave-type-sheet').waitFor({state:'hidden'});
   assert.equal(await page.locator('.leave-simple-date').count(),1);
