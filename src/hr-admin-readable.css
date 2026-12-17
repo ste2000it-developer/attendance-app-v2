@@ -1,11 +1,11 @@
 /* Readability: scoped to the Admin workspace, never the employee clock screen. */
-.hr-page:not([data-hr-dark=true]){--hr-border:#b9c6d1}
-.hr-page:not([data-hr-dark=true]) .hr-card{border-color:#b9c6d1}
-.hr-page:not([data-hr-dark=true]) .hr-table-wrap :is(th,td){border-color:#bac7d3}
+.hr-page:not([data-hr-dark=true]){--hr-border:#e1e5eb;--hr-divider:#b9c6d1}
+.hr-page:not([data-hr-dark=true]) .hr-card{border-color:#e1e5eb}
+.hr-page:not([data-hr-dark=true]) .hr-table-wrap :is(th,td){border-color:#d4dce5}
 .hr-page:not([data-hr-dark=true]) .hr-card p:not([role=alert]),.hr-page:not([data-hr-dark=true]) .hr-section-head p{color:#4e5e6d}
 .hr-page:not([data-hr-dark=true]) .hr-helper-note{color:#4e5e6d!important;font-size:13px!important}
-.hr-page .daily-board{--daily-line:#b9c6d1;--daily-muted:#4e5e6d}
-.hr-page .daily-person{border-bottom:1.5px solid var(--daily-line)}
+.hr-page .daily-board{--daily-line:#e1e5eb;--daily-muted:#4e5e6d}
+.hr-page .daily-person{border-bottom:1px solid #b9c6d1}
 .hr-page .daily-summary button span{font-size:13px}
 .hr-page .daily-more{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:0;background:transparent;color:#1547b4;font-size:13px}
 .hr-page .daily-note{font-size:13px}
@@ -17,15 +17,23 @@
 .company-heading>div,.company-name{min-width:0;overflow-wrap:anywhere}.company-heading p{margin-top:3px}
 .company-heading button{flex:none;white-space:nowrap;min-height:44px}
 .company-period{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;max-width:420px}.company-period>button{min-height:44px;padding:0;display:grid;place-items:center}
-.company-overview{display:grid;grid-template-columns:1fr 1fr;border:1px solid #b9c6d1;border-radius:10px;background:#f5f8fc}.company-overview>div{display:grid;gap:3px;text-align:center;padding:12px;line-height:1.35}.company-overview>div+div{border-left:1px solid #b9c6d1}.company-overview strong{font-size:24px;color:#1547b4}.company-overview span{font-size:13px;color:#4e5e6d}
-.company-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.company-search{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;flex:1;min-width:150px;border:1px solid #b9c6d1;padding:0 11px;border-radius:9px;background:#fff}
+.company-overview{display:grid;grid-template-columns:1fr 1fr;border:1px solid transparent;border-radius:10px;background:#f5f8fc}.company-overview>div{display:grid;gap:3px;text-align:center;padding:12px;line-height:1.35}.company-overview>div+div{border-left:1px solid #d4dce5}.company-overview strong{font-size:24px;color:#1547b4}.company-overview span{font-size:13px;color:#4e5e6d}
+.company-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.company-search{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;flex:1;min-width:150px;border:1px solid #d4dce5;padding:0 11px;border-radius:9px;background:#fff}
 .hr-page .company-search input{border:0!important;box-shadow:none!important;min-width:0;width:100%;min-height:44px;padding:8px 0!important;font-size:16px;background:transparent!important}.company-tools>button{min-height:44px;white-space:nowrap}.company-tools>button[aria-pressed=true]{background:#eaf0fa;color:#1547b4;border-color:#7399dc}
-.company-list{border-top:1.5px solid #b9c6d1}.company-person{padding:15px 0;border-bottom:1.5px solid #b9c6d1;display:grid;gap:10px;min-width:0}.company-name{display:grid;gap:3px}.company-name strong{font-size:16px;color:#20242c}.company-name small{font-size:13px;color:#4e5e6d}.company-open{display:flex;align-items:center;justify-content:center;min-height:44px;padding:7px 8px;gap:2px;border:0;background:transparent;color:#1547b4;font-size:13px;white-space:nowrap;flex:none}
-.company-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #b9c6d1;border-radius:9px}.company-metrics>div{display:grid;gap:4px;min-width:0;text-align:center;padding:9px 2px}.company-metrics>div+div{border-left:1px solid #b9c6d1}.company-metrics span,.company-details span{font-size:13px;color:#4e5e6d}.company-metrics strong{font-size:21px;font-variant-numeric:tabular-nums;color:#20242c}
+.company-list{border-top:1px solid #b9c6d1}.company-person{padding:15px 0;border-bottom:1px solid #b9c6d1;display:grid;gap:10px;min-width:0}.company-name{display:grid;gap:3px}.company-name strong{font-size:16px;color:#20242c}.company-name small{font-size:13px;color:#4e5e6d}.company-open{display:flex;align-items:center;justify-content:center;min-height:44px;padding:7px 8px;gap:2px;border:0;background:transparent;color:#1547b4;font-size:13px;white-space:nowrap;flex:none}
+.company-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:0;border-radius:9px;background:#f7f8fa}.company-metrics>div{display:grid;gap:4px;min-width:0;text-align:center;padding:9px 2px}.company-metrics>div+div{border-left:1px solid #d4dce5}.company-metrics span,.company-details span{font-size:13px;color:#4e5e6d}.company-metrics strong{font-size:21px;font-variant-numeric:tabular-nums;color:#20242c}
 .company-detail-toggle{display:flex;align-items:center;gap:10px;justify-content:space-between;min-height:44px;border:0;background:#f1f4f8;border-radius:8px;padding:8px 11px;text-align:left;font-size:13px;color:#34465a}.company-detail-toggle>svg{flex:none}.company-detail-toggle[aria-expanded=true]>svg{transform:rotate(180deg)}.company-review-text{color:#7653b5}
-.company-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border:1px solid #b9c6d1;border-radius:8px}.company-details>div{display:grid;gap:4px;padding:9px;border-bottom:1px solid #c5cfda}.company-details>div:nth-child(odd){border-right:1px solid #c5cfda}.company-details>div:last-child{border-bottom:0}.company-details strong{font-size:15px;color:#20242c}
+.company-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border:0;border-radius:8px;background:#f7f8fa}.company-details>div{display:grid;gap:4px;padding:9px;border-bottom:1px solid #e1e5eb}.company-details>div:nth-child(odd){border-right:1px solid #e1e5eb}.company-details>div:last-child{border-bottom:0}.company-details strong{font-size:15px;color:#20242c}
 .company-explain summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#4e5e6d;font-size:13px}.company-explain summary::before{content:'▸';margin-right:7px}.company-explain[open] summary::before{content:'▾'}.company-explain p{line-height:1.65}.hr-page .company-note{margin:0}
 @media(min-width:1101px){.company-person{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);align-items:center}.company-person-head{flex-wrap:wrap;gap:2px}.company-details{grid-column:1/-1}.company-detail-toggle{min-width:0;flex-wrap:wrap}.company-metrics>div{padding:10px 3px}}
 @media(max-width:520px){.hr-page .company-report{padding:12px}.company-heading h3{font-size:17px}.company-heading button{font-size:13px;padding:8px}.company-tools{gap:6px}.company-tools>button{font-size:12px;padding:8px}.company-metrics span,.company-details span{font-size:12px}.company-metrics strong{font-size:19px}.company-name strong{font-size:15px}}
 @media(max-width:780px){.hr-page:not([data-hr-dark=true]) :is(.hr-employee-table,.hr-report-timecard,.hr-assignment-table) tbody tr{border-color:#b9c6d1}.hr-page:not([data-hr-dark=true]) .hr-employee-table td:first-child{border-bottom-color:#b9c6d1!important}}
-@media(max-width:1100px),(max-width:1400px) and (hover:none) and (pointer:coarse){.hr-page[data-hr-view=leave]:not([data-hr-dark=true]){--la-line:#b9c6d1;--la-muted:#4e5e6d}.hr-page[data-hr-view=leave][data-hr-dark=true]{--la-line:#62748a}}
+@media(max-width:1100px),(max-width:1400px) and (hover:none) and (pointer:coarse){.hr-page[data-hr-view=leave]:not([data-hr-dark=true]){--la-line:#dce2e9;--la-muted:#4e5e6d}.hr-page[data-hr-view=leave][data-hr-dark=true]{--la-line:#415b75}}
+
+/* Keep stronger separators only where neighboring records need to be distinguished. */
+.hr-page:not([data-hr-dark=true]) .daily-list{border-top-color:#b9c6d1}
+.hr-page:not([data-hr-dark=true]) .hr-table-wrap tbody td{border-bottom-color:#b9c6d1}
+.hr-page:not([data-hr-dark=true]) .hr-table-wrap td:not(:last-child){border-right-color:#e1e5eb}
+.hr-page:not([data-hr-dark=true]) .hr-leave-request{border-bottom-color:#b9c6d1}
+.hr-page:not([data-hr-dark=true]) .daily-times>div{border-color:transparent}
+@media(max-width:780px){.hr-page:not([data-hr-dark=true]) :is(.hr-employee-table,.hr-report-timecard,.hr-assignment-table) tbody tr{border-color:#e1e5eb;border-bottom-color:#b9c6d1}.hr-page:not([data-hr-dark=true]) .hr-employee-table td:first-child{border-bottom-color:#d4dce5!important}}
