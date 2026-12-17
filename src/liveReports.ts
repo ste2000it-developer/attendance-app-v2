@@ -1,35 +1,52 @@
 import { useEffect, useState } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
 import { db } from './liveAccount';
 import { decodeRecord } from './liveAttendance';
 import { effectiveShift, latenessMinutes, overtimeMinutes, cycleTimecard, toThaiDate, type AttendanceRecord, type Employee, type LeaveRequest } from './domain/attendanceRules';
 
-export function useReportHolidays(year:number){
+export function useReportHolidays(year:number,enabled=true){
   const [data,setData]=useState<Record<number,{dates:string[];synced:boolean;error:boolean}>>({});
   useEffect(()=>{
     setData({});
+    if(!enabled)return;
     const stops=[year-1,year].map(y=>onSnapshot(doc(db,'companyHolidays',String(y)),snap=>{
       const dates=snap.data()?.dates;
       setData(old=>({...old,[y]:{dates:Array.isArray(dates)?dates.filter((x:unknown):x is string=>typeof x==='string'):[],synced:snap.exists()&&Array.isArray(dates),error:false}}));
     },()=>setData(old=>({...old,[y]:{dates:[],synced:false,error:true}}))));
     return ()=>stops.forEach(stop=>stop());
-  },[year]);
+  },[year,enabled]);
   return {dates:new Set(Object.values(data).flatMap(d=>d.dates)),synced:new Set(Object.keys(data).map(Number).filter(y=>data[y].synced)),ready:!!data[year-1]&&!!data[year],error:Object.values(data).some(d=>d.error)};
 }
-/** A selected day's timecard loads independently of the full history and calendar. */
-export function useReportDay(uid:string,date:string|undefined){
+/** The dashboard's exact record is displayed immediately while Firestore revalidates it. */
+export function useReportDay(uid:string,date:string|undefined,initialRecord?:AttendanceRecord|null,preview=false){
   const key=date?uid+':'+date:'';
-  const [state,setState]=useState<{key:string;record:AttendanceRecord|null;ready:boolean;error:string}>({key:'',record:null,ready:false,error:''});
+  const seeded=!!date&&(initialRecord===null||initialRecord?.employeeId===uid&&initialRecord.date===date);
+  const fallback={key,record:seeded?initialRecord??null:null,ready:seeded,confirmed:false,error:''};
+  const [state,setState]=useState<{key:string;record:AttendanceRecord|null;ready:boolean;confirmed:boolean;error:string}>({...fallback,confirmed:preview});
   useEffect(()=>{
-    if(!date||!uid)return;
-    let active=true;
-    const stop=onSnapshot(doc(db,'attendance',uid,'days',date),{includeMetadataChanges:true},snap=>{
+    if(!date||!uid||preview)return;
+    let active=true,confirmed=false;
+    const ref=doc(db,'attendance',uid,'days',date);
+    const commit=(snap:Awaited<ReturnType<typeof getDocFromServer>>)=>{
+      if(!active)return;
+      confirmed=true;
+      setState({key,record:snap.exists()?decodeRecord(uid,date,snap.data() as Parameters<typeof decodeRecord>[2]):null,ready:true,confirmed:true,error:''});
+    };
+    const fail=()=>{
+      if(!active||confirmed)return;
+      setState(old=>({... (old.key===key?old:fallback),confirmed:false,error:'ยังยืนยันข้อมูลล่าสุดกับ Firebase ไม่ได้'}));
+    };
+    const stop=onSnapshot(ref,{includeMetadataChanges:true},snap=>{
       if(!active||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
-      setState({key,record:snap.exists()?decodeRecord(uid,date,snap.data() as Parameters<typeof decodeRecord>[2]):null,ready:true,error:''});
-    },()=>{if(active)setState({key,record:null,ready:false,error:'โหลดเวลาเข้า–ออกของวันที่เลือกไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตและสิทธิ์'});});
-    return ()=>{active=false;stop();};
-  },[uid,date,key]);
-  return state.key===key?state:{key,record:null,ready:false,error:''};
+      commit(snap);
+    },fail);
+    // A separate server read ensures the first opening does not depend on a
+    // subsequent UI click or a metadata-only listener notification.
+    void getDocFromServer(ref).then(snap=>{if(!confirmed&&!snap.metadata.hasPendingWrites)commit(snap);},fail);
+    const timer=window.setTimeout(fail,12000);
+    return ()=>{active=false;window.clearTimeout(timer);stop();};
+  },[uid,date,key,preview]);
+  return preview?{...fallback,confirmed:seeded}:state.key===key?state:fallback;
 }
 export type ReportRow={date:string;record:AttendanceRecord|null;status:string;worked:number;absent:number;leave:number;late:number|null;ot:number|null;leaveType:string;unknown:boolean};
 export function reportMonth(employee:Employee,year:number,month:number,records:AttendanceRecord[],leaves:LeaveRequest[],holidays:ReadonlySet<string>,synced:ReadonlySet<number>,today=toThaiDate(new Date())):ReportRow[]{

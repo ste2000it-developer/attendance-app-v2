@@ -156,6 +156,25 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await manualTime.innerText(),'08:00 *');
   assert.equal(await manualTime.evaluate(e=>getComputedStyle(e).color),'rgb(118, 83, 181)');
   assert.equal(await manualTime.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
+  // Actual overview -> report navigation with an isolated, read-only sample.
+  // The fixture blocks external network: the clicked record must render without another picker.
+  await page.locator('.daily-manual button').first().click();
+  const dayDetails=page.locator('.hr-day-details');
+  await dayDetails.waitFor({state:'visible'});
+  assert((await dayDetails.innerText()).includes('08:00 *'));
+  assert((await dayDetails.innerText()).includes('17:00'));
+  assert.equal(await dayDetails.getByRole('button',{name:'ตรวจสอบเวลาแล้ว'}).isDisabled(),true);
+  assert.equal(await page.locator('.attendance-picker-sheet').count(),0);
+  assert((await page.locator('.hr-report-breadcrumb').innerText()).includes('เดือน 12'));
+  // Crossing the 25th must select the next month without opening the picker.
+  await page.clock.setFixedTime(new Date('2026-12-26T03:00:00Z'));
+  await page.goto(base+'?hr-preview=1&hr-sample=1');
+  await page.locator('.daily-summary button[data-kind=manual]').click();
+  await page.locator('.daily-row').first().click();
+  await page.locator('.daily-manual button').first().click();
+  await page.locator('.hr-day-details[data-report-date="2026-12-25"]').waitFor();
+  assert((await page.locator('.hr-report-breadcrumb').innerText()).includes('เดือน 1'));
+  await page.clock.setFixedTime(new Date('2026-12-08T16:38:00Z'));
   await page.goto(base+'?hr-preview=1');
   await page.locator('.hr-header h1').waitFor();
   const touchNav=page.locator('.hr-mobile-tabs');

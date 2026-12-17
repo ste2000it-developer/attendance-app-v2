@@ -117,7 +117,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
       if (theme?.getAttribute('content') === chrome) theme.setAttribute('content', '#ffffff');
     };
   }, [tab, touchLayout, leaveNight]);
-  const [dailyReportTarget,setDailyReportTarget]=useState<{id:string;date:string}|null>(null);
+  const [dailyReportTarget,setDailyReportTarget]=useState<{id:string;date:string;record?:AttendanceRecord|null}|null>(null);
   const [showEmployeeForm, setShowEmployeeForm] = useState(false);
   const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null);
   const [employeeError, setEmployeeError] = useState('');
@@ -143,7 +143,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   const [leaveFilter, setLeaveFilter] = useState<LeaveFilter>('pending');
   const [reportLevel, setReportLevel] = useState<'year' | 'month' | 'day'>('year');
   const [reportDay, setReportDay] = useState(today);
-  const navigate = (next: Tab, target: {id:string;date:string}|null = null) => {
+  const navigate = (next: Tab, target: {id:string;date:string;record?:AttendanceRecord|null}|null = null) => {
     setDailyReportTarget(target);
     setTab(next);
     if (next === 'schedules' && selected && !selected.active) setSelectedEmployee('');
@@ -406,7 +406,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
           </div>}
           <main className="hr-content">
         {tab === 'overview' && <>
-          {(live||samplePreview)&&<DailyAttendanceDashboard employees={employees} employeesReady={!live||live.loaded} employeesError={live?.error??''} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} preview={!live} onReport={(id,date)=>navigate('reports',{id,date})}/>}
+          {(live||samplePreview)&&<DailyAttendanceDashboard employees={employees} employeesReady={!live||live.loaded} employeesError={live?.error??''} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} preview={!live} onReport={(id,date,record)=>navigate('reports',{id,date,record})}/>}
           {!live&&!samplePreview&&<section className="hr-today">
             <div>
               <span className="hr-today__eyebrow">ภาพรวมระบบ</span><span className="hr-today__mobile">วันนี้</span>
@@ -552,7 +552,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         {live&&tab==='schedules'&&<section className="hr-card"><h3>เวลาทำงานประจำ</h3><div className="hr-detail-grid"><div><span>สำนักงาน</span><strong>จันทร์–ศุกร์</strong></div><div><span>ภาคสนาม</span><strong>จันทร์–เสาร์</strong></div><div><span>เวลางาน</span><strong>08:00–17:00</strong></div><div><span>เวลาเริ่ม OT</span><strong>19:00 น.</strong></div></div><p>วันหยุดบริษัทจะอัปเดตเมื่อเชื่อมปฏิทินแล้ว</p></section>}
         {live&&tab==='schedules'&&<LiveWorkPanel employees={employees}/>}
         {live&&tab==='schedules'&&<LiveSitesPanel readOnly/>}
-        {live&&tab==='reports'&&<LiveReportPanel key={dailyReportTarget?dailyReportTarget.id+':'+dailyReportTarget.date:'reports'} employees={employees} leaves={leaves} leavesReady={liveLeaves.ready} leavesError={liveLeaves.error} initialEmployeeId={dailyReportTarget?.id} initialDate={dailyReportTarget?.date}/>}
+        {(live||samplePreview&&dailyReportTarget)&&tab==='reports'&&<LiveReportPanel key={dailyReportTarget?dailyReportTarget.id+':'+dailyReportTarget.date:'reports'} employees={employees} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} initialEmployeeId={dailyReportTarget?.id} initialDate={dailyReportTarget?.date} initialRecord={dailyReportTarget?.record} preview={!live}/>} 
         {live&&tab==='holidays'&&<LiveHolidayPanel/>}
         {!live&&tab === 'schedules' && <>
           <section className="hr-card hr-step-card">
@@ -696,7 +696,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
             </form>
           </section>}
         </>}
-        {!live&&tab === 'reports' && <>
+        {!live&&!(samplePreview&&dailyReportTarget)&&tab === 'reports' && <>
           <section className="hr-card hr-report-picker">
             <div className="hr-card-heading">
               <div><h3>รายงานเวลาเข้า–ออก</h3><p>เลือกพนักงาน แล้วดูจากรายปีไปยังรายเดือนและรายวัน</p></div>
