@@ -19,6 +19,7 @@ import { sortEmployeesByCode, validateEmployeeIdentity } from './domain/employee
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
 import { LiveSitesPanel } from './LiveAttendanceAdmin';
 import LiveReportPanel from './LiveReportPanel';
+import DailyAttendanceDashboard from './DailyAttendanceDashboard';
 import LiveWorkPanel from './LiveWorkPanel';
 import LiveHolidayPanel from './LiveHolidayPanel';
 import './hr-touch-app.css';
@@ -116,6 +117,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
       if (theme?.getAttribute('content') === chrome) theme.setAttribute('content', '#ffffff');
     };
   }, [tab, touchLayout, leaveNight]);
+  const [dailyReportTarget,setDailyReportTarget]=useState<{id:string;date:string}|null>(null);
   const [showEmployeeForm, setShowEmployeeForm] = useState(false);
   const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null);
   const [employeeError, setEmployeeError] = useState('');
@@ -143,6 +145,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   const [reportDay, setReportDay] = useState(today);
   const navigate = (next: Tab) => {
     setTab(next);
+    setDailyReportTarget(null);
     if (next === 'schedules' && selected && !selected.active) setSelectedEmployee('');
     setNotice('');
     closeEmployeeForm();
@@ -403,7 +406,8 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
           </div>}
           <main className="hr-content">
         {tab === 'overview' && <>
-          <section className="hr-today">
+          {(live||samplePreview)&&<DailyAttendanceDashboard employees={employees} employeesReady={!live||live.loaded} employeesError={live?.error??''} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} preview={!live} onReport={(id,date)=>{navigate('reports');setDailyReportTarget({id,date});}}/>}
+          {!live&&!samplePreview&&<section className="hr-today">
             <div>
               <span className="hr-today__eyebrow">ภาพรวมระบบ</span><span className="hr-today__mobile">วันนี้</span>
               <h2>วันนี้จัดการอะไรดี?</h2>
@@ -412,7 +416,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
             <div className="hr-today__date"><CalendarDays size={20} />
               {prettyDate(toThaiDate(new Date()))}
             </div>
-          </section>
+          </section>}
           <section className="hr-task-board" aria-label="ทางลัดไปยังงานสำคัญ">
             <div className="hr-section-head">
               <div><h3>เริ่มจากงานที่ต้องทำ</h3><p>เลือกงาน แล้วไปจัดการต่อได้เลย</p></div>
@@ -436,7 +440,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               </button>
             </div>
           </section>
-          <div className="hr-section-head hr-section-head--overview">
+          {!live&&<><div className="hr-section-head hr-section-head--overview">
             <div><h3>{live?'ข้อมูลบริษัท':'ข้อมูลในระบบทดลอง'}</h3><p>{live?'รายชื่อพนักงานจาก Firebase':'สรุปรายการที่เพิ่มในหน้านี้เท่านั้น'}</p></div>
           </div>
           <div className="hr-stats">
@@ -445,11 +449,11 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
             <article><ClipboardList /><strong>{live&&(!liveLeaves.ready||liveLeaves.error)?'—':pendingCount}</strong><span>คำขอลารอตรวจ</span></article>
             <article><Clock3 /><strong>{live?'—':punches.length}</strong><span>{live?'ดูเวลาในรายงาน':'รายการเวลา'}</span></article>
           </div>
-          {!live&&<details className="hr-card hr-system-details">
+          <details className="hr-card hr-system-details">
             <summary><Info size={17} /> รายละเอียดระบบทดลอง <ChevronDown size={17} /></summary>
             <p>การบันทึกเวลาจริง การส่งแจ้งเตือน การเชื่อม Google Calendar และฐานข้อมูลบริษัท
               ยังไม่เปิดใช้ ข้อมูลที่เพิ่มในหน้าผู้ดูแลจะหายเมื่อรีเฟรช</p>
-          </details>}
+          </details></>}
         </>}
         {tab === 'employees' && <>
           {!showEmployeeForm && <section className="hr-card hr-list-card">
@@ -548,7 +552,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         {live&&tab==='schedules'&&<section className="hr-card"><h3>เวลาทำงานประจำ</h3><div className="hr-detail-grid"><div><span>สำนักงาน</span><strong>จันทร์–ศุกร์</strong></div><div><span>ภาคสนาม</span><strong>จันทร์–เสาร์</strong></div><div><span>เวลางาน</span><strong>08:00–17:00</strong></div><div><span>เวลาเริ่ม OT</span><strong>19:00 น.</strong></div></div><p>วันหยุดบริษัทจะอัปเดตเมื่อเชื่อมปฏิทินแล้ว</p></section>}
         {live&&tab==='schedules'&&<LiveWorkPanel employees={employees}/>}
         {live&&tab==='schedules'&&<LiveSitesPanel readOnly/>}
-        {live&&tab==='reports'&&<LiveReportPanel employees={employees} leaves={leaves} leavesReady={liveLeaves.ready} leavesError={liveLeaves.error}/>}
+        {live&&tab==='reports'&&<LiveReportPanel employees={employees} leaves={leaves} leavesReady={liveLeaves.ready} leavesError={liveLeaves.error} initialEmployeeId={dailyReportTarget?.id} initialDate={dailyReportTarget?.date}/>}
         {live&&tab==='holidays'&&<LiveHolidayPanel/>}
         {!live&&tab === 'schedules' && <>
           <section className="hr-card hr-step-card">

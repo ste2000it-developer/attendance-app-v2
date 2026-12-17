@@ -10,18 +10,18 @@ import { reportMonth, reportTotals, reportTime, reportDate, reportMinutes, useRe
 import type { DemoEmployee } from './HRPreview';
 import { exportAttendanceReport } from './exportAttendanceReport';
 
-export default function LiveReportPanel({employees,leaves,leavesReady,leavesError}:{employees:DemoEmployee[];leaves:LeaveRequest[];leavesReady:boolean;leavesError:string}){
-  const [uid,setUid]=useState('');
+export default function LiveReportPanel({employees,leaves,leavesReady,leavesError,initialEmployeeId,initialDate}:{employees:DemoEmployee[];leaves:LeaveRequest[];leavesReady:boolean;leavesError:string;initialEmployeeId?:string;initialDate?:string}){
+  const [uid,setUid]=useState(initialEmployeeId??'');
   const employee=employees.find(e=>e.id===uid);
   return <>
     <section className="hr-card hr-report-picker"><div className="hr-card-heading"><div><h3>รายงานการทำงาน</h3><p>เลือกพนักงานเพื่อดูรายปี รายเดือน และรายวัน</p></div></div><label>พนักงาน<AttendanceSelect value={uid} onChange={e=>setUid(e.target.value)} aria-label="เลือกพนักงาน"><option value="">เลือกพนักงาน</option>{employees.map(e=><option key={e.id} value={e.id}>{e.code} — {e.firstName} {e.lastName}</option>)}</AttendanceSelect></label></section>
-    {employee?<EmployeeReport key={employee.id} employee={employee} leaves={leaves} leavesReady={leavesReady} leavesError={leavesError}/>:<section className="hr-card hr-empty-state"><Users size={28}/><strong>เลือกพนักงานเพื่อดูรายงาน</strong></section>}
+    {employee?<EmployeeReport key={employee.id} employee={employee} leaves={leaves} leavesReady={leavesReady} leavesError={leavesError} initialDate={uid===initialEmployeeId?initialDate:undefined}/>:<section className="hr-card hr-empty-state"><Users size={28}/><strong>เลือกพนักงานเพื่อดูรายงาน</strong></section>}
   </>;
 }
-function EmployeeReport({employee,leaves,leavesReady,leavesError}:{employee:DemoEmployee;leaves:LeaveRequest[];leavesReady:boolean;leavesError:string}){
-  const [period,setPeriod]=useState(()=>attendanceCycleMonth(toThaiDate(new Date())));
-  const [level,setLevel]=useState<'year'|'month'|'day'>('year');
-  const [day,setDay]=useState('');
+function EmployeeReport({employee,leaves,leavesReady,leavesError,initialDate}:{employee:DemoEmployee;leaves:LeaveRequest[];leavesReady:boolean;leavesError:string;initialDate?:string}){
+  const [period,setPeriod]=useState(()=>attendanceCycleMonth(initialDate??toThaiDate(new Date())));
+  const [level,setLevel]=useState<'year'|'month'|'day'>(initialDate?'day':'year');
+  const [day,setDay]=useState(initialDate??'');
   const [year,month]=period.split('-').map(Number);
   const attendance=useAttendance(employee.id);
   const holidays=useReportHolidays(year);

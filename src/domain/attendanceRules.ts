@@ -303,3 +303,27 @@ export function scheduledReminders(shift: DayShift, record: Pick<AttendanceRecor
   }
   return result.sort((a, b) => a.at.localeCompare(b.at));
 }
+
+
+/** Live overview only: open shifts never become confirmed absences or completed OT. */
+export function dailyAttendanceStatus(employee:Employee,date:string,records:readonly AttendanceRecord[],
+  openDate:string|undefined,leaves:readonly LeaveRequest[],holidays:ReadonlySet<string>,synced:ReadonlySet<number>,now:number){
+  const daily=records.find(r=>r.date===date);
+  const open=openDate?records.find(r=>r.date===openDate&&r.checkIn&&!r.checkOut):undefined;
+  const record=open??daily;
+  const shift=effectiveShift(date,employee.workPattern,holidays);
+  const known=shift.kind!=='work'||synced.has(Number(date.slice(0,4)));
+  const approved=leaves.filter(l=>l.employeeId===employee.id&&l.status==='approved'&&l.startDate<=date&&l.endDate>=date);
+  const am=approved.some(l=>l.portion==='full'||l.portion==='morning'),pm=approved.some(l=>l.portion==='full'||l.portion==='afternoon');
+  const full=am&&pm;
+  const rowShift=record?effectiveShift(record.date,employee.workPattern,holidays):shift;
+  const rowKnown=rowShift.kind!=='work'||synced.has(Number(rowShift.date.slice(0,4)));
+  const rowAm=record?leaves.some(l=>l.employeeId===employee.id&&l.status==='approved'&&l.startDate<=record.date&&l.endDate>=record.date&&l.portion!=='afternoon'):am;
+  const late=record&&rowKnown&&!rowAm?latenessMinutes(record.checkIn,rowShift,!!record.lateExemptionReason):null;
+  const overtime=!!open&&rowKnown&&(rowShift.kind!=='work'||now>=bangkokInstant(open.date,'19:00'));
+  const incomplete=!!record&&(!record.checkIn||(!!record.checkIn&&!record.checkOut&&!open)||!!open&&open.date!==date);
+  const ended=!!open&&rowKnown&&rowShift.kind==='work'&&now>=bangkokInstant(open.date,'17:00')&&!overtime;
+  const eligible=employee.active&&!!employee.startDate&&employee.startDate<=date;
+  const status=!eligible?'inactive':openDate&&!open?'unknown':open?(overtime?'ot':ended?'checkout':'working'):daily?.checkIn&&daily.checkOut?'finished':daily?'incomplete':!known?'unknown':shift.kind!=='work'?'holiday':full?'leave':am?'leave':now<bangkokInstant(date,'08:00')?'scheduled':'waiting';
+  return {record,status,late,ot:overtime,incomplete,leave:eligible&&approved.length>0&&known&&shift.kind==='work',leaveText:approved.map(l=>l.type+' ('+(l.portion==='full'?'เต็มวัน':l.portion==='morning'?'ครึ่งวันเช้า':'ครึ่งวันบ่าย')+')').join(' / '),arrived:!!daily?.checkIn||!!open,eligible};
+}
