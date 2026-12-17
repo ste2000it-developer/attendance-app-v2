@@ -19,6 +19,7 @@ import '../src/live-access.css';
 import '../src/styles.css';
 import '../src/hr-touch-app.css';
 import '../src/hr-leave-native.css';
+import '../src/hr-employees-compact.css';
 const noop=()=>{};
 const roleParam=new URLSearchParams(location.search).get('role');
 const role={role:roleParam==='employee'?'employee' as const:'dev' as const,active:roleParam!=='inactive-dev',code:'QA',firstName:'ทดสอบ',lastName:'ระบบ'};
@@ -75,7 +76,7 @@ function AvatarSyncFixture(){
    read:async()=>{setReads(n=>n+1);const canvas=document.createElement('canvas');canvas.width=2;canvas.height=2;const ctx=canvas.getContext('2d')!;ctx.fillStyle=generation.current===1?'#1547b4':'#06bb35';ctx.fillRect(0,0,2,2);return await new Promise<Blob>(resolve=>canvas.toBlob(b=>resolve(b!),'image/png'));}
  }),[]);
  const refresh=()=>window.dispatchEvent(new Event('focus'));
- return <div><AdminEmployeeAvatar uid="qa-photo" enabled source={source}/><output id="qa-avatar-reads">{reads}</output><output id="qa-avatar-checks">{checks}</output><button onClick={refresh}>refresh avatar</button><button onClick={()=>{generation.current++;present.current=true;refresh();}}>change avatar</button><button onClick={()=>{present.current=false;refresh();}}>delete avatar</button></div>;
+ return <div className="hr-page"><AdminEmployeeAvatar uid="qa-photo" enabled source={source}/><output id="qa-avatar-reads">{reads}</output><output id="qa-avatar-checks">{checks}</output><button onClick={refresh}>refresh avatar</button><button onClick={()=>{generation.current++;present.current=true;refresh();}}>change avatar</button><button onClick={()=>{present.current=false;refresh();}}>delete avatar</button></div>;
 }
 const isSites=location.search.includes('sites=1');
 const sites=[{id:'qa',name:'ศูนย์ทดสอบจุดตอกบัตรที่มีชื่อสถานที่ยาว',kind:'site' as const,latitude:13.7,longitude:100.5,radiusMeters:100,enabled:true}];
