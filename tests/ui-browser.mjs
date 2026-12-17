@@ -198,6 +198,18 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   const firstLeave=page.locator('.hr-leave-request').filter({hasText:'QA001'});
   await firstLeave.locator('.hr-leave-summary').click();
   await check(page,'.hr-leave-detail');
+  if(isTouchLayout){
+    const sheet=page.getByRole('dialog',{name:'รายละเอียดใบลา'});
+    assert(await sheet.evaluate(e=>e.matches(':modal')),'Touch leave details must be a real modal');
+    assert(await page.locator('html').evaluate(e=>getComputedStyle(e).overflowY==='hidden'));
+    assert.equal(await page.locator('.hr-leave-request .hr-leave-avatar').first().evaluate(e=>getComputedStyle(e).borderRadius),'50%');
+    await sheet.getByRole('button',{name:'ปิดรายละเอียดใบลา'}).click();
+    await sheet.waitFor({state:'hidden'});
+    await firstLeave.locator('.hr-leave-summary').click();
+    await sheet.waitFor();
+  } else {
+    assert.equal(await page.locator('.hr-leave-detail-sheet').count(),0,'Desktop preserves the inline expansion');
+  }
   await page.getByText('เหตุผลทดลองที่ต้องอ่านได้ครบทุกอุปกรณ์',{exact:true}).waitFor();
   await page.getByRole('button',{name:'ดูเอกสารแนบ',exact:true}).click();
   await check(page,'.hr-leave-image');
@@ -234,6 +246,29 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('.hr-leave-filters [data-filter=all]').click();
   assert.equal(await page.locator('.hr-leave-request').count(),4);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  if(viewport.width===390 || viewport.width===768){
+    // The same real leave screen in the opt-in design preview. No Firebase data.
+    await page.goto(base+'?hr-preview=1&hr-page=leave&hr-sample=1&hr-theme=night');
+    await page.locator('.hr-leave-panel').waitFor();
+    assert.equal(await page.locator('.hr-page').getAttribute('data-hr-dark'),'true');
+    assert.equal(await page.locator('.hr-page').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(14, 35, 59)');
+    assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'),'#0e233b');
+    assert.equal(await page.locator('.hr-leave-request').count(),2);
+    await page.locator('.hr-leave-summary').first().click();
+    const darkSheet=page.getByRole('dialog',{name:'รายละเอียดใบลา'});
+    await darkSheet.waitFor();
+    assert.equal(await darkSheet.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(24, 46, 71)');
+    assert.equal(await darkSheet.evaluate(e=>getComputedStyle(e).color),'rgb(240, 246, 255)');
+    await darkSheet.getByRole('button',{name:'ปิดรายละเอียดใบลา'}).click();
+    await darkSheet.waitFor({state:'hidden'});
+    await page.locator('.hr-mobile-tabs').getByRole('button',{name:'ภาพรวม',exact:true}).click();
+    assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'),'#ffffff');
+    await page.goto(base+'?hr-preview=1&hr-page=leave&hr-sample=1&hr-theme=light');
+    await page.locator('.hr-leave-panel').waitFor();
+    assert.equal(await page.locator('.hr-page').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
+    assert.equal(await page.locator('.hr-leave-panel').evaluate(e=>getComputedStyle(e).borderTopWidth),'0px');
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  }
   console.log('PASS admin leave review '+engine+' '+viewport.width+'x'+viewport.height);
   await page.goto(base+'tests/ui-harness.html?sandbox=1');
    const devBar=page.locator('.app-shell > .sandbox-bar');

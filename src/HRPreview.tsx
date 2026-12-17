@@ -22,11 +22,25 @@ import LiveReportPanel from './LiveReportPanel';
 import LiveWorkPanel from './LiveWorkPanel';
 import LiveHolidayPanel from './LiveHolidayPanel';
 import './hr-touch-app.css';
+import './hr-leave-native.css';
+import { getBangkokPeriod } from './theme';
+import { useAdminTouchLayout } from './useAdminTouchLayout';
 
 type Tab = 'overview' | 'employees' | 'schedules' | 'holidays' | 'leave' | 'reports';
 export type DemoEmployee = Employee & { googleEmail: string };
 export type LiveHR = { employees: DemoEmployee[]; loaded:boolean; error:string; email:string; busy:boolean; signOut:()=>void; onBackToEmployee?:()=>void; save:(employee:DemoEmployee)=>Promise<void>; setActive:(id:string,active:boolean)=>Promise<void> };
 type DemoLeave = LeaveRequest & { id: string; reviewedAt?: string; attachmentName?:string };
+// Opt-in preview data only: never passed to the authenticated admin workspace.
+const previewEmployees: DemoEmployee[] = [
+  { id:'preview-a', code:'DEMO01', firstName:'กานต์', lastName:'ตัวอย่าง', nickname:'กานต์', department:'ฝ่ายช่าง', position:'ช่างเทคนิค', startDate:'2026-01-01', workPattern:'field', active:true, googleEmail:'demo01@example.invalid' },
+  { id:'preview-b', code:'DEMO02', firstName:'มินท์', lastName:'ตัวอย่าง', nickname:'มินท์', department:'สำนักงาน', position:'ธุรการ', startDate:'2026-01-01', workPattern:'office', active:true, googleEmail:'demo02@example.invalid' },
+];
+const previewLeaves: DemoLeave[] = [
+  { id:'preview-l1', employeeId:'preview-a', type:'ลาป่วย', startDate:'2026-12-18', endDate:'2026-12-18', portion:'full', status:'pending', reason:'มีอาการไม่สบาย ขอพักรักษาตัว 1 วัน' },
+  { id:'preview-l2', employeeId:'preview-b', type:'ลาพักร้อนประจำปี', startDate:'2026-12-21', endDate:'2026-12-22', portion:'full', status:'pending', reason:'ทำธุระส่วนตัว' },
+  { id:'preview-l3', employeeId:'preview-a', type:'ลากิจโดยไม่รับค่าจ้าง', startDate:'2026-12-15', endDate:'2026-12-15', portion:'morning', status:'approved', reason:'ติดต่อธุระส่วนตัว' },
+  { id:'preview-l4', employeeId:'preview-b', type:'อื่น ๆ', startDate:'2026-12-10', endDate:'2026-12-10', portion:'afternoon', status:'rejected', reason:'ตัวอย่างสถานะไม่อนุมัติ' },
+];
 const primaryTabs: Tab[] = ['overview', 'leave', 'schedules', 'reports'];
 const setupTabs: Tab[] = ['employees', 'holidays'];
 const tabNames: Record<Tab, string> = {
@@ -71,7 +85,37 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
       document.body.classList.remove('hr-admin-active');
     };
   }, []);
-  const [tab, setTab] = useState<Tab>('overview');
+  const previewParams = !live ? new URLSearchParams(window.location.search) : null;
+  const samplePreview = previewParams?.get('hr-sample') === '1';
+  const overrideTheme = previewParams?.get('hr-theme');
+  const touchLayout = useAdminTouchLayout();
+  const [tab, setTab] = useState<Tab>(() => previewParams?.get('hr-page') === 'leave' ? 'leave' : 'overview');
+  const [night, setNight] = useState(() => getBangkokPeriod(new Date()) === 'night');
+  useEffect(() => {
+    if (tab !== 'leave' || !touchLayout) return;
+    const sync = () => setNight(getBangkokPeriod(new Date()) === 'night');
+    sync();
+    const timer = window.setInterval(sync, 30000);
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('focus', sync);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('focus', sync);
+    };
+  }, [tab, touchLayout]);
+  // The first redesigned screen follows the clock app's Bangkok day/night palette.
+  // Only the sandbox can force a theme for design comparison.
+  const leaveNight = tab === 'leave' && touchLayout && (overrideTheme === 'night' || (overrideTheme !== 'light' && night));
+  useEffect(() => {
+    if (tab !== 'leave' || !touchLayout) return;
+    const theme = document.querySelector('meta[name="theme-color"]');
+    const chrome = leaveNight ? '#0e233b' : '#ffffff';
+    theme?.setAttribute('content', chrome);
+    return () => {
+      if (theme?.getAttribute('content') === chrome) theme.setAttribute('content', '#ffffff');
+    };
+  }, [tab, touchLayout, leaveNight]);
   const [showEmployeeForm, setShowEmployeeForm] = useState(false);
   const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null);
   const [employeeError, setEmployeeError] = useState('');
@@ -108,13 +152,13 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
     setShowPunchForm(false);
     window.scrollTo({ top: 0 });
   };
-  const [demoEmployees, setEmployees] = useState<DemoEmployee[]>([]);
+  const [demoEmployees, setEmployees] = useState<DemoEmployee[]>(() => samplePreview ? previewEmployees : []);
   const employees=live?.employees??demoEmployees;
   const [employeeBusy,setEmployeeBusy]=useState(false);
   const [employeeMissing,setEmployeeMissing]=useState<string[]>([]);
   const [shifts, setShifts] = useState<{ employeeId: string; shift: DayShift }[]>([]);
   const [holidays, setHolidays] = useState<string[]>([]);
-  const [demoLeaves, setLeaves] = useState<DemoLeave[]>([]);
+  const [demoLeaves, setLeaves] = useState<DemoLeave[]>(() => samplePreview ? previewLeaves : []);
   const liveLeaves=useLiveLeaves(!!live);
   const leaves=live?liveLeaves.rows:demoLeaves;
   const decideLeave=async(request:DemoLeave,status:'approved'|'rejected')=>{
@@ -278,7 +322,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
     return employee ? employee.firstName + ' ' + employee.lastName : '—';
   };
   return (
-    <div className="hr-page">
+    <div className="hr-page" data-hr-view={tab} data-hr-dark={leaveNight ? 'true' : undefined}>
       <aside className="hr-sidebar" aria-label="เมนูจัดการ HR">
         <div className="hr-brand">
           <span className="hr-brand__icon" aria-hidden="true"><img src={import.meta.env.BASE_URL + 'icon.svg'} alt="" /></span>
@@ -324,7 +368,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
             <span className="hr-mobile-brand" aria-hidden="true"><img src={import.meta.env.BASE_URL + 'icon.svg'} alt="" /></span>
             <div className="hr-header__titles">
               <span className="hr-eyebrow">Attendance / ผู้ดูแลระบบ</span>
-              <h1>{tab === 'overview' ? 'จัดการงานวันนี้' : tabNames[tab]}</h1>
+              <h1>{tab === 'overview' ? 'จัดการงานวันนี้' : tab === 'leave' && touchLayout ? 'คำขอลา' : tabNames[tab]}</h1>
               <p>{tabDescriptions[tab]}</p>
             </div>
           </div>
@@ -335,7 +379,8 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         </header>
         <div className="hr-demo-banner" role="status" data-live={!!live}>
           <Info size={19} />
-          <span>{live?'ข้อมูลพนักงาน ตอกบัตร การลา และรายงานเชื่อม Firebase · รอปฏิทินบริษัทเพื่อสรุปวันหยุดครบถ้วน':'พื้นที่ทดลองเท่านั้น — ข้อมูลที่กรอกจะหายเมื่อรีเฟรช ไม่มีการบันทึกเข้าระบบบริษัท'}</span>
+          <span className="hr-demo-banner__full">{live?'ข้อมูลพนักงาน ตอกบัตร การลา และรายงานเชื่อม Firebase · รอปฏิทินบริษัทเพื่อสรุปวันหยุดครบถ้วน':'พื้นที่ทดลองเท่านั้น — ข้อมูลที่กรอกจะหายเมื่อรีเฟรช ไม่มีการบันทึกเข้าระบบบริษัท'}</span>
+          {!live && <span className="hr-demo-banner__short">โหมดทดลอง · ไม่บันทึกข้อมูลจริง</span>}
         </div>
         <nav className="hr-mobile-tabs" aria-label="เมนูจัดการ">
           {[...primaryTabs, ...setupTabs].map(key => {

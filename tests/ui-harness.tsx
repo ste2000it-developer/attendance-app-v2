@@ -16,6 +16,7 @@ import {AttendanceSelect,AttendanceDate} from '../src/AttendanceControls';
 import '../src/live-access.css';
 import '../src/styles.css';
 import '../src/hr-touch-app.css';
+import '../src/hr-leave-native.css';
 const noop=()=>{};
 const roleParam=new URLSearchParams(location.search).get('role');
 const role={role:roleParam==='employee'?'employee' as const:'dev' as const,active:roleParam!=='inactive-dev',code:'QA',firstName:'ทดสอบ',lastName:'ระบบ'};
@@ -56,7 +57,7 @@ function AdminLeaveFixture(){
   document.body.classList.add('hr-admin-active');
   return()=>{document.documentElement.classList.remove('hr-admin-active');document.body.classList.remove('hr-admin-active');};
  },[]);
- return <div className="hr-page"><aside className="hr-sidebar"><strong>Attendance</strong></aside><div className="hr-workspace"><header className="hr-header"><h1>การลา</h1></header><main className="hr-content-area"><AdminLeavePanel leaves={leaves} employees={testEmployees} ready error="" employeesReady employeesError="" filter={filter} onFilter={setFilter}
+ return <div className="hr-page" data-hr-view="leave" data-hr-dark={location.search.includes("leave-night=1") ? "true" : undefined}><aside className="hr-sidebar"><strong>Attendance</strong></aside><div className="hr-workspace"><header className="hr-header"><h1>การลา</h1></header><main className="hr-content-area"><AdminLeavePanel leaves={leaves} employees={testEmployees} ready error="" employeesReady employeesError="" filter={filter} onFilter={setFilter}
   onReview={async(request,status)=>{if(fail){setFail(false);throw new Error('บันทึกไม่สำเร็จ ทดลองใหม่');}setLeaves(old=>old.map(r=>r.id===request.id?{...r,status}:r));}}
   onExport={async()=>{}}
   readAttachment={async()=>new Blob([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lfoAAAAASUVORK5CYII='),c=>c.charCodeAt(0))],{type:'image/png'})}

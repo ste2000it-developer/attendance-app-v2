@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, Check, ChevronDown, ClipboardList, Download, ExternalLink, FileSpreadsheet, Paperclip, Plus, Search, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, ChevronRight, ClipboardList, Download, ExternalLink, FileSpreadsheet, Paperclip, Plus, Search, X } from 'lucide-react';
 import type { Employee } from './domain/attendanceRules';
 import type { StoredLeave } from './liveLeave';
 import './hr-leave-review.css';
+import { useAdminTouchLayout } from './useAdminTouchLayout';
+import { useSheetSwipe } from './useSheetSwipe';
 
 export type LeaveFilter = StoredLeave['status'] | 'all';
 type ReviewStatus = 'approved' | 'rejected';
@@ -27,6 +29,7 @@ const prettyDate = (date: string) => date.split('-').reverse().join('/');
 const period = (r: StoredLeave) => r.startDate === r.endDate ? prettyDate(r.startDate) : prettyDate(r.startDate) + ' – ' + prettyDate(r.endDate);
 const portion = (r: StoredLeave) => r.portion === 'morning' ? 'ครึ่งวันเช้า' : r.portion === 'afternoon' ? 'ครึ่งวันบ่าย' : 'เต็มวัน';
 const fullName = (employee?: Employee) => employee ? [employee.firstName, employee.lastName].filter(Boolean).join(' ') || 'ไม่ระบุชื่อ' : 'ไม่พบข้อมูลพนักงาน';
+function initials(employee?: Employee) { return Array.from(employee?.firstName?.trim() || '?')[0] || '?'; }
 function personColor(id: string) {
   let hash = 0;
   for (const char of id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
@@ -84,6 +87,7 @@ function Attachment({ request, read }: { request: StoredLeave; read?: Props['rea
 }
 
 export default function AdminLeavePanel({ leaves, employees, ready, error, employeesReady, employeesError, filter, onFilter, onReview, onExport, readAttachment, onCreate }: Props) {
+  const touchLayout = useAdminTouchLayout();
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ id: string; status: ReviewStatus } | null>(null);
@@ -94,6 +98,26 @@ export default function AdminLeavePanel({ leaves, employees, ready, error, emplo
   const reviewing = useRef(false);
   const exportingRef = useRef(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const detailDialogRef = useRef<HTMLDialogElement>(null);
+  const [detailClosing, setDetailClosing] = useState(false);
+  const detailClosingTimer = useRef<number | null>(null);
+  const closeDetail = () => {
+    if (busy || confirm || detailClosing) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setExpanded(null);
+      return;
+    }
+    setDetailClosing(true);
+    detailClosingTimer.current = window.setTimeout(() => {
+      setExpanded(null);
+      setDetailClosing(false);
+      detailClosingTimer.current = null;
+    }, 200);
+  };
+  const sheetSwipe = useSheetSwipe(closeDetail, busy || !!confirm || detailClosing);
+  useEffect(() => () => {
+    if (detailClosingTimer.current !== null) window.clearTimeout(detailClosingTimer.current);
+  }, []);
   const employeesById = new Map(employees.map(e => [e.id, e]));
   const counts = { pending: 0, approved: 0, rejected: 0, all: leaves.length };
   for (const row of leaves) counts[row.status]++;
@@ -106,6 +130,13 @@ export default function AdminLeavePanel({ leaves, employees, ready, error, emplo
   const confirming = confirm && leaves.find(r => r.id === confirm.id);
   const confirmEmployee = confirming ? employeesById.get(confirming.employeeId) : undefined;
   const canReview = ready && !error && employeesReady && !employeesError;
+  const visibleDetailId = touchLayout && filtered.some(r => r.id === expanded) ? expanded : null;
+  useEffect(() => {
+    const sheet = detailDialogRef.current;
+    if (!visibleDetailId || !sheet) return;
+    if (!sheet.open) sheet.showModal();
+    return () => { if (sheet.open) sheet.close(); };
+  }, [visibleDetailId]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -167,30 +198,50 @@ export default function AdminLeavePanel({ leaves, employees, ready, error, emplo
         const employee = employeesById.get(request.employeeId);
         const open = expanded === request.id;
         const detailsId = 'hr-leave-detail-' + request.id;
+        const detail = open ? <div className="hr-leave-detail">
+          <div className="hr-leave-detail-content">
+            {touchLayout && <>
+              <div className="hr-leave-sheet-person">
+                <span className="hr-leave-avatar" aria-hidden="true">{initials(employee)}</span>
+                <div><strong>{fullName(employee)}</strong><small>{employee ? [employee.code, employee.nickname, employee.department].filter(Boolean).join(' · ') : 'ไม่พบข้อมูลพนักงาน'}</small></div>
+                <span className={'hr-leave-status hr-leave-status--' + request.status}>{statusNames[request.status]}</span>
+              </div>
+              <dl className="hr-leave-sheet-meta">
+                <div><dt>ประเภทการลา</dt><dd>{request.type}</dd></div>
+                <div><dt>วันที่ลา</dt><dd>{period(request)}</dd></div>
+                <div><dt>ระยะเวลา</dt><dd>{portion(request)}</dd></div>
+              </dl>
+            </>}
+            <div className="hr-leave-detail-grid">
+              <section><h4>เหตุผลการลา</h4><p className="hr-leave-reason">{request.reason?.trim() || 'ไม่ได้ระบุเหตุผล'}</p></section>
+              <Attachment key={request.id} request={request} read={readAttachment} />
+            </div>
+            {!employee && <p className="hr-leave-error" role="alert">ยังไม่สามารถพิจารณาหรือส่งออกใบลาได้ เพราะไม่พบข้อมูลพนักงาน</p>}
+          </div>
+          <div className="hr-leave-detail-actions">
+            <button className="hr-leave-action" type="button" disabled={!employee || exporting !== null} onClick={() => void exportFile(request)}><FileSpreadsheet size={18} aria-hidden="true" />{exporting === request.id ? 'กำลังส่งออก...' : 'Excel A5'}</button>
+            {request.status === 'pending' && <div className="hr-leave-review-actions">
+              <button className="hr-leave-action hr-leave-reject" type="button" disabled={!employee || !canReview || busy} onClick={() => beginReview(request, 'rejected')}><X size={18} aria-hidden="true" />ไม่อนุมัติ</button>
+              <button className="hr-leave-action hr-leave-approve" type="button" disabled={!employee || !canReview || busy} onClick={() => beginReview(request, 'approved')}><Check size={19} aria-hidden="true" />อนุมัติ</button>
+            </div>}
+          </div>
+        </div> : null;
         return <article key={request.id} className={'hr-leave-request hr-leave-person-' + personColor(request.employeeId)} data-open={open}>
-          <button type="button" className="hr-leave-summary" aria-expanded={open} aria-controls={detailsId} onClick={() => setExpanded(open ? null : request.id)}>
+          <button type="button" className="hr-leave-summary" aria-expanded={open} aria-controls={detailsId} aria-haspopup={touchLayout ? 'dialog' : undefined} onClick={() => setExpanded(open ? null : request.id)}>
+            <span className="hr-leave-avatar" aria-hidden="true">{initials(employee)}</span>
             <span className="hr-leave-person"><strong>{fullName(employee)}</strong><small>{employee ? [employee.code, employee.nickname, employee.department].filter(Boolean).join(' · ') : 'ไม่สามารถยืนยันชื่อพนักงานได้'}</small></span>
             <span className="hr-leave-kind">{request.type}{request.attachmentName && <small><Paperclip size={13} aria-hidden="true" />มีเอกสารแนบ</small>}</span>
             <span className="hr-leave-period"><span>{period(request)}</span><small>{portion(request)}</small></span>
             <span className={'hr-leave-status hr-leave-status--' + request.status}>{statusNames[request.status]}</span>
-            <ChevronDown className="hr-leave-chevron" size={20} aria-hidden="true" />
+            {touchLayout ? <ChevronRight className="hr-leave-chevron" size={19} aria-hidden="true" /> : <ChevronDown className="hr-leave-chevron" size={20} aria-hidden="true" />}
           </button>
-          <div id={detailsId} hidden={!open}>
-            {open && <div className="hr-leave-detail">
-              <div className="hr-leave-detail-grid">
-                <section><h4>เหตุผลการลา</h4><p className="hr-leave-reason">{request.reason?.trim() || 'ไม่ได้ระบุเหตุผล'}</p></section>
-                <Attachment key={request.id} request={request} read={readAttachment} />
-              </div>
-              {!employee && <p className="hr-leave-error" role="alert">ยังไม่สามารถพิจารณาหรือส่งออกใบลาได้ เพราะไม่พบข้อมูลพนักงาน</p>}
-              <div className="hr-leave-detail-actions">
-                <button className="hr-leave-action" type="button" disabled={!employee || exporting !== null} onClick={() => void exportFile(request)}><FileSpreadsheet size={18} aria-hidden="true" />{exporting === request.id ? 'กำลังส่งออก...' : 'Excel A5'}</button>
-                {request.status === 'pending' && <div className="hr-leave-review-actions">
-                  <button className="hr-leave-action hr-leave-reject" type="button" disabled={!employee || !canReview || busy} onClick={() => beginReview(request, 'rejected')}><X size={18} aria-hidden="true" />ไม่อนุมัติ</button>
-                  <button className="hr-leave-action hr-leave-approve" type="button" disabled={!employee || !canReview || busy} onClick={() => beginReview(request, 'approved')}><Check size={19} aria-hidden="true" />อนุมัติ</button>
-                </div>}
-              </div>
-            </div>}
-          </div>
+          {touchLayout && open ? <dialog id={detailsId} ref={detailDialogRef} className="hr-leave-detail-sheet" data-closing={detailClosing} aria-labelledby={'hr-leave-sheet-title-' + request.id} onCancel={event => { event.preventDefault(); closeDetail(); }} {...sheetSwipe}>
+            <header className="hr-leave-sheet-header" data-sheet-drag>
+              <span className="hr-leave-sheet-handle" aria-hidden="true" />
+              <div><h2 id={'hr-leave-sheet-title-' + request.id}>รายละเอียดใบลา</h2><button type="button" aria-label="ปิดรายละเอียดใบลา" onClick={closeDetail}>ปิด</button></div>
+            </header>
+            {detail}
+          </dialog> : <div id={detailsId} hidden={!open}>{detail}</div>}
         </article>;
       })}
     </div>}
