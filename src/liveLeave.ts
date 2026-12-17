@@ -18,8 +18,11 @@ export function attachmentType(file:File){
   if(file.name.length>240)throw new Error('ชื่อไฟล์ยาวเกินไป');
   return type;
 }
+export function readLeaveAttachment(uid:string,id:string){
+  return getBlob(attachmentRef(uid,id),attachmentLimit);
+}
 export async function downloadLeaveAttachment(uid:string,id:string,name:string){
-  const blob=await getBlob(attachmentRef(uid,id),attachmentLimit);
+  const blob=await readLeaveAttachment(uid,id);
   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name.replace(/[\\/]/g,'_');document.body.append(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
 export function useLiveLeaves(enabled:boolean,uid?:string){

@@ -2,6 +2,9 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import type {User} from 'firebase/auth';
 import ProfilePage from '../src/ProfilePage';
+import AdminLeavePanel, {type LeaveFilter} from '../src/AdminLeavePanel';
+import type {Employee} from '../src/domain/attendanceRules';
+import type {StoredLeave} from '../src/liveLeave';
 import {AppScreen} from '../src/App';
 import PunchSuccess from '../src/PunchSuccess';
 import {useForegroundLocation} from '../src/liveAttendance';
@@ -31,9 +34,35 @@ function GpsFixture(){
  const state=useForegroundLocation(true);
  return <div><output id="qa-gps">{state.reading?'ready':state.error||'checking'}</output><output id="qa-gps-lat">{state.reading?.latitude??''}</output><button onClick={state.request}>retry</button><button onClick={()=>state.publishFix({latitude:13.999,longitude:100.5,accuracyMeters:10},Date.now())}>publish punch fix</button></div>;
 }
+const isAdminLeave=location.search.includes('admin-leave=1');
+const testEmployees:Employee[]=[
+ {id:'qa-a',code:'QA001',firstName:'สมชาย',lastName:'ทดสอบระบบชื่อยาวสำหรับจอมือถือ',nickname:'ชาย',department:'ฝ่ายช่าง',position:'ช่าง',startDate:'2026-01-01',workPattern:'field',active:true},
+ {id:'qa-b',code:'QA002',firstName:'สมหญิง',lastName:'ทดลอง',department:'สำนักงาน',position:'ธุรการ',startDate:'2026-01-01',workPattern:'office',active:true},
+];
+const testLeaves:StoredLeave[]=[
+ {id:'qa-one',employeeId:'qa-a',type:'ลาป่วย',startDate:'2026-12-18',endDate:'2026-12-18',portion:'morning',status:'pending',reason:'เหตุผลทดลองที่ต้องอ่านได้ครบทุกอุปกรณ์',attachmentName:'test-medical-document-long-file-name.png'},
+ {id:'qa-two',employeeId:'qa-b',type:'ลาเพื่อฝึกอบรม/พัฒนาความรู้',startDate:'2026-12-17',endDate:'2026-12-19',portion:'full',status:'pending',reason:'ทดสอบการลาอบรม'},
+ {id:'qa-three',employeeId:'qa-b',type:'อื่น ๆ',startDate:'2026-12-09',endDate:'2026-12-09',portion:'afternoon',status:'approved'},
+ {id:'qa-four',employeeId:'qa-a',type:'ลาฉุกเฉิน',startDate:'2026-12-08',endDate:'2026-12-08',portion:'full',status:'rejected'},
+];
+function AdminLeaveFixture(){
+ const [leaves,setLeaves]=React.useState(testLeaves);
+ const [filter,setFilter]=React.useState<LeaveFilter>('pending');
+ const [fail,setFail]=React.useState(true);
+ React.useEffect(()=>{
+  document.documentElement.classList.add('hr-admin-active');
+  document.body.classList.add('hr-admin-active');
+  return()=>{document.documentElement.classList.remove('hr-admin-active');document.body.classList.remove('hr-admin-active');};
+ },[]);
+ return <div className="hr-page"><aside className="hr-sidebar"><strong>Attendance</strong></aside><div className="hr-workspace"><header className="hr-header"><h1>การลา</h1></header><main className="hr-content-area"><AdminLeavePanel leaves={leaves} employees={testEmployees} ready error="" employeesReady employeesError="" filter={filter} onFilter={setFilter}
+  onReview={async(request,status)=>{if(fail){setFail(false);throw new Error('บันทึกไม่สำเร็จ ทดลองใหม่');}setLeaves(old=>old.map(r=>r.id===request.id?{...r,status}:r));}}
+  onExport={async()=>{}}
+  readAttachment={async()=>new Blob([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lfoAAAAASUVORK5CYII='),c=>c.charCodeAt(0))],{type:'image/png'})}
+ /></main></div></div>;
+}
 const isSites=location.search.includes('sites=1');
 const sites=[{id:'qa',name:'ศูนย์ทดสอบจุดตอกบัตรที่มีชื่อสถานที่ยาว',kind:'site' as const,latitude:13.7,longitude:100.5,radiusMeters:100,enabled:true}];
-createRoot(document.getElementById('root')!).render(isSandbox?<AppScreen sandbox onExitSandbox={noop}/>:isSuccess?<div className="app-shell" data-period={successNight?'night':'day'} data-view="home"><div className="dialog-backdrop"><section className="app-dialog app-dialog--success" role="dialog" aria-labelledby="dialog-title"><PunchSuccess open={false} date="2026-12-10" time="2026-12-10T10:12:00Z" location="สถานที่ทดสอบชื่อยาวสำหรับตรวจสอบการตัดบรรทัด" onClose={noop}/></section></div></div>:isPush?<PushFixture/>:isGps?<React.StrictMode><GpsFixture/></React.StrictMode>:isSites?<dialog open className="dev-sites-sheet"><div className="dev-sites-sheet__inner"><div className="dev-sites-sheet__content"><SitesPanelView compact source={{sites,ready:true,error:''}}/></div></div></dialog>:isForm?
+createRoot(document.getElementById('root')!).render(isAdminLeave?<AdminLeaveFixture/>:isSandbox?<AppScreen sandbox onExitSandbox={noop}/>:isSuccess?<div className="app-shell" data-period={successNight?'night':'day'} data-view="home"><div className="dialog-backdrop"><section className="app-dialog app-dialog--success" role="dialog" aria-labelledby="dialog-title"><PunchSuccess open={false} date="2026-12-10" time="2026-12-10T10:12:00Z" location="สถานที่ทดสอบชื่อยาวสำหรับตรวจสอบการตัดบรรทัด" onClose={noop}/></section></div></div>:isPush?<PushFixture/>:isGps?<React.StrictMode><GpsFixture/></React.StrictMode>:isSites?<dialog open className="dev-sites-sheet"><div className="dev-sites-sheet__inner"><div className="dev-sites-sheet__content"><SitesPanelView compact source={{sites,ready:true,error:''}}/></div></div></dialog>:isForm?
  <main className="live-access"><section className="live-panel live-register"><div className="live-fields">
  <label>ชื่อ<input id="qa-name" placeholder="ชื่อ"/></label>
  <label>ผิดพลาด<input id="qa-invalid" aria-invalid="true" defaultValue=""/></label>
