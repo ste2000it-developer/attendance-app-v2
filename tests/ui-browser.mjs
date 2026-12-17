@@ -187,11 +187,29 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   assert((await page.locator('.hr-report-breadcrumb').innerText()).includes('เดือน 1'));
   assert.equal(await page.locator('.hr-day-details').count(),0);
   await page.clock.setFixedTime(new Date('2026-12-08T16:38:00Z'));
+  // Sites have their own admin destination; only Dev can mutate them.
+  await page.goto(base+'?hr-preview=1&hr-page=sites');
+  await check(page,'.hr-sites-page');
+  await page.getByRole('button',{name:'เพิ่มพื้นที่',exact:true}).click();
+  await page.locator('.hr-sites-page input[name=name]').fill('ไซต์ทดสอบ');
+  await page.getByRole('button',{name:'ใช้ตำแหน่งปัจจุบัน',exact:true}).click();
+  await page.getByRole('button',{name:'บันทึกจุดตอกบัตร',exact:true}).click();
+  const added=page.locator('.hr-sites-page .hr-employee-account').filter({hasText:'ไซต์ทดสอบ'});
+  await added.getByRole('button',{name:'แก้ไข',exact:true}).click();
+  await page.locator('.hr-sites-page input[name=name]').fill('ไซต์แก้ไข');
+  await page.getByRole('button',{name:'บันทึกการแก้ไข',exact:true}).click();
+  await page.locator('.hr-sites-page .hr-employee-account').filter({hasText:'ไซต์แก้ไข'}).waitFor();
+  await page.goto(base+'?hr-preview=1&hr-page=sites&hr-role=admin');
+  assert.equal(await page.getByRole('button',{name:'เพิ่มพื้นที่',exact:true}).count(),0);
+  assert.equal(await page.locator('.hr-sites-page .dev-site-edit').count(),0);
   // All-employee report is the default Reports view in sample mode.
   await page.goto(base+'?hr-preview=1&hr-sample=1');
   await page.locator('.hr-mobile-tabs:visible,.hr-sidebar:visible').getByRole('button',{name:'รายงาน',exact:true}).click();
   await check(page,'.company-report');
   assert.equal(await page.locator('.company-person').count(),2);
+  const exportButton=page.getByRole('button',{name:'Export Excel',exact:true});
+  assert(await exportButton.isVisible());
+  assert.equal(await exportButton.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(21, 71, 180)');
   await page.locator('.company-detail-toggle').first().click();
   await check(page,'.company-details');
   assert((await page.locator('.company-details').innerText()).includes('OT วันหยุด'));
@@ -207,7 +225,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await touchNav.isVisible(),isTouchLayout);
   assert.equal(await page.locator('.hr-sidebar').isVisible(),!isTouchLayout);
   if(isTouchLayout){
-    assert.equal(await touchNav.getByRole('button').count(),6);
+    assert.equal(await touchNav.getByRole('button').count(),7);
     const navBox=await touchNav.boundingBox();
     assert(navBox&&Math.abs(navBox.y+navBox.height-viewport.height)<=1,'Admin bottom nav must sit at the bottom');
     assert.equal(await touchNav.evaluate(e=>getComputedStyle(e).position),'fixed');

@@ -219,7 +219,7 @@ export default function AdminLeavePanel({ leaves, employees, ready, error, emplo
             {!employee && <p className="hr-leave-error" role="alert">ยังไม่สามารถพิจารณาหรือส่งออกใบลาได้ เพราะไม่พบข้อมูลพนักงาน</p>}
           </div>
           <div className="hr-leave-detail-actions">
-            <button className="hr-leave-action" type="button" disabled={!employee || exporting !== null} onClick={() => void exportFile(request)}><FileSpreadsheet size={18} aria-hidden="true" />{exporting === request.id ? 'กำลังส่งออก...' : 'Excel A5'}</button>
+            <button className="hr-leave-action" type="button" disabled={!employee || exporting !== null} onClick={() => void exportFile(request)}><FileSpreadsheet size={18} aria-hidden="true" />{exporting === request.id ? 'กำลังส่งออก...' : 'Export Excel A5'}</button>
             {request.status === 'pending' && <div className="hr-leave-review-actions">
               <button className="hr-leave-action hr-leave-reject" type="button" disabled={!employee || !canReview || busy} onClick={() => beginReview(request, 'rejected')}><X size={18} aria-hidden="true" />ไม่อนุมัติ</button>
               <button className="hr-leave-action hr-leave-approve" type="button" disabled={!employee || !canReview || busy} onClick={() => beginReview(request, 'approved')}><Check size={19} aria-hidden="true" />อนุมัติ</button>

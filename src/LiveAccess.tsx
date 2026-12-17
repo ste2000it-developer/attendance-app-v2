@@ -89,7 +89,7 @@ function useProfileErrors() {
 function ProfileWarning({errors}:{errors:ProfileErrors}) {
   return Object.keys(errors).length ? <p className="live-validation-warning" role="alert">กรุณากรอกข้อมูลให้ครบ ({Object.keys(errors).length} ช่อง)</p>:null;
 }
-function Admin({user,onSignOut,authBusy,onBackToEmployee}:Props & {onBackToEmployee?:()=>void}){
+function Admin({user,onSignOut,authBusy,onBackToEmployee,canManageSites}:Props & {onBackToEmployee?:()=>void;canManageSites:boolean}){
   const [employees,setEmployees]=useState<DemoEmployee[]>([]);
   const [loaded,setLoaded]=useState(false);
   const [error,setError]=useState('');
@@ -114,7 +114,7 @@ function Admin({user,onSignOut,authBusy,onBackToEmployee}:Props & {onBackToEmplo
       tx.update(ref,{code,firstName:employee.firstName,lastName:employee.lastName,nickname:employee.nickname??'',department:employee.department,position:employee.position,startDate:employee.startDate,workPattern:employee.workPattern,...('scheduleType' in old.data()?{scheduleType:deleteField()}: {})});
     });
   };
-  return <Suspense fallback={<main className="live-access"><section className="live-panel"><AccessLoading title="กำลังเปิดระบบ Admin" detail="กำลังโหลดหน้าจอจัดการ"/></section></main>}><HRPreview live={{employees,loaded,error,email:user.email??'',busy:authBusy,signOut:onSignOut,onBackToEmployee,save,setActive:(uid,active)=>updateDoc(doc(db,'users',uid),{active})}}/></Suspense>;
+  return <Suspense fallback={<main className="live-access"><section className="live-panel"><AccessLoading title="กำลังเปิดระบบ Admin" detail="กำลังโหลดหน้าจอจัดการ"/></section></main>}><HRPreview live={{employees,loaded,error,email:user.email??'',busy:authBusy,signOut:onSignOut,onBackToEmployee,canManageSites,save,setActive:(uid,active)=>updateDoc(doc(db,'users',uid),{active})}}/></Suspense>;
 }
 export default function LiveAccess({user,onSignOut,authBusy}:Props) {
   const [account,setAccount]=useState<LiveAccount|null>(null);
@@ -158,7 +158,7 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
     delete root.dataset.bootTheme;delete root.dataset.view;delete root.dataset.period;delete root.dataset.calendarOpen;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content','#ffffff');
   },[ready,employeeReady,showAdmin]);
-  if(showAdmin) return <Admin user={user} onSignOut={onSignOut} authBusy={authBusy} onBackToEmployee={devAdminAllowed?()=>setDevAdminOpen(false):undefined}/>;
+  if(showAdmin) return <Admin user={user} onSignOut={onSignOut} authBusy={authBusy} canManageSites={account?.role==='dev'} onBackToEmployee={devAdminAllowed?()=>setDevAdminOpen(false):undefined}/>;
   if(employeeReady&&account) return <App account={account} onOpenAdmin={devAdminAllowed?()=>setDevAdminOpen(true):undefined}/>;
   const submit=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();

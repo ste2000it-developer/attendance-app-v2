@@ -1,0 +1,44 @@
+/* Match desktop admin to the employee app's blue palette, preserving status colors and the touch layout. */
+@media (min-width:1101px) and (hover:hover), (min-width:1101px) and (pointer:fine), (min-width:1401px) {
+ body.hr-admin-active,body.hr-admin-active #root{background:#fff!important}
+ .hr-page{--hr-accent:#1547b4;--hr-accent-dark:#123a94;--hr-soft:#eaf0fa;--hr-ink:#20242c;--hr-muted:#4e5e6d;--hr-bg:#fff;--hr-border:#b9c6d1}
+ .hr-page :is(.hr-sidebar,.hr-header,.hr-brand,.hr-card,.hr-task-grid button,.hr-stats article,.hr-year-months button,.hr-report-breadcrumb,.hr-detail-grid>div,.hr-day-grid>div,.hr-employee-account,.hr-employee-note,.hr-holiday-list>div,.hr-table-wrap){border-color:var(--hr-border)}
+ .hr-page :is(.hr-brand__icon,.hr-primary){background:var(--hr-accent);border-color:var(--hr-accent);color:#fff;box-shadow:none}
+ .hr-page .hr-primary:hover:not(:disabled){background:var(--hr-accent-dark);border-color:var(--hr-accent-dark)}
+ .hr-page :is(.hr-tabs button.active,.hr-tabs button.active svg,.hr-back,.hr-header__back,.hr-eyebrow,.hr-date-link,.hr-today__date,.hr-year-months button,.hr-holiday-list>div>span>svg,.hr-employee-account>svg,.hr-employee-note>svg){color:var(--hr-accent)}
+ .hr-page .hr-tabs button.active,.hr-page .hr-tabs button:hover{background:var(--hr-soft)}
+ .hr-page .hr-tabs button:not(.active) svg{color:#67717f}
+ .hr-page :is(.hr-secondary,.hr-icon-button){color:var(--hr-accent);border-color:#b9c6d1;background:#fff}
+ .hr-page :is(.hr-secondary,.hr-icon-button):hover:not(:disabled){background:var(--hr-soft);border-color:#9db5e8;color:var(--hr-accent)}
+ .hr-page :is(.hr-task-icon:not(.hr-task-icon--warm),.hr-stats article svg,.hr-empty-state>svg,.hr-step-number,.hr-flow-step){background:var(--hr-soft);color:var(--hr-accent)}
+ .hr-page .hr-task-grid button:hover,.hr-page .hr-year-months button:hover{background:#f1f5fc;border-color:#9db5e8}
+ .hr-page :is(.hr-today,.hr-detail-grid>div,.hr-day-grid>div,.hr-employee-account,.hr-employee-note,.hr-holiday-list>div,.hr-empty-state){background:#f5f7fa}
+ .hr-page :is(.hr-header h1,.hr-card h3,.hr-section-head h3,.hr-table-main,.hr-task-grid strong,.hr-stats article strong,.hr-detail-grid strong,.hr-day-grid strong,.hr-today h2){color:var(--hr-ink)}
+ .hr-page :is(.hr-header p,.hr-brand small,.hr-sidebar__label,.hr-task-grid small,.hr-stats article>span,.hr-table-wrap td small,.hr-detail-grid span,.hr-day-grid span){color:var(--hr-muted)}
+ .hr-page .hr-demo-banner[data-live=true]{background:#fff;border-color:var(--hr-border);color:var(--hr-muted)}
+ .hr-page .hr-demo-banner[data-live=true]>svg{color:var(--hr-accent)}
+ .hr-page .hr-table-wrap th,.hr-page .hr-leave-columns{background:#eef2f8;color:#46536b}
+ .hr-page .hr-table-wrap tbody tr:nth-child(even){background:#f8f9fb}
+ .hr-page .hr-table-wrap tbody tr:hover{background:#f1f5fc}
+ .hr-page .hr-text-button:not(.hr-text-button--approve):not(.hr-text-button--reject){color:var(--hr-accent);background:var(--hr-soft);border-color:#b9c6d1}
+ .hr-page .hr-report-breadcrumb button{color:var(--hr-accent);background:#f3f5f9}
+ .hr-page .hr-report-breadcrumb button[aria-current=step],.hr-page .hr-filter-tabs button.active{background:var(--hr-soft);color:var(--hr-accent);border-color:#9db5e8}
+ .hr-page .hr-leave-filters button[aria-pressed=true]{background:var(--hr-soft);color:var(--hr-accent);border-color:var(--hr-accent)}
+ .hr-page .hr-leave-filters button:hover,.hr-page .hr-leave-search:focus-within{border-color:var(--hr-accent);outline-color:var(--hr-accent)}
+ .hr-page .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid){color:var(--hr-accent);border-color:#b9c6d1;background:#fff}
+ .hr-page .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid):hover{background:var(--hr-soft)}
+ .hr-page .hr-leave-detail{background:#f7f8fa;border-top-color:var(--hr-border)}
+ .hr-page .hr-leave-summary:hover{background:#f1f5fc}
+ .hr-page .hr-message{background:var(--hr-soft);border-color:#b4c8ef;color:#21417c}
+ .hr-page .hr-message button{color:var(--hr-accent)}
+ .hr-page :is(button,input,select,a,summary):focus-visible{outline-color:#8eafea}
+ .hr-page .hr-card :is(input:not([type=checkbox]),select,textarea,.attendance-picker-trigger){border-color:#b9c6d1}
+ .hr-page .hr-card :is(input:not([type=checkbox]),select,textarea):focus{border-color:var(--hr-accent)}
+}
+.hr-page .hr-sites-page .hr-site-list{display:grid;gap:10px}
+.hr-page .hr-sites-page .hr-employee-account{display:flex;align-items:center;flex-wrap:wrap;min-width:0;gap:10px;border-color:#b9c6d1}
+.hr-page .hr-sites-page .dev-site-panel__pin{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:10px;background:#eaf0fa;color:#1547b4}
+.hr-page .hr-sites-page .dev-site-panel__identity{display:grid;min-width:120px;overflow-wrap:anywhere}
+.hr-page .hr-sites-page .dev-site-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.hr-page .hr-sites-page .dev-site-actions button{min-height:44px;padding:8px 10px}
+@media(max-width:600px){.hr-page .hr-sites-page .dev-site-actions{flex-basis:100%;justify-content:flex-end}.hr-page .hr-sites-page .hr-card-heading--actions{flex-wrap:wrap}}

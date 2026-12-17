@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowLeft, BarChart3, CalendarDays, CalendarOff, CheckCircle2, ChevronDown,
   ChevronRight, ClipboardList, Clock3, Info, LayoutDashboard,
-  Plus, RefreshCcw, Search, ShieldCheck, Users, X, LogOut,
+  Plus, RefreshCcw, Search, ShieldCheck, Users, X, LogOut, MapPin,
 } from 'lucide-react';
 import {
   type AttendanceRecord, type DayShift, type Employee, type LeaveRequest,
@@ -17,7 +17,7 @@ import { countLeaveForExport, reviewLeave, useLiveLeaves, readLeaveAttachment } 
 import AdminLeavePanel, { type LeaveFilter } from './AdminLeavePanel';
 import { sortEmployeesByCode, validateEmployeeIdentity } from './domain/employeeIdentity';
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
-import { LiveSitesPanel } from './LiveAttendanceAdmin';
+import { LiveSitesPanel, SandboxSitesPanel } from './LiveAttendanceAdmin';
 import LiveReportPanel from './LiveReportPanel';
 import CompanyReportPanel from './CompanyReportPanel';
 import DailyAttendanceDashboard from './DailyAttendanceDashboard';
@@ -25,12 +25,13 @@ import LiveWorkPanel from './LiveWorkPanel';
 import LiveHolidayPanel from './LiveHolidayPanel';
 import './hr-touch-app.css';
 import './hr-leave-native.css';
+import './hr-desktop-blue.css';
 import { getBangkokPeriod } from './theme';
 import { useAdminTouchLayout } from './useAdminTouchLayout';
 
-type Tab = 'overview' | 'employees' | 'schedules' | 'holidays' | 'leave' | 'reports';
+type Tab = 'overview' | 'employees' | 'schedules' | 'holidays' | 'leave' | 'reports' | 'sites';
 export type DemoEmployee = Employee & { googleEmail: string };
-export type LiveHR = { employees: DemoEmployee[]; loaded:boolean; error:string; email:string; busy:boolean; signOut:()=>void; onBackToEmployee?:()=>void; save:(employee:DemoEmployee)=>Promise<void>; setActive:(id:string,active:boolean)=>Promise<void> };
+export type LiveHR = { employees: DemoEmployee[]; loaded:boolean; error:string; email:string; busy:boolean; signOut:()=>void; onBackToEmployee?:()=>void; canManageSites:boolean; save:(employee:DemoEmployee)=>Promise<void>; setActive:(id:string,active:boolean)=>Promise<void> };
 type DemoLeave = LeaveRequest & { id: string; reviewedAt?: string; attachmentName?:string };
 // Opt-in preview data only: never passed to the authenticated admin workspace.
 const previewEmployees: DemoEmployee[] = [
@@ -44,14 +45,14 @@ const previewLeaves: DemoLeave[] = [
   { id:'preview-l4', employeeId:'preview-b', type:'อื่น ๆ', startDate:'2026-12-10', endDate:'2026-12-10', portion:'afternoon', status:'rejected', reason:'ตัวอย่างสถานะไม่อนุมัติ' },
 ];
 const primaryTabs: Tab[] = ['overview', 'leave', 'schedules', 'reports'];
-const setupTabs: Tab[] = ['employees', 'holidays'];
+const setupTabs: Tab[] = ['employees', 'holidays', 'sites'];
 const tabNames: Record<Tab, string> = {
   overview: 'ภาพรวม', employees: 'พนักงาน', schedules: 'ตารางงาน',
-  holidays: 'วันหยุด', leave: 'การลา', reports: 'รายงาน',
+  holidays: 'วันหยุด', leave: 'การลา', reports: 'รายงาน', sites: 'พื้นที่ตอกบัตร',
 };
 const tabIcons = {
   overview: LayoutDashboard, employees: Users, schedules: CalendarDays,
-  holidays: CalendarOff, leave: ClipboardList, reports: BarChart3,
+  holidays: CalendarOff, leave: ClipboardList, reports: BarChart3, sites: MapPin,
 } as const;
 const tabDescriptions: Record<Tab, string> = {
   overview: 'สรุปสิ่งที่ต้องดูและรายการสำคัญในที่เดียว',
@@ -60,6 +61,7 @@ const tabDescriptions: Record<Tab, string> = {
   holidays: 'วันหยุดบริษัทสำหรับการคำนวณตารางงานและการลา',
   leave: 'ตรวจสอบคำขอ อนุมัติ และส่งออกเอกสาร',
   reports: 'ตรวจเวลางาน การมาสาย และรอบสรุป OT',
+  sites: 'จัดการพิกัดสำนักงานและไซต์งาน',
 };
 const today = toThaiDate(new Date());
 const sampleLeaveTypes = [
@@ -91,7 +93,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   const samplePreview = previewParams?.get('hr-sample') === '1';
   const overrideTheme = previewParams?.get('hr-theme');
   const touchLayout = useAdminTouchLayout();
-  const [tab, setTab] = useState<Tab>(() => previewParams?.get('hr-page') === 'leave' ? 'leave' : 'overview');
+  const [tab, setTab] = useState<Tab>(() => previewParams?.get('hr-page') === 'leave' ? 'leave' : previewParams?.get('hr-page') === 'sites' ? 'sites' : 'overview');
   const [night, setNight] = useState(() => getBangkokPeriod(new Date()) === 'night');
   useEffect(() => {
     if (tab !== 'leave' || !touchLayout) return;
@@ -393,13 +395,13 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         <nav className="hr-mobile-tabs" aria-label="เมนูจัดการ">
           {[...primaryTabs, ...setupTabs].map(key => {
             const Icon = tabIcons[key];
-            return <button type="button" key={key}
+            return <button type="button" key={key} aria-label={tabNames[key]}
               className={tab === key ? 'active' : ''}
               aria-current={tab === key ? 'page' : undefined}
               onClick={() => navigate(key)}>
               <span className="hr-mobile-tab-icon"><Icon size={23} strokeWidth={1.9} aria-hidden="true" />
                 {key === 'leave' && pendingCount > 0 && <b className="hr-nav-count">{pendingCount > 99 ? '99+' : pendingCount}</b>}
-              </span><span className="hr-mobile-tab-label">{tabNames[key]}</span>
+              </span><span className="hr-mobile-tab-label">{key==='sites'?'พื้นที่':tabNames[key]}</span>
             </button>;
           })}
         </nav>
@@ -555,7 +557,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         </>}
         {live&&tab==='schedules'&&<section className="hr-card"><h3>เวลาทำงานประจำ</h3><div className="hr-detail-grid"><div><span>สำนักงาน</span><strong>จันทร์–ศุกร์</strong></div><div><span>ภาคสนาม</span><strong>จันทร์–เสาร์</strong></div><div><span>เวลางาน</span><strong>08:00–17:00</strong></div><div><span>เวลาเริ่ม OT</span><strong>19:00 น.</strong></div></div><p>วันหยุดบริษัทจะอัปเดตเมื่อเชื่อมปฏิทินแล้ว</p></section>}
         {live&&tab==='schedules'&&<LiveWorkPanel employees={employees}/>}
-        {live&&tab==='schedules'&&<LiveSitesPanel readOnly/>}
+        {tab==='sites'&&(live?<LiveSitesPanel readOnly={!live.canManageSites}/>:<SandboxSitesPanel readOnly={previewParams?.get('hr-role')==='admin'}/>)}
         {tab==='reports'&&(live||samplePreview)&&<>
           <nav className="hr-report-scope" aria-label="ประเภทรายงาน">
             <button type="button" aria-pressed={reportScope==='company'} onClick={()=>{setDailyReportTarget(null);setReportScope('company');}}><Users size={19}/> สรุปทุกคน</button>
