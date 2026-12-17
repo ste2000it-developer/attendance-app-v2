@@ -156,8 +156,12 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await manualTime.innerText(),'08:00 *');
   assert.equal(await manualTime.evaluate(e=>getComputedStyle(e).color),'rgb(118, 83, 181)');
   assert.equal(await manualTime.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
-  // Overview navigation opens the employee's full 25–24 cycle, not a single day.
+  // An explicit manual review opens the selected day, not the whole month.
   await page.locator('.daily-manual button').first().click();
+  await page.locator('.hr-day-details').waitFor();
+  assert((await page.locator('.hr-day-details').innerText()).includes('08:00 *'));
+  assert(await page.getByRole('button',{name:'ยืนยันเวลาที่กรอกเอง'}).isDisabled());
+  await page.getByRole('button',{name:'กลับรายเดือน'}).click();
   const timecard=page.locator('.hr-report-timecard--live');
   await timecard.waitFor({state:'visible'});
   assert.equal(await timecard.locator('tbody tr').count(),30);
@@ -169,17 +173,19 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   const manualRow=timecard.locator('tbody tr').filter({has:page.locator('.hr-manual-text')});
   assert((await manualRow.innerText()).includes('08:00 *'));
   assert((await manualRow.innerText()).includes('17:00'));
-  await manualRow.locator('.hr-date-link').click();
+  await manualRow.getByRole('button',{name:'รอยืนยันเวลา'}).click();
   const dayDetails=page.locator('.hr-day-details');
   await dayDetails.waitFor({state:'visible'});
   assert((await dayDetails.innerText()).includes('08:00 *'));
-  assert.equal(await dayDetails.getByRole('button',{name:'ตรวจสอบเวลาแล้ว'}).isDisabled(),true);
+  assert.equal(await dayDetails.getByRole('button',{name:'ยืนยันเวลาที่กรอกเอง'}).isDisabled(),true);
   // The 25th belongs to the next month's cycle without opening a picker.
   await page.clock.setFixedTime(new Date('2026-12-26T03:00:00Z'));
   await page.goto(base+'?hr-preview=1&hr-sample=1');
   await page.locator('.daily-summary button[data-kind=manual]').click();
   await page.locator('.daily-row').first().click();
   await page.locator('.daily-manual button').first().click();
+  await page.locator('.hr-day-details').waitFor();
+  await page.getByRole('button',{name:'กลับรายเดือน'}).click();
   await page.locator('.hr-report-timecard--live tbody tr').first().waitFor();
   assert.equal(await page.locator('.hr-report-timecard--live tbody tr').count(),31);
   assert((await page.locator('.hr-report-timecard--live tbody tr').first().innerText()).includes('25/12/2026'));

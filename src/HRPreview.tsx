@@ -120,7 +120,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
       if (theme?.getAttribute('content') === chrome) theme.setAttribute('content', '#ffffff');
     };
   }, [tab, touchLayout, leaveNight]);
-  const [dailyReportTarget,setDailyReportTarget]=useState<{id:string;date:string;record?:AttendanceRecord|null}|null>(null);
+  const [dailyReportTarget,setDailyReportTarget]=useState<{id:string;date:string;record?:AttendanceRecord|null;reviewDay?:boolean}|null>(null);
   const [reportScope,setReportScope]=useState<'company'|'individual'>('company');
   const [summaryPeriod,setSummaryPeriod]=useState(()=>attendanceCycleMonth(toThaiDate(new Date())));
   const [showEmployeeForm, setShowEmployeeForm] = useState(false);
@@ -148,7 +148,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   const [leaveFilter, setLeaveFilter] = useState<LeaveFilter>('pending');
   const [reportLevel, setReportLevel] = useState<'year' | 'month' | 'day'>('year');
   const [reportDay, setReportDay] = useState(today);
-  const navigate = (next: Tab, target: {id:string;date:string;record?:AttendanceRecord|null}|null = null) => {
+  const navigate = (next: Tab, target: {id:string;date:string;record?:AttendanceRecord|null;reviewDay?:boolean}|null = null) => {
     setDailyReportTarget(target);
     if(next==='reports'){setReportScope(target?'individual':'company');if(target)setSummaryPeriod(attendanceCycleMonth(target.date));}
     setTab(next);
@@ -412,7 +412,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
           </div>}
           <main className="hr-content">
         {tab === 'overview' && <>
-          {(live||samplePreview)&&<DailyAttendanceDashboard employees={employees} employeesReady={!live||live.loaded} employeesError={live?.error??''} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} preview={!live} onReport={(id,date,record)=>navigate('reports',{id,date,record})}/>}
+          {(live||samplePreview)&&<DailyAttendanceDashboard employees={employees} employeesReady={!live||live.loaded} employeesError={live?.error??''} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} preview={!live} onReport={(id,date,record,reviewDay)=>navigate('reports',{id,date,record,reviewDay})}/>}
           {!live&&!samplePreview&&<section className="hr-today">
             <div>
               <span className="hr-today__eyebrow">ภาพรวมระบบ</span><span className="hr-today__mobile">วันนี้</span>
@@ -563,7 +563,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
             <button type="button" aria-pressed={reportScope==='company'} onClick={()=>{setDailyReportTarget(null);setReportScope('company');}}><Users size={19}/> สรุปทุกคน</button>
             <button type="button" aria-pressed={reportScope==='individual'} onClick={()=>setReportScope('individual')}><ClipboardList size={19}/> รายบุคคล</button>
           </nav>
-          {reportScope==='company'?<CompanyReportPanel employees={employees} employeesReady={!live||live.loaded} employeesError={live?.error??''} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} period={summaryPeriod} onPeriod={setSummaryPeriod} preview={!live} onEmployee={(id,date,record)=>navigate('reports',{id,date,record})}/>:<LiveReportPanel key={dailyReportTarget?dailyReportTarget.id+':'+dailyReportTarget.date:'reports'} employees={employees} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} initialEmployeeId={dailyReportTarget?.id} initialDate={dailyReportTarget?.date} initialRecord={dailyReportTarget?.record} preview={!live}/>}
+          {reportScope==='company'?<CompanyReportPanel employees={employees} employeesReady={!live||live.loaded} employeesError={live?.error??''} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} period={summaryPeriod} onPeriod={setSummaryPeriod} preview={!live} onEmployee={(id,date,record)=>navigate('reports',{id,date,record})}/>:<LiveReportPanel key={dailyReportTarget?dailyReportTarget.id+':'+dailyReportTarget.date+':'+(dailyReportTarget.reviewDay?'review':'month'):'reports'} employees={employees} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} initialEmployeeId={dailyReportTarget?.id} initialDate={dailyReportTarget?.date} initialRecord={dailyReportTarget?.record} initialReviewDay={dailyReportTarget?.reviewDay} preview={!live}/>}
         </>}
         {live&&tab==='holidays'&&<LiveHolidayPanel/>}
         {!live&&tab === 'schedules' && <>
