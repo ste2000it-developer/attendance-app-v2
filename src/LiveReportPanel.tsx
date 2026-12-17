@@ -21,20 +21,22 @@ export default function LiveReportPanel({employees,leaves,leavesReady,leavesErro
 }
 function EmployeeReport({employee,leaves,leavesReady,leavesError,initialDate,initialRecord,preview=false}:{employee:DemoEmployee;leaves:LeaveRequest[];leavesReady:boolean;leavesError:string;initialDate?:string;initialRecord?:AttendanceRecord|null;preview?:boolean}){
   const [period,setPeriod]=useState(()=>attendanceCycleMonth(initialDate??toThaiDate(new Date())));
-  const [level,setLevel]=useState<'year'|'month'|'day'>(initialDate?'day':'year');
+  const [level,setLevel]=useState<'year'|'month'|'day'>(initialDate?'month':'year');
   const [day,setDay]=useState(initialDate??'');
   const [year,month]=period.split('-').map(Number);
   const attendance=useAttendance(preview?undefined:employee.id);
-  const daily=useReportDay(employee.id,level==='day'?day:undefined,day===initialDate?initialRecord:undefined,preview);
+  const daily=useReportDay(employee.id,level==='day'?day:undefined,day===initialDate?initialRecord:preview?null:undefined,preview);
   const holidays=useReportHolidays(year,!preview);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
   const [reason,setReason]=useState('');
   const [editing,setEditing]=useState(false);
   const lock=useRef(false);
-  const ready=!preview&&attendance.ready&&leavesReady&&holidays.ready&&!attendance.error&&!leavesError&&!holidays.error;
+  const ready=preview||(attendance.ready&&leavesReady&&holidays.ready&&!attendance.error&&!leavesError&&!holidays.error);
   const today=toThaiDate(new Date());
-  const months=useMemo(()=>Array.from({length:12},(_,i)=>reportMonth(employee,year,i+1,attendance.records,leaves,holidays.dates,holidays.synced,today)),[employee,year,attendance.records,leaves,holidays.dates,holidays.synced,today]);
+  // Preview is isolated: use the selected synthetic record, never production reads.
+  const records=preview?(initialRecord?[initialRecord]:[]):attendance.records;
+  const months=useMemo(()=>Array.from({length:12},(_,i)=>reportMonth(employee,year,i+1,records,leaves,holidays.dates,holidays.synced,today)),[employee,year,records,leaves,holidays.dates,holidays.synced,today]);
   const rows=level==='year'?months.flat():months[month-1];
   const totals=reportTotals(rows);
   const bounds=attendanceCycleBounds(year,month);
@@ -57,7 +59,7 @@ function EmployeeReport({employee,leaves,leavesReady,leavesError,initialDate,ini
   const number=(n:number,uncertain=false)=>ready?(uncertain?'—':n):'—';
    return <>
     <section className="hr-card hr-report-summary">
-      <div className="hr-card-heading hr-card-heading--actions"><div><h3>{level==='year'?'รายงานประจำปี':level==='month'?'รายงานประจำเดือน':'รายละเอียดรายวัน'}</h3><p>{employee.firstName} {employee.lastName}</p></div><button type="button" className="hr-primary" disabled={!ready||busy} onClick={exportFile}><FileSpreadsheet size={18}/> Excel</button></div>
+      <div className="hr-card-heading hr-card-heading--actions"><div><h3>{level==='year'?'รายงานประจำปี':level==='month'?'รายงานประจำเดือน':'รายละเอียดรายวัน'}</h3><p>{employee.firstName} {employee.lastName}</p></div><button type="button" className="hr-primary" disabled={preview||!ready||busy} onClick={exportFile}><FileSpreadsheet size={18}/> Excel</button></div>
       <div className="hr-form-grid hr-form-grid--two"><label>ปี / เดือนสิ้นสุดรอบ<AttendanceDate mode="month" value={period} onChange={e=>{setPeriod(e.target.value);setLevel('month');setEditing(false);}}/></label></div>
       <div className="hr-report-breadcrumb"><button type="button" aria-current={level==='year'?'step':undefined} onClick={()=>{setLevel('year');setEditing(false);}}>รายปี {year}</button>{level!=='year'&&<><ChevronRight size={16}/><button type="button" aria-current={level==='month'?'step':undefined} onClick={()=>{setLevel('month');setEditing(false);}}>เดือน {month}</button></>}{level==='day'&&<><ChevronRight size={16}/><span>{reportDate(day)}</span></>}</div>
       {!displayReady?<p role="status">{level==='day'?(daily.error||'กำลังโหลดเวลาเข้า–ออกของวันที่เลือก...'):(attendance.error||leavesError||(holidays.error?'โหลดวันหยุดบริษัทไม่สำเร็จ':'กำลังโหลดรายงาน...'))}</p>:<>

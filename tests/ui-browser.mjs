@@ -156,24 +156,36 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await manualTime.innerText(),'08:00 *');
   assert.equal(await manualTime.evaluate(e=>getComputedStyle(e).color),'rgb(118, 83, 181)');
   assert.equal(await manualTime.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
-  // Actual overview -> report navigation with an isolated, read-only sample.
-  // The fixture blocks external network: the clicked record must render without another picker.
+  // Overview navigation opens the employee's full 25–24 cycle, not a single day.
   await page.locator('.daily-manual button').first().click();
+  const timecard=page.locator('.hr-report-timecard--live');
+  await timecard.waitFor({state:'visible'});
+  assert.equal(await timecard.locator('tbody tr').count(),30);
+  assert((await timecard.locator('tbody tr').first().innerText()).includes('25/11/2026'));
+  assert((await timecard.locator('tbody tr').last().innerText()).includes('24/12/2026'));
+  assert.equal(await page.locator('.hr-day-details').count(),0);
+  assert.equal(await page.locator('.attendance-picker-sheet').count(),0);
+  assert((await page.locator('.hr-report-breadcrumb').innerText()).includes('เดือน 12'));
+  const manualRow=timecard.locator('tbody tr').filter({has:page.locator('.hr-manual-text')});
+  assert((await manualRow.innerText()).includes('08:00 *'));
+  assert((await manualRow.innerText()).includes('17:00'));
+  await manualRow.locator('.hr-date-link').click();
   const dayDetails=page.locator('.hr-day-details');
   await dayDetails.waitFor({state:'visible'});
   assert((await dayDetails.innerText()).includes('08:00 *'));
-  assert((await dayDetails.innerText()).includes('17:00'));
   assert.equal(await dayDetails.getByRole('button',{name:'ตรวจสอบเวลาแล้ว'}).isDisabled(),true);
-  assert.equal(await page.locator('.attendance-picker-sheet').count(),0);
-  assert((await page.locator('.hr-report-breadcrumb').innerText()).includes('เดือน 12'));
-  // Crossing the 25th must select the next month without opening the picker.
+  // The 25th belongs to the next month's cycle without opening a picker.
   await page.clock.setFixedTime(new Date('2026-12-26T03:00:00Z'));
   await page.goto(base+'?hr-preview=1&hr-sample=1');
   await page.locator('.daily-summary button[data-kind=manual]').click();
   await page.locator('.daily-row').first().click();
   await page.locator('.daily-manual button').first().click();
-  await page.locator('.hr-day-details[data-report-date="2026-12-25"]').waitFor();
+  await page.locator('.hr-report-timecard--live tbody tr').first().waitFor();
+  assert.equal(await page.locator('.hr-report-timecard--live tbody tr').count(),31);
+  assert((await page.locator('.hr-report-timecard--live tbody tr').first().innerText()).includes('25/12/2026'));
+  assert((await page.locator('.hr-report-timecard--live tbody tr').last().innerText()).includes('24/01/2027'));
   assert((await page.locator('.hr-report-breadcrumb').innerText()).includes('เดือน 1'));
+  assert.equal(await page.locator('.hr-day-details').count(),0);
   await page.clock.setFixedTime(new Date('2026-12-08T16:38:00Z'));
   await page.goto(base+'?hr-preview=1');
   await page.locator('.hr-header h1').waitFor();
