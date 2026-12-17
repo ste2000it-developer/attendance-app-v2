@@ -166,3 +166,89 @@ exports.resetDevTestData=onCall({region,timeoutSeconds:60},async request=>{
   }
   return {attendance:cleared.attendance,leaves:cleared.leaves,states:cleared.states,assignments:cleared.assignments,tests:cleared.tests,attachmentErrors};
 });
+
+// Company Calendar synchronization. Explicit read-only scope; no key files or public iCal.
+const {GoogleAuth}=require("google-auth-library");
+const {collectHolidays,validMode,fingerprint,calendarContents,changes}=require("./company-calendar");
+const calendarServiceAccount="326802240648-compute@developer.gserviceaccount.com";
+const companyCalendarId="91d674740a4f5a7268fb6d122a4d372d45521e1187f0292c388c4e4a5b0a721c@group.calendar.google.com";
+const calendarAuth=new GoogleAuth({scopes:["https://www.googleapis.com/auth/calendar.events.readonly"]});
+const calendarOptions={region,serviceAccount:calendarServiceAccount,timeoutSeconds:120};
+async function calendarAdmin(request){
+ const uid=request.auth?.uid;
+ if(!uid||request.auth.token.email_verified!==true||request.auth.token.firebase?.sign_in_provider!=="google.com")throw new HttpsError("unauthenticated","กรุณาเข้าสู่ระบบใหม่");
+ const person=(await db.doc("users/"+uid).get()).data();
+ if(person?.active!==true||!["admin","dev"].includes(person.role))throw new HttpsError("permission-denied","เฉพาะ Admin และ Dev เท่านั้น");
+ return uid;
+}
+function calendarYear(value){
+ const year=String(value??"");
+ const now=Number(dateOf(Date.now()).slice(0,4));
+ if(!/^20\d{2}$/.test(year)||Number(year)<2026||Number(year)>now+1)throw new HttpsError("invalid-argument","ปีปฏิทินไม่ถูกต้อง");
+ return year;
+}
+async function readCalendar(year,mode){
+ try{
+  const client=await calendarAuth.getClient();
+  const events=[];let pageToken;
+  for(let page=0;page<40;page++){
+   const params={timeMin:year+"-01-01T00:00:00+07:00",timeMax:String(Number(year)+1)+"-01-01T00:00:00+07:00",singleEvents:true,showDeleted:false,timeZone:"Asia/Bangkok",maxResults:2500,fields:"accessRole,nextPageToken,items(summary,status,visibility,start(date,dateTime),end(date,dateTime))",...(pageToken?{pageToken}:{})};
+   const {data}=await client.request({url:"https://www.googleapis.com/calendar/v3/calendars/"+encodeURIComponent(companyCalendarId)+"/events",params,timeout:20000});
+   if(!["reader","writer","owner"].includes(data.accessRole))throw new HttpsError("failed-precondition","บัญชีระบบต้องมีสิทธิ์ดูรายละเอียดกิจกรรมทั้งหมด");
+   events.push(...(data.items??[]));
+   if(!data.nextPageToken)return collectHolidays(events,year,mode);
+   pageToken=data.nextPageToken;
+  }
+  throw new HttpsError("resource-exhausted","กิจกรรมมากเกินไป ระบบยังไม่ได้แก้ไขข้อมูล");
+ }catch(e){
+  if(e instanceof HttpsError)throw e;
+  const code=e.response?.status??e.code;
+  console.error("Calendar read failed",String(code??"unknown"));
+  if(code===403||code===404||code===401)throw new HttpsError("failed-precondition","อ่าน Google Calendar ไม่ได้ กรุณาตรวจ Calendar ID, การแชร์ปฏิทิน และ Google Calendar API");
+  throw new HttpsError("unavailable","ไม่สามารถอ่าน Google Calendar ได้ ข้อมูลวันหยุดเดิมยังอยู่");
+ }
+}
+const configRef=year=>db.doc("calendarSyncConfig/"+year);
+const holidayRef=year=>db.doc("companyHolidays/"+year);
+const revision=snap=>snap.updateTime?String(snap.updateTime.seconds)+":"+String(snap.updateTime.nanoseconds):"missing";
+const previewKey=(year,mode,result,old)=>fingerprint({year,mode,result,old:revision(old)});
+const holidayPayload=result=>({dates:result.dates,names:result.names,source:"google-calendar",coverageFrom:result.coverageFrom,coverageTo:result.coverageTo,updatedAt:FieldValue.serverTimestamp()});
+exports.previewCompanyCalendar=onCall(calendarOptions,async request=>{
+ await calendarAdmin(request);
+ const year=calendarYear(request.data?.year),mode=request.data?.mode;
+ if(!validMode(mode))throw new HttpsError("invalid-argument","รูปแบบนำเข้าไม่ถูกต้อง");
+ const [result,old,config]=await Promise.all([readCalendar(year,mode),holidayRef(year).get(),configRef(year).get()]);
+ return {...result,changes:changes(old.data(),result),previewKey:previewKey(year,mode,result,old),autoEnabled:config.data()?.enabled===true,autoMode:config.data()?.mode??null};
+});
+exports.syncCompanyCalendar=onCall(calendarOptions,async request=>{
+ const uid=await calendarAdmin(request);
+ const year=calendarYear(request.data?.year),mode=request.data?.mode,key=request.data?.previewKey;
+ if(!validMode(mode)||typeof key!=="string"||! /^[a-f0-9]{64}$/.test(key))throw new HttpsError("invalid-argument","กรุณาตรวจสอบรายการก่อนซิงค์");
+ const result=await readCalendar(year,mode);
+ if(!result.dates.length||result.hidden)throw new HttpsError("failed-precondition","ไม่พบวันหยุด หรือมีกิจกรรมที่ไม่สามารถอ่านรายละเอียดได้ ระบบยังไม่ได้แก้ไขข้อมูลเดิม");
+ await db.runTransaction(async tx=>{
+  const old=await tx.get(holidayRef(year));
+  if(previewKey(year,mode,result,old)!==key)throw new HttpsError("aborted","ปฏิทินมีการเปลี่ยนแปลง กรุณาดึงรายการใหม่ก่อนยืนยัน");
+  tx.set(holidayRef(year),holidayPayload(result));
+  tx.set(configRef(year),{enabled:true,mode,approvedBy:uid,approvedAt:FieldValue.serverTimestamp(),lastCheckedAt:FieldValue.serverTimestamp()});
+ });
+ return {count:result.dates.length,autoEnabled:true};
+});
+exports.companyCalendarHourly=onSchedule({...calendarOptions,schedule:"0 * * * *",timeZone:"Asia/Bangkok"},async()=>{
+ const current=Number(dateOf(Date.now()).slice(0,4));
+ for(const year of [String(current),String(current+1)]){
+  const config=await configRef(year).get(),mode=config.data()?.mode;
+  if(config.data()?.enabled!==true||!validMode(mode))continue;
+  try{
+   const old=await holidayRef(year).get();
+   const result=await readCalendar(year,mode);
+   if(!result.dates.length||result.hidden)throw new Error("empty or hidden calendar");
+   await db.runTransaction(async tx=>{
+    const [freshConfig,freshOld]=await Promise.all([tx.get(configRef(year)),tx.get(holidayRef(year))]);
+    if(revision(freshConfig)!==revision(config)||revision(freshOld)!==revision(old))return;
+    if(fingerprint(calendarContents(old.data()))!==fingerprint(calendarContents({...result,source:"google-calendar"})))tx.set(holidayRef(year),holidayPayload(result));
+    tx.update(configRef(year),{lastCheckedAt:FieldValue.serverTimestamp()});
+   });
+  }catch(e){console.error("Company calendar hourly sync failed",year,e.code??"unknown");}
+ }
+});
