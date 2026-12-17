@@ -43,6 +43,7 @@ export default function DailyAttendanceDashboard({employees,employeesReady,emplo
   const [now,setNow]=useState(Date.now);
   const [source,setSource]=useState<Record<string,Source>>({});
   const [filter,setFilter]=useState<Filter>('all');
+  const [showMore,setShowMore]=useState(false);
   const [search,setSearch]=useState('');
   const [expanded,setExpanded]=useState<string|null>(null);
   const publish=useCallback((uid:string,value:Source)=>setSource(old=>({...old,[uid]:value})),[]);
@@ -50,15 +51,15 @@ export default function DailyAttendanceDashboard({employees,employeesReady,emplo
   const date=toThaiDate(now),year=Number(date.slice(0,4));
   return <section className="daily-board" aria-label="ตรวจสอบการเข้างานวันนี้">
     {!preview&&employees.map(e=><DailySource key={e.id+':'+date} uid={e.id} date={date} publish={publish}/>)}
-    {preview?<DashboardContent {...{employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport,now,date,filter,setFilter,search,setSearch,expanded,setExpanded}} sources={Object.fromEntries(employees.map((e,i)=>[e.id,previewSource(e,date,i)]))} holidays={new Set()} synced={new Set([year-1,year])} calendarReady calendarError={false}/>:<LiveContent {...{employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport,now,date,filter,setFilter,search,setSearch,expanded,setExpanded}} sources={source}/>}
+    {preview?<DashboardContent {...{employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport,now,date,filter,setFilter,showMore,setShowMore,search,setSearch,expanded,setExpanded}} sources={Object.fromEntries(employees.map((e,i)=>[e.id,previewSource(e,date,i)]))} holidays={new Set()} synced={new Set([year-1,year])} calendarReady calendarError={false}/>:<LiveContent {...{employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport,now,date,filter,setFilter,showMore,setShowMore,search,setSearch,expanded,setExpanded}} sources={source}/>}
   </section>;
 }
-type ContentProps=Props&{sources:Record<string,Source>;now:number;date:string;filter:Filter;setFilter:(f:Filter)=>void;search:string;setSearch:(s:string)=>void;expanded:string|null;setExpanded:(s:string|null)=>void};
+type ContentProps=Props&{sources:Record<string,Source>;now:number;date:string;filter:Filter;setFilter:(f:Filter)=>void;showMore:boolean;setShowMore:(v:boolean)=>void;search:string;setSearch:(s:string)=>void;expanded:string|null;setExpanded:(s:string|null)=>void};
 function LiveContent(props:ContentProps){
   const calendar=useReportHolidays(Number(props.date.slice(0,4)));
   return <DashboardContent {...props} holidays={calendar.dates} synced={calendar.synced} calendarReady={calendar.ready} calendarError={calendar.error}/>;
 }
-function DashboardContent({employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport,sources,now,date,filter,setFilter,search,setSearch,expanded,setExpanded,holidays,synced,calendarReady,calendarError}:ContentProps&{holidays:ReadonlySet<string>;synced:ReadonlySet<number>;calendarReady:boolean;calendarError:boolean}){
+function DashboardContent({employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport,sources,now,date,filter,setFilter,showMore,setShowMore,search,setSearch,expanded,setExpanded,holidays,synced,calendarReady,calendarError}:ContentProps&{holidays:ReadonlySet<string>;synced:ReadonlySet<number>;calendarReady:boolean;calendarError:boolean}){
   const rows=employees.map(e=>{
     const s=sources[e.id]?.date===date?sources[e.id]:undefined;
     const ready=!!s?.ready&&!s.error&&leavesReady&&!leavesError&&calendarReady&&!calendarError;
@@ -79,7 +80,8 @@ function DashboardContent({employees,employeesReady,employeesError,leaves,leaves
   const filtered=rows.filter(r=>match(r,filter)&&[r.e.code,r.e.firstName,r.e.lastName,r.e.nickname,r.e.department].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   return <>
     <div className="daily-title"><div><small>สถานะพนักงานวันนี้</small><h2><CalendarDays size={23}/>{reportDate(date)}</h2></div><span className="daily-live"><i/>{preview?'ตัวอย่าง':'ข้อมูลสด'}</span></div>
-    <div className="daily-summary" aria-label="ตัวกรองสถานะ">{filters.map(([key,name])=><button key={key} type="button" aria-pressed={filter===key} className={filter===key?'selected':''} data-kind={key} onClick={()=>setFilter(key)}><strong>{count(key)}</strong><span>{name}</span></button>)}</div>
+    <div className="daily-summary" aria-label="ตัวกรองสถานะ">{filters.filter(([key])=>showMore||['all','arrived','waiting','manual'].includes(key)).map(([key,name])=><button key={key} type="button" aria-pressed={filter===key} className={filter===key?'selected':''} data-kind={key} onClick={()=>setFilter(key)}><strong>{count(key)}</strong><span>{name}</span></button>)}</div>
+    <button type="button" className="daily-more" aria-expanded={showMore} onClick={()=>{if(showMore&&!['all','arrived','waiting','manual'].includes(filter))setFilter('all');setShowMore(!showMore);}}>{showMore?'แสดงน้อยลง':'ดูสถานะอื่น (สาย · ลา · OT · ตรวจเวลา)'} <ChevronDown size={16}/></button>
     {employeesError||leavesError||calendarError||active.some(r=>r.s?.error)||rows.some(r=>r.s?.manualError)?<p className="daily-warning" role="alert">{employeesError||leavesError||(calendarError?'โหลดปฏิทินบริษัทไม่ได้':'โหลดข้อมูลเวลาบางรายการไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อและสิทธิ์')}</p>:!ready||!manualReady?<p className="daily-warning" role="status">กำลังโหลดข้อมูลจากระบบ…</p>:null}
     {calendarReady&&!synced.has(Number(date.slice(0,4)))&&<p className="daily-warning">ยังไม่มีปฏิทินบริษัทที่ยืนยันแล้ว · สถานะสายและ OT ที่ต้องใช้ปฏิทินจะแสดงเป็นรอตรวจข้อมูล</p>}
     <label className="daily-search"><Search size={19}/><input type="search" aria-label="ค้นหาพนักงานวันนี้" placeholder="ค้นหาชื่อ หรือรหัสพนักงาน" value={search} onChange={e=>setSearch(e.target.value)}/></label>

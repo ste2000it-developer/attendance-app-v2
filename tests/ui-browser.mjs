@@ -187,6 +187,19 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   assert((await page.locator('.hr-report-breadcrumb').innerText()).includes('เดือน 1'));
   assert.equal(await page.locator('.hr-day-details').count(),0);
   await page.clock.setFixedTime(new Date('2026-12-08T16:38:00Z'));
+  // All-employee report is the default Reports view in sample mode.
+  await page.goto(base+'?hr-preview=1&hr-sample=1');
+  await page.locator('.hr-mobile-tabs:visible,.hr-sidebar:visible').getByRole('button',{name:'รายงาน',exact:true}).click();
+  await check(page,'.company-report');
+  assert.equal(await page.locator('.company-person').count(),2);
+  await page.locator('.company-detail-toggle').first().click();
+  await check(page,'.company-details');
+  assert((await page.locator('.company-details').innerText()).includes('OT วันหยุด'));
+  await page.locator('.company-open').first().click();
+  await page.locator('.hr-report-timecard--live').waitFor();
+  assert.equal(await page.locator('.hr-report-timecard--live tbody tr').count(),30);
+  await page.getByRole('button',{name:'สรุปทุกคน',exact:true}).click();
+  await check(page,'.company-report');
   await page.goto(base+'?hr-preview=1');
   await page.locator('.hr-header h1').waitFor();
   const touchNav=page.locator('.hr-mobile-tabs');

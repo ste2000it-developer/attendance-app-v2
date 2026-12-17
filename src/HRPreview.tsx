@@ -19,6 +19,7 @@ import { sortEmployeesByCode, validateEmployeeIdentity } from './domain/employee
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
 import { LiveSitesPanel } from './LiveAttendanceAdmin';
 import LiveReportPanel from './LiveReportPanel';
+import CompanyReportPanel from './CompanyReportPanel';
 import DailyAttendanceDashboard from './DailyAttendanceDashboard';
 import LiveWorkPanel from './LiveWorkPanel';
 import LiveHolidayPanel from './LiveHolidayPanel';
@@ -118,6 +119,8 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
     };
   }, [tab, touchLayout, leaveNight]);
   const [dailyReportTarget,setDailyReportTarget]=useState<{id:string;date:string;record?:AttendanceRecord|null}|null>(null);
+  const [reportScope,setReportScope]=useState<'company'|'individual'>('company');
+  const [summaryPeriod,setSummaryPeriod]=useState(()=>attendanceCycleMonth(toThaiDate(new Date())));
   const [showEmployeeForm, setShowEmployeeForm] = useState(false);
   const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null);
   const [employeeError, setEmployeeError] = useState('');
@@ -145,6 +148,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   const [reportDay, setReportDay] = useState(today);
   const navigate = (next: Tab, target: {id:string;date:string;record?:AttendanceRecord|null}|null = null) => {
     setDailyReportTarget(target);
+    if(next==='reports'){setReportScope(target?'individual':'company');if(target)setSummaryPeriod(attendanceCycleMonth(target.date));}
     setTab(next);
     if (next === 'schedules' && selected && !selected.active) setSelectedEmployee('');
     setNotice('');
@@ -383,7 +387,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         </header>
         <div className="hr-demo-banner" role="status" data-live={!!live}>
           <Info size={19} />
-          <span className="hr-demo-banner__full">{live?'ข้อมูลพนักงาน ตอกบัตร การลา และรายงานเชื่อม Firebase · รอปฏิทินบริษัทเพื่อสรุปวันหยุดครบถ้วน':'พื้นที่ทดลองเท่านั้น — ข้อมูลที่กรอกจะหายเมื่อรีเฟรช ไม่มีการบันทึกเข้าระบบบริษัท'}</span>
+          <span className="hr-demo-banner__full">{live?'ข้อมูลระบบจริง · รายงานอ้างอิงปฏิทินบริษัท':'พื้นที่ทดลองเท่านั้น — ข้อมูลที่กรอกจะหายเมื่อรีเฟรช ไม่มีการบันทึกเข้าระบบบริษัท'}</span>
           {!live && <span className="hr-demo-banner__short">โหมดทดลอง · ไม่บันทึกข้อมูลจริง</span>}
         </div>
         <nav className="hr-mobile-tabs" aria-label="เมนูจัดการ">
@@ -419,7 +423,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
           </section>}
           <section className="hr-task-board" aria-label="ทางลัดไปยังงานสำคัญ">
             <div className="hr-section-head">
-              <div><h3>เริ่มจากงานที่ต้องทำ</h3><p>เลือกงาน แล้วไปจัดการต่อได้เลย</p></div>
+              <div><h3>ทางลัด</h3></div>
             </div>
             <div className="hr-task-grid">
               <button type="button" onClick={() => { setLeaveFilter('pending'); navigate('leave'); }}>
@@ -552,7 +556,13 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         {live&&tab==='schedules'&&<section className="hr-card"><h3>เวลาทำงานประจำ</h3><div className="hr-detail-grid"><div><span>สำนักงาน</span><strong>จันทร์–ศุกร์</strong></div><div><span>ภาคสนาม</span><strong>จันทร์–เสาร์</strong></div><div><span>เวลางาน</span><strong>08:00–17:00</strong></div><div><span>เวลาเริ่ม OT</span><strong>19:00 น.</strong></div></div><p>วันหยุดบริษัทจะอัปเดตเมื่อเชื่อมปฏิทินแล้ว</p></section>}
         {live&&tab==='schedules'&&<LiveWorkPanel employees={employees}/>}
         {live&&tab==='schedules'&&<LiveSitesPanel readOnly/>}
-        {(live||samplePreview&&dailyReportTarget)&&tab==='reports'&&<LiveReportPanel key={dailyReportTarget?dailyReportTarget.id+':'+dailyReportTarget.date:'reports'} employees={employees} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} initialEmployeeId={dailyReportTarget?.id} initialDate={dailyReportTarget?.date} initialRecord={dailyReportTarget?.record} preview={!live}/>} 
+        {tab==='reports'&&(live||samplePreview)&&<>
+          <nav className="hr-report-scope" aria-label="ประเภทรายงาน">
+            <button type="button" aria-pressed={reportScope==='company'} onClick={()=>{setDailyReportTarget(null);setReportScope('company');}}><Users size={19}/> สรุปทุกคน</button>
+            <button type="button" aria-pressed={reportScope==='individual'} onClick={()=>setReportScope('individual')}><ClipboardList size={19}/> รายบุคคล</button>
+          </nav>
+          {reportScope==='company'?<CompanyReportPanel employees={employees} employeesReady={!live||live.loaded} employeesError={live?.error??''} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} period={summaryPeriod} onPeriod={setSummaryPeriod} preview={!live} onEmployee={(id,date,record)=>navigate('reports',{id,date,record})}/>:<LiveReportPanel key={dailyReportTarget?dailyReportTarget.id+':'+dailyReportTarget.date:'reports'} employees={employees} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} initialEmployeeId={dailyReportTarget?.id} initialDate={dailyReportTarget?.date} initialRecord={dailyReportTarget?.record} preview={!live}/>}
+        </>}
         {live&&tab==='holidays'&&<LiveHolidayPanel/>}
         {!live&&tab === 'schedules' && <>
           <section className="hr-card hr-step-card">
@@ -696,7 +706,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
             </form>
           </section>}
         </>}
-        {!live&&!(samplePreview&&dailyReportTarget)&&tab === 'reports' && <>
+        {!live&&!samplePreview&&tab === 'reports' && <>
           <section className="hr-card hr-report-picker">
             <div className="hr-card-heading">
               <div><h3>รายงานเวลาเข้า–ออก</h3><p>เลือกพนักงาน แล้วดูจากรายปีไปยังรายเดือนและรายวัน</p></div>

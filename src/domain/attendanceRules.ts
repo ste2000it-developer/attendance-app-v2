@@ -327,3 +327,43 @@ export function dailyAttendanceStatus(employee:Employee,date:string,records:read
   const status=!eligible?'inactive':openDate&&!open?'unknown':open?(overtime?'ot':ended?'checkout':'working'):daily?.checkIn&&daily.checkOut?'finished':daily?'incomplete':!known?'unknown':shift.kind!=='work'?'holiday':full?'leave':am||pm?'leave':now<bangkokInstant(date,'08:00')?'scheduled':'waiting';
   return {record,status,late,ot:overtime,incomplete,leave:eligible&&approved.length>0&&known&&shift.kind==='work',leaveText:approved.map(l=>l.type+' ('+(l.portion==='full'?'เต็มวัน':l.portion==='morning'?'ครึ่งวันเช้า':'ครึ่งวันบ่าย')+')').join(' / '),arrived:!!daily?.checkIn||!!open,eligible};
 }
+
+/** Shared calculations for individual and company reports; no database access. */
+export type ReportRow={date:string;record:AttendanceRecord|null;status:string;worked:number;absent:number;leave:number;late:number|null;ot:number|null;leaveType:string;unknown:boolean};
+export function reportMonth(employee:Employee,year:number,month:number,records:AttendanceRecord[],leaves:LeaveRequest[],holidays:ReadonlySet<string>,synced:ReadonlySet<number>,today=toThaiDate(new Date())):ReportRow[]{
+  return cycleTimecard(year,month,records).map(row=>{
+    const {date,record}=row;
+    const shift=effectiveShift(date,employee.workPattern,holidays);
+    const knownHoliday=synced.has(Number(date.slice(0,4)))||shift.kind==='off'||shift.kind==='holiday';
+    const eligible=!!employee.startDate&&date>=employee.startDate&&date<=today;
+    const approved=leaves.filter(l=>l.employeeId===employee.id&&l.status==='approved'&&l.startDate<=date&&l.endDate>=date);
+    const full=approved.some(l=>l.portion==='full');
+    const am=full||approved.some(l=>l.portion==='morning'),pm=full||approved.some(l=>l.portion==='afternoon');
+    const portion=Number(am)*.5+Number(pm)*.5;
+    const leave=eligible&&shift.kind==='work'&&knownHoliday?portion:0;
+    const actual=!!(row.checkIn||row.checkOut);
+    const worked=eligible&&!!row.checkIn?1:0;
+    const absent=eligible&&date<today&&employee.active&&knownHoliday&&shift.kind==='work'&&!actual?1-leave:0;
+    const late=eligible&&knownHoliday&&!am&&row.checkIn?latenessMinutes(row.checkIn,shift,!!record?.lateExemptionReason):null;
+    const ot=eligible&&knownHoliday&&record?overtimeMinutes(record,shift.kind!=='work'):null;
+    const unknown=eligible&&shift.kind==='work'&&!knownHoliday;
+    const status=date>today?'ยังไม่ถึงวัน':!eligible?'นอกช่วงงาน':actual?(!row.checkIn||!row.checkOut?'เวลาไม่ครบ':leave?'เข้างาน / ลา':'เข้างาน'):shift.kind!=='work'?'วันหยุด':unknown?'รอปฏิทินบริษัท':leave===1?'ลา':date===today?'ยังไม่ตอกบัตร':!employee.active?'ไม่ทราบช่วงสิ้นสุดงาน':leave?'ลาครึ่งวัน / ขาดครึ่งวัน':'ขาด';
+    return {date,record,status,worked,absent,leave,late,ot,leaveType:approved.map(l=>l.type).join(' / '),unknown};
+  });
+}
+export function reportTotals(rows:ReportRow[]){
+  return rows.reduce((s,r)=>({worked:s.worked+r.worked,absent:s.absent+r.absent,leave:s.leave+r.leave,late:s.late+Number((r.late??0)>0),lateMinutes:s.lateMinutes+(r.late??0),ot:s.ot+(r.ot??0),unknown:s.unknown+Number(r.unknown),incomplete:s.incomplete+Number(!!r.record&&(!r.record.checkIn||!r.record.checkOut)),pending:s.pending+Number(!!r.record&&!!(r.record.manualIn||r.record.manualOut)&&!r.record.hrReviewed)}),{worked:0,absent:0,leave:0,late:0,lateMinutes:0,ot:0,unknown:0,incomplete:0,pending:0});
+}
+
+/** Same report rows as the individual report, with the existing OT rules split by shift date. */
+export function summarizeAttendanceCycle(employee:Employee,year:number,month:number,records:AttendanceRecord[],leaves:LeaveRequest[],holidays:ReadonlySet<string>,synced:ReadonlySet<number>,today=toThaiDate(new Date())){
+  const rows=reportMonth(employee,year,month,records,leaves,holidays,synced,today);
+  const t=reportTotals(rows);
+  const unknown=!!t.unknown||!employee.startDate;
+  const working=rows.filter(r=>effectiveShift(r.date,employee.workPattern,holidays).kind==='work');
+  const holiday=rows.filter(r=>effectiveShift(r.date,employee.workPattern,holidays).kind!=='work');
+  const review=rows.filter(r=>!!r.record&&(!r.record.checkIn||!r.record.checkOut||((r.record.manualIn||r.record.manualOut)&&!r.record.hrReviewed))).length;
+  return {worked:employee.startDate?t.worked:null,absent:unknown||!employee.active?null:t.absent,leave:unknown?null:t.leave,late:unknown?null:t.late,lateMinutes:unknown?null:t.lateMinutes,
+    otWork:unknown?null:reportTotals(working).ot,otHoliday:unknown?null:reportTotals(holiday).ot,ot:unknown?null:t.ot,
+    incomplete:t.incomplete,pending:t.pending,review,unknown,rows};
+}

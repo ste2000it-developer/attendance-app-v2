@@ -1,0 +1,17 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {summarizeAttendanceCycle,bangkokInstant} from '../src/domain/attendanceRules.ts';
+const e={id:'e',code:'01',firstName:'A',lastName:'B',department:'',position:'',startDate:'2026-11-25',workPattern:'office',active:true};
+const row=(date,checkIn,checkOut,extra={})=>({id:date,employeeId:'e',date,checkIn:new Date(bangkokInstant(date,checkIn)).toISOString(),checkOut:checkOut?new Date(bangkokInstant(date,checkOut)).toISOString():null,...extra});
+test('company summary splits workday and holiday OT and excludes unreviewed manual time',()=>{
+ const s=summarizeAttendanceCycle(e,2026,12,[row('2026-11-25','08:00','21:00'),row('2026-11-29','08:00','10:00'),row('2026-11-30','08:00','22:00',{manualIn:true}),row('2026-12-01','08:00',null,{manualIn:true})],[],new Set(),new Set([2026]),'2026-12-02');
+ assert.equal(s.otWork,120);assert.equal(s.otHoliday,120);assert.equal(s.ot,240);assert.equal(s.pending,2);assert.equal(s.incomplete,1);assert.equal(s.review,2);assert.equal(s.worked,4);
+});
+test('unknown holiday calendar and inactive employees do not imply absence',()=>{
+ const missing=summarizeAttendanceCycle(e,2026,12,[],[],new Set(),new Set(),'2026-12-02');assert.equal(missing.absent,null);assert.equal(missing.ot,null);
+ const inactive=summarizeAttendanceCycle({...e,active:false},2026,12,[],[],new Set(),new Set([2026]),'2026-12-02');assert.equal(inactive.absent,null);
+});
+test('cross-midnight OT belongs to starting date and 25th starts next cycle',()=>{
+ const records=[row('2026-12-25','08:00',null,{checkOut:new Date(bangkokInstant('2026-12-25','02:00',true)).toISOString()})];
+ const s=summarizeAttendanceCycle(e,2027,1,records,[],new Set(),new Set([2026,2027]),'2026-12-26');
+ assert.equal(s.otWork,420);assert.equal(s.otHoliday,0);assert.equal(s.worked,1);assert.equal(s.rows[0].date,'2026-12-25');
+});
