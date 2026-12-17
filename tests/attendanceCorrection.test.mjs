@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {prepareAttendanceCorrection,bangkokInstant,overtimeMinutes,latenessMinutes,effectiveShift} from '../src/domain/attendanceRules.ts';
+const d='2026-12-16',now=bangkokInstant('2026-12-17','14:00');
+const old={checkIn:'2026-12-16T02:00:21.123Z',checkOut:'2026-12-16T14:30:48.456Z'};
+test('correct only the changed time and preserve the other exact instant',()=>{const c=prepareAttendanceCorrection(d,old,'08:00',d,'21:30','ตรวจแล้ว',now);assert.equal(c.checkIn,'2026-12-16T01:00:00.000Z');assert.equal(c.checkOut,old.checkOut);assert.equal(c.changedIn,true);assert.equal(c.changedOut,false);assert.equal(latenessMinutes(c.checkIn,effectiveShift(d,'office',new Set())),0);});
+test('correct missing time and preserve cross-midnight OT',()=>{const c=prepareAttendanceCorrection(d,{checkIn:old.checkIn,checkOut:null},'09:00','2026-12-17','02:00','ลืมตอกออก',now);assert.equal(c.changedOut,true);assert.equal(overtimeMinutes({date:d,checkIn:c.checkIn,checkOut:c.checkOut,manualIn:true,hrReviewed:true},false),420);});
+test('reject future time, reversed pairs, unchanged timestamps and missing reasons',()=>{assert.throws(()=>prepareAttendanceCorrection(d,old,'09:00',d,'08:00','x',now));assert.throws(()=>prepareAttendanceCorrection(d,old,'09:00','2026-12-18','08:00','x',now));assert.throws(()=>prepareAttendanceCorrection(d,old,'09:00',d,'21:30','x',now));assert.throws(()=>prepareAttendanceCorrection(d,old,'08:00',d,'21:30','  ',now));});
+test('can create a complete historical correction',()=>{const c=prepareAttendanceCorrection(d,null,'08:00',d,'17:00','ลืมตอกทั้งคู่',now);assert.equal(c.changedIn,true);assert.equal(c.changedOut,true);});

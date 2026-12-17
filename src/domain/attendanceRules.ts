@@ -47,6 +47,8 @@ export type AttendanceRecord = {
   manualIn?: boolean;
   manualOut?: boolean;
   hrReviewed?: boolean;
+  hrCorrectedIn?: boolean;
+  hrCorrectedOut?: boolean;
   lateExemptionReason?: string;
 };
 export type BackfillField = 'checkIn' | 'checkOut';
@@ -367,4 +369,24 @@ export function summarizeAttendanceCycle(employee:Employee,year:number,month:num
   return {worked:employee.startDate?t.worked:null,absent:unknown||!employee.active?null:t.absent,leave:unknown?null:t.leave,late:unknown?null:t.late,lateMinutes:unknown?null:t.lateMinutes,
     otWork:unknown?null:reportTotals(working).ot,otHoliday:unknown?null:reportTotals(holiday).ot,ot:unknown?null:t.ot,
     incomplete:t.incomplete,pending:t.pending,review,unknown,rows};
+}
+
+
+/** Admin correction keeps unchanged instants (including seconds) intact. */
+export function correctionClock(iso:string|null|undefined){
+  return iso?new Date(parseInstant(iso)+TZ_OFFSET).toISOString().slice(11,16):'';
+}
+export function prepareAttendanceCorrection(date:string,old:Pick<AttendanceRecord,'checkIn'|'checkOut'>|null,
+  inClock:string,outDate:string,outClock:string,reason:string,now=Date.now()){
+  const why=reason.trim();
+  if(!why||why.length>500)throw new Error('กรุณาระบุเหตุผลการแก้ไข (ไม่เกิน 500 ตัวอักษร)');
+  if(!inClock||!outClock||!outDate)throw new Error('กรุณาระบุเวลาเข้าและออกให้ครบ');
+  const oldIn=old?.checkIn??null,oldOut=old?.checkOut??null;
+  const inMs=oldIn&&toThaiDate(oldIn)===date&&correctionClock(oldIn)===inClock?parseInstant(oldIn):bangkokInstant(date,inClock);
+  const outMs=oldOut&&toThaiDate(oldOut)===outDate&&correctionClock(oldOut)===outClock?parseInstant(oldOut):bangkokInstant(outDate,outClock);
+  if(inMs>now||outMs>now)throw new Error('ไม่สามารถระบุเวลาในอนาคต');
+  if(outMs<inMs)throw new Error('เวลาออกต้องไม่ก่อนเวลาเข้า');
+  const checkIn=new Date(inMs).toISOString(),checkOut=new Date(outMs).toISOString();
+  if(oldIn&&oldOut&&inMs===parseInstant(oldIn)&&outMs===parseInstant(oldOut))throw new Error('เวลาไม่เปลี่ยนแปลง หากถูกต้องให้ใช้ปุ่มยืนยันเวลา');
+  return {checkIn,checkOut,reason:why,changedIn:!oldIn||inMs!==parseInstant(oldIn),changedOut:!oldOut||outMs!==parseInstant(oldOut)};
 }

@@ -159,6 +159,10 @@ service cloud.firestore {
       allow update: if employeeOwner(uid) && newStateValid(uid)
         && ((resource.data.open == false && request.resource.data.open == true && request.resource.data.date != resource.data.date)
           || (resource.data.open == true && request.resource.data.open == false && request.resource.data.date == resource.data.date));
+      allow update: if isAdmin() && resource.data.open == true
+        && request.resource.data.keys().hasOnly(['date','open'])
+        && request.resource.data.open == false && request.resource.data.date == resource.data.date
+        && correctionClosesState(uid,resource.data.date);
       allow delete: if false;
     }
     function manualTimeValid(date, value, out) {
@@ -203,6 +207,47 @@ service cloud.firestore {
           && manualTimeValid(date,row.checkOut,true) && manualOutState(uid,date))
       );
     }
+
+    // Admin corrections are complete pairs with an immutable, atomically linked audit record.
+    // Existing GPS evidence, employee flags and exemption metadata are not editable here.
+    function correctionTarget(uid) {
+      let person = get(/databases/$(database)/documents/users/$(uid)).data;
+      return person.role in ['employee','dev'];
+    }
+    function correctionStateValid(uid,date) {
+      let path = /databases/$(database)/documents/attendanceState/$(uid);
+      return !exists(path) || get(path).data.open == false
+        || (get(path).data.date == date && stateAfter(uid,date,false))
+        || (get(path).data.date != date && date != bangkokDate());
+    }
+    function correctionAuditMatches(uid,date,row,old) {
+      let p = /databases/$(database)/documents/attendance/$(uid)/days/$(date)/corrections/$(row.correctionId);
+      let a = getAfter(p).data;
+      return row.correctionId is string && row.correctionId.matches('[A-Za-z0-9]{20}')
+        && !exists(p)
+        && a.beforeIn == old.get('checkIn',null) && a.beforeOut == old.get('checkOut',null)
+        && a.afterIn == row.checkIn && a.afterOut == row.checkOut
+        && a.actorUid == request.auth.uid && a.actorEmail == request.auth.token.email
+        && a.changedAt == request.time && textField(a.reason,1,500);
+    }
+    function correctionValid(uid,date,row,old) {
+      return correctionTarget(uid)
+        && manualTimeValid(date,row.checkIn,false)
+        && row.checkOut is timestamp && row.checkOut >= row.checkIn && row.checkOut <= request.time
+        && (row.checkIn != old.get('checkIn',null) || row.checkOut != old.get('checkOut',null))
+        && row.hrCorrectedIn == (old.get('hrCorrectedIn',false) || row.checkIn != old.get('checkIn',null))
+        && row.hrCorrectedOut == (old.get('hrCorrectedOut',false) || row.checkOut != old.get('checkOut',null))
+        && row.hrReviewed == true && row.hrReviewedAt == request.time && row.hrReviewedBy == request.auth.uid
+        && correctionStateValid(uid,date) && correctionAuditMatches(uid,date,row,old);
+    }
+    function correctionClosesState(uid,date) {
+      let p = /databases/$(database)/documents/attendance/$(uid)/days/$(date);
+      let row = getAfter(p).data;
+      return row.checkIn is timestamp && row.checkOut is timestamp
+        && row.hrReviewedAt == request.time && row.hrReviewedBy == request.auth.uid
+        && row.correctionId is string
+        && (!exists(p) || get(p).data.get('correctionId','') != row.correctionId);
+    }
     match /attendance/{uid}/days/{date} {
       allow read: if employeeOwner(uid) || isAdmin();
       allow create: if employeeOwner(uid) && date == bangkokDate()
@@ -211,6 +256,12 @@ service cloud.firestore {
         && siteValid(request.resource.data.inSiteId,request.resource.data.inPoint,request.resource.data.inAccuracy,false)
         && stateBeforeAllowsIn(uid) && stateAfter(uid,date,true);
       allow create: if employeeOwner(uid) && manualCreate(uid,date);
+      allow create: if isAdmin() && date != bangkokDate()
+        && request.resource.data.keys().hasOnly(['checkIn','checkOut','hrCorrectedIn','hrCorrectedOut','hrReviewed','hrReviewedAt','hrReviewedBy','correctionId'])
+        && correctionValid(uid,date,request.resource.data,{});
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkIn','checkOut','hrCorrectedIn','hrCorrectedOut','hrReviewed','hrReviewedAt','hrReviewedBy','correctionId'])
+        && correctionValid(uid,date,request.resource.data,resource.data);
       allow update: if employeeOwner(uid) && resource.data.checkOut == null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkOut','outPoint','outAccuracy','outSiteId'])
         && request.resource.data.checkOut == request.time
@@ -231,6 +282,20 @@ service cloud.firestore {
         && textField(request.resource.data.lateExemptionReason,1,500)
         && request.resource.data.lateExemptedAt == request.time && request.resource.data.lateExemptedBy == request.auth.uid;
       allow delete: if false;
+    }
+    match /attendance/{uid}/days/{date}/corrections/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['beforeIn','beforeOut','afterIn','afterOut','actorUid','actorEmail','changedAt','reason'])
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.actorEmail == request.auth.token.email
+        && request.resource.data.changedAt == request.time
+        && textField(request.resource.data.reason,1,500)
+        && getAfter(/databases/$(database)/documents/attendance/$(uid)/days/$(date)).data.correctionId == id
+        && getAfter(/databases/$(database)/documents/attendance/$(uid)/days/$(date)).data.hrReviewedAt == request.time
+        && (!exists(/databases/$(database)/documents/attendance/$(uid)/days/$(date))
+          || get(/databases/$(database)/documents/attendance/$(uid)/days/$(date)).data.get('correctionId','') != id);
+      allow update, delete: if false;
     }
     function leaveValid(d) {
       return d.keys().hasOnly(['employeeId','type','startDate','endDate','portion','reason','status','startAt','endAt','createdAt','attachmentName','attachmentType','attachmentSize'])

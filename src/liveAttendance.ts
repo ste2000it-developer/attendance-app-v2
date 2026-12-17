@@ -5,12 +5,12 @@ import { bangkokInstant, toThaiDate, validateCheckIn, validateCheckOut, type Bac
 
 export type LiveSite=Worksite & {kind:'office'|'site'};
 type SiteData={name:string;point:GeoPoint;radiusMeters:number;enabled:boolean;kind:'office'|'site'};
-type PunchData={checkIn:Timestamp|null;checkOut:Timestamp|null;inSiteId?:string;outSiteId?:string|null;manualIn?:boolean;manualOut?:boolean;hrReviewed?:boolean;lateExemptionReason?:string};
+type PunchData={checkIn:Timestamp|null;checkOut:Timestamp|null;inSiteId?:string;outSiteId?:string|null;manualIn?:boolean;manualOut?:boolean;hrReviewed?:boolean;hrCorrectedIn?:boolean;hrCorrectedOut?:boolean;lateExemptionReason?:string};
 type State={date:string;open:boolean};
 export type CommittedPunch={siteId:string|null;date:string;open:boolean;record:AttendanceRecord|null};
 export function decodeRecord(uid:string,date:string,v:PunchData):AttendanceRecord|null{
   if(!v.checkIn?.toDate&&!v.checkOut?.toDate)return null;
-  return {id:date,employeeId:uid,date,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId,checkOutSiteId:v.outSiteId,manualIn:v.manualIn===true,manualOut:v.manualOut===true,hrReviewed:v.hrReviewed===true,lateExemptionReason:v.lateExemptionReason};
+  return {id:date,employeeId:uid,date,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId,checkOutSiteId:v.outSiteId,manualIn:v.manualIn===true,manualOut:v.manualOut===true,hrReviewed:v.hrReviewed===true,hrCorrectedIn:v.hrCorrectedIn===true,hrCorrectedOut:v.hrCorrectedOut===true,lateExemptionReason:v.lateExemptionReason};
 }
 export function useSites(enabled:boolean){
   const [sites,setSites]=useState<LiveSite[]>([]);

@@ -178,6 +178,18 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await dayDetails.waitFor({state:'visible'});
   assert((await dayDetails.innerText()).includes('08:00 *'));
   assert.equal(await dayDetails.getByRole('button',{name:'ยืนยันเวลาที่กรอกเอง'}).isDisabled(),true);
+  // Isolated preview: correction changes only the selected time, records the
+  // reason and previous pair, and clears the manual review action.
+  await dayDetails.getByRole('button',{name:'แก้ไขเวลาเข้า–ออก'}).click();
+  await dayDetails.getByLabel('เวลาเข้าใหม่').fill('08:30');
+  await dayDetails.getByLabel('เหตุผลการแก้ไข').fill('เวลาทดลอง');
+  await dayDetails.getByRole('button',{name:'บันทึกและยืนยันเวลา'}).click();
+  await dayDetails.getByText('บันทึกตัวอย่างแล้ว · ไม่ได้เขียนข้อมูลจริง',{exact:true}).waitFor();
+  assert((await dayDetails.innerText()).includes('08:30 *'));
+  assert.equal(await dayDetails.getByRole('button',{name:'ยืนยันเวลาที่กรอกเอง'}).count(),0);
+  await dayDetails.locator('.hr-correction-history summary').click();
+  assert((await dayDetails.locator('.hr-correction-history').innerText()).includes('เวลาทดลอง'));
+  assert((await dayDetails.locator('.hr-correction-history').innerText()).includes('08:00'));
   // The 25th belongs to the next month's cycle without opening a picker.
   await page.clock.setFixedTime(new Date('2026-12-26T03:00:00Z'));
   await page.goto(base+'?hr-preview=1&hr-sample=1');
