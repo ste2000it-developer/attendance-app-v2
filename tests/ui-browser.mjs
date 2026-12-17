@@ -207,6 +207,17 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
     await sheet.waitFor({state:'hidden'});
     await firstLeave.locator('.hr-leave-summary').click();
     await sheet.waitFor();
+    if(viewport.width===390){
+      const handle=await sheet.locator('.hr-leave-sheet-handle').boundingBox();
+      assert(handle);
+      await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);
+      await page.mouse.down();
+      await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2+140,{steps:8});
+      await page.mouse.up();
+      await sheet.waitFor({state:'hidden'});
+      await firstLeave.locator('.hr-leave-summary').click();
+      await sheet.waitFor();
+    }
   } else {
     assert.equal(await page.locator('.hr-leave-detail-sheet').count(),0,'Desktop preserves the inline expansion');
   }

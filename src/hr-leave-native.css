@@ -233,7 +233,7 @@
     box-shadow: 0 -12px 50px #14253b24;
   }
   .hr-page[data-hr-view="leave"] .hr-leave-detail-sheet[open] {
-    display: flex; flex-direction: column; animation: hr-leave-native-in .24s cubic-bezier(.2,.8,.2,1) both;
+    display: flex; flex-direction: column; animation: hr-leave-native-in .24s cubic-bezier(.2,.8,.2,1) backwards;
   }
   .hr-page[data-hr-view="leave"] .hr-leave-detail-sheet[data-closing="true"] {
     animation: hr-leave-native-out .2s ease-in both;
