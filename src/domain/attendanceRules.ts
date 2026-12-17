@@ -372,6 +372,16 @@ export function summarizeAttendanceCycle(employee:Employee,year:number,month:num
 }
 
 
+/** Suggest the actual checkout date for a shift entered using HH:mm.
+ * The UI displays the date and allows an explicit choice before saving.
+ * No implicit rollover in server validation or historical calculations. */
+export function suggestCheckoutDate(date:string,inClock:string|undefined,outClock:string):string {
+  parseDate(date);
+  if(!CLOCK.test(outClock))return date;
+  if(inClock&&CLOCK.test(inClock))return outClock<inClock?nextThaiDay(date,1):date;
+  return outClock==='00:00'?nextThaiDay(date,1):date;
+}
+
 /** Admin correction keeps unchanged instants (including seconds) intact. */
 export function correctionClock(iso:string|null|undefined){
   return iso?new Date(parseInstant(iso)+TZ_OFFSET).toISOString().slice(11,16):'';

@@ -113,6 +113,22 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   const edit=page.locator('.history-edit-preview__actions button').first();
   if(await edit.count()){await edit.click();await focusCheck(page,'.history-edit-preview__form input[type=time]');}
   await page.locator('.history-popup__done').click();await page.locator('.history-popup').waitFor({state:'hidden'});
+  // A technician entering midnight must see and save the following calendar date.
+  await page.goto(base+'tests/ui-harness.html?overnight=1');
+  await page.getByRole('button',{name:'กรอกเวลาออก',exact:false}).click();
+  const outInput=page.locator('.history-edit-preview__form input[type=time]');
+  await outInput.fill('00:00');
+  assert(await page.getByRole('checkbox',{name:'ออกงานวันถัดไป'}).isChecked());
+  assert((await page.locator('.history-edit-preview__form .history-out-date').innerText()).includes('08/12/2026'));
+  await outInput.fill('17:00');
+  assert.equal(await page.getByRole('checkbox',{name:'ออกงานวันถัดไป'}).isChecked(),false);
+  await outInput.fill('00:00');
+  await page.getByRole('button',{name:'บันทึกทดลอง',exact:true}).click();
+  await page.getByText('บันทึกในโหมดทดลองแล้ว · รอ HR ตรวจสอบ (ไม่ได้ส่งข้อมูลจริง)',{exact:true}).waitFor();
+  assert((await page.locator('.history-popup__times').innerText()).includes('00:00'));
+  assert((await page.locator('.history-popup__times .history-out-date').innerText()).includes('08/12/2026'));
+  await page.goto(base+'?employee-preview=1');
+
   await page.getByRole('button',{name:'การลา',exact:true}).click();await check(page,'.leave-page');
   await page.locator('.leave-new-request').click();await check(page,'.leave-modal');
   await focusCheck(page,'.leave-simple-reason');

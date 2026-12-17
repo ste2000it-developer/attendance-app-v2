@@ -2,6 +2,7 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import type {User} from 'firebase/auth';
 import ProfilePage from '../src/ProfilePage';
+import HistoryPage from '../src/HistoryPage';
 import AdminLeavePanel, {type LeaveFilter} from '../src/AdminLeavePanel';
 import type {Employee} from '../src/domain/attendanceRules';
 import type {StoredLeave} from '../src/liveLeave';
@@ -65,7 +66,7 @@ function AdminLeaveFixture(){
 }
 const isSites=location.search.includes('sites=1');
 const sites=[{id:'qa',name:'ศูนย์ทดสอบจุดตอกบัตรที่มีชื่อสถานที่ยาว',kind:'site' as const,latitude:13.7,longitude:100.5,radiusMeters:100,enabled:true}];
-createRoot(document.getElementById('root')!).render(isAdminLeave?<AdminLeaveFixture/>:isSandbox?<AppScreen sandbox onExitSandbox={noop}/>:isSuccess?<div className="app-shell" data-period={successNight?'night':'day'} data-view="home"><div className="dialog-backdrop"><section className="app-dialog app-dialog--success" role="dialog" aria-labelledby="dialog-title"><PunchSuccess open={false} date="2026-12-10" time="2026-12-10T10:12:00Z" location="สถานที่ทดสอบชื่อยาวสำหรับตรวจสอบการตัดบรรทัด" onClose={noop}/></section></div></div>:isPush?<PushFixture/>:isGps?<React.StrictMode><GpsFixture/></React.StrictMode>:isSites?<dialog open className="dev-sites-sheet"><div className="dev-sites-sheet__inner"><div className="dev-sites-sheet__content"><SitesPanelView compact source={{sites,ready:true,error:''}}/></div></div></dialog>:isForm?
+createRoot(document.getElementById('root')!).render(location.search.includes('overnight=1')?<div className="app-shell" data-view="history" data-period="day"><div className="app-scroll"><HistoryPage sandbox initialDate="2026-12-07" records={[{id:'2026-12-07',employeeId:'preview',date:'2026-12-07',checkIn:'2026-12-07T01:00:00Z',checkOut:null}]} onBack={noop}/></div></div>:isAdminLeave?<AdminLeaveFixture/>:isSandbox?<AppScreen sandbox onExitSandbox={noop}/>:isSuccess?<div className="app-shell" data-period={successNight?'night':'day'} data-view="home"><div className="dialog-backdrop"><section className="app-dialog app-dialog--success" role="dialog" aria-labelledby="dialog-title"><PunchSuccess open={false} date="2026-12-10" time="2026-12-10T10:12:00Z" location="สถานที่ทดสอบชื่อยาวสำหรับตรวจสอบการตัดบรรทัด" onClose={noop}/></section></div></div>:isPush?<PushFixture/>:isGps?<React.StrictMode><GpsFixture/></React.StrictMode>:isSites?<dialog open className="dev-sites-sheet"><div className="dev-sites-sheet__inner"><div className="dev-sites-sheet__content"><SitesPanelView compact source={{sites,ready:true,error:''}}/></div></div></dialog>:isForm?
  <main className="live-access"><section className="live-panel live-register"><div className="live-fields">
  <label>ชื่อ<input id="qa-name" placeholder="ชื่อ"/></label>
  <label>ผิดพลาด<input id="qa-invalid" aria-invalid="true" defaultValue=""/></label>

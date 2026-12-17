@@ -308,7 +308,7 @@ export async function saveBackfill(uid:string,date:string,field:BackfillField,cl
     const state=current.data() as State|undefined;
     if(old?.[field])throw new Error('ช่องเวลานี้มีข้อมูลแล้ว ไม่สามารถแก้ไขได้');
     const other=field==='checkIn'?old?.checkOut:old?.checkIn;
-    if(other&&(field==='checkIn'?instant>other.toMillis():instant<other.toMillis()))throw new Error('เวลาออกงานต้องไม่ก่อนเวลาเข้างาน');
+    if(other&&(field==='checkIn'?instant>other.toMillis():instant<other.toMillis()))throw new Error(field==='checkOut'&&!nextDay?'เวลาออกก่อนเวลาเข้า หากเลิกงานหลังเที่ยงคืนให้เลือกออกงานวันถัดไป':'เวลาออกงานต้องไม่ก่อนเวลาเข้างาน');
     const opensToday=field==='checkIn'&&date===today&&!old?.checkOut;
     if(opensToday&&state?.open)throw new Error('กรุณาบันทึกเวลาออกของรายการเดิมก่อน');
     const patch=field==='checkIn'?{checkIn:value,manualIn:true,manualInAt:serverTimestamp()}:{checkOut:value,manualOut:true,manualOutAt:serverTimestamp()};
