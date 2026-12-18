@@ -3,7 +3,7 @@ import {collection, doc, onSnapshot, query, runTransaction, serverTimestamp, Tim
 import {auth,firebaseApp} from './firebase';
 import {getFunctions,httpsCallable} from 'firebase/functions';
 import {db} from './liveAccount';
-import {JOB_DAY_MS, MAX_JOB_DAYS, monthRange, overlaps, validateJob} from './domain/jobCalendar';
+import {JOB_DAY_MS, MAX_JOB_DAYS, calendarDays, jobInstant, overlaps, validateJob} from './domain/jobCalendar';
 import type {CalendarJob, JobDraft} from './domain/jobCalendar';
 
 export const jobAction=httpsCallable(getFunctions(firebaseApp,'asia-southeast1'),'manageCompanyJobs',{timeout:95000});
@@ -16,7 +16,8 @@ export function useJobCalendar(enabled:boolean, month:string, retry:number) {
   useEffect(()=>{
     setState(empty(key));
     if(!enabled) return;
-    const {from,until}=monthRange(month);
+    const cells=calendarDays(month);
+    const from=jobInstant(cells[0]),until=jobInstant(cells[cells.length-1])+JOB_DAY_MS;
     // The duration is bounded by rules: a job starting earlier cannot overlap this month.
     // Both filters use the same field, so no custom composite index is needed.
     const source=query(collection(db,'companyJobs'),

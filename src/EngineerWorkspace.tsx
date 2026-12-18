@@ -1,13 +1,13 @@
-import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useId,useMemo,useRef,useState,type FormEvent} from 'react';
 import {ArrowLeft,CalendarDays,ChevronLeft,ChevronRight,Clock3,MapPin,Plus,RefreshCw,BriefcaseBusiness,ChevronDown,CheckCircle2} from 'lucide-react';
 import type {LiveAccount} from './liveAccount';
 import {canAccessEngineer} from './domain/adminAccess';
 import {AttendanceDate} from './AttendanceControls';
 import {useSheetSwipe} from './useSheetSwipe';
-import {blankJob,calendarDays,jobDate,jobTime,jobDraft,jobsOnDay,monthShift,JOB_STATUS} from './domain/jobCalendar';
+import {blankJob,calendarDays,jobDate,jobTime,jobDraft,jobsOnDay,monthShift,validateJob,JOB_DAY_MS,jobInstant,JOB_STATUS} from './domain/jobCalendar';
 import type {CalendarJob,JobDraft,JobStatus} from './domain/jobCalendar';
 import {cancelCompanyJob,saveCompanyJob,useJobCalendar} from './liveJobCalendar';
-import JobTeamEditor from './JobTeamEditor';
+import JobTeamEditor,{type TeamSource} from './JobTeamEditor';
 import './engineer-workspace.css';
 
 const weekday=['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.'];
@@ -17,7 +17,7 @@ const monthLabel=(m:string)=>months[Number(m.slice(5))-1]+' '+m.slice(0,4);
 const jobSpan=(j:CalendarJob)=>dateLabel(jobDate(j.startsAt))+' '+jobTime(j.startsAt)+' – '+(jobDate(j.startsAt)!==jobDate(j.endsAt)?dateLabel(jobDate(j.endsAt))+' ':'')+jobTime(j.endsAt);
 function Status({status}:{status:JobStatus}){return <span className={'eng-status eng-'+status}>{JOB_STATUS[status]}</span>;}
 
-function JobEditor({initial,existing,canWrite,onDismiss,onSaved}:{initial:JobDraft;existing?:CalendarJob;canWrite:boolean;onDismiss:()=>void;onSaved:(message:string,date:string)=>void}){
+function JobEditor({initial,existing,canWrite,onDismiss,onSaved,previewSave}:{initial:JobDraft;existing?:CalendarJob;canWrite:boolean;onDismiss:()=>void;onSaved:(message:string,date:string)=>void;previewSave?:(draft:JobDraft,existing:CalendarJob|undefined,cancel:boolean)=>void}){
  const [draft,setDraft]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState(''),[confirmCancel,setConfirmCancel]=useState(false),[closing,setClosing]=useState(false);
  const ref=useRef<HTMLDialogElement>(null),lock=useRef(false),heading=useId();
  const closed=existing?.status==='cancelled';
@@ -31,7 +31,8 @@ function JobEditor({initial,existing,canWrite,onDismiss,onSaved}:{initial:JobDra
    if(lock.current||disabled)return;
    lock.current=true;setBusy(true);setError('');
    try{
-    if(cancel&&existing){await cancelCompanyJob(existing);onSaved('ยกเลิกกำหนดการแล้ว',initial.startDate);}
+    if(previewSave){previewSave(draft,existing,cancel);onSaved(cancel?'ยกเลิกงานทดลองแล้ว':'บันทึกงานทดลองแล้ว',cancel?initial.startDate:draft.startDate);}
+    else if(cancel&&existing){await cancelCompanyJob(existing);onSaved('ยกเลิกกำหนดการแล้ว',initial.startDate);}
     else{await saveCompanyJob(draft,existing);onSaved('บันทึกกำหนดการเรียบร้อย',draft.startDate);}
    }catch(e){setError(e instanceof Error&& !('code' in e)?e.message:'บันทึกไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อและสิทธิ์แล้วลองใหม่');}
    finally{lock.current=false;setBusy(false);}
@@ -63,14 +64,27 @@ function JobEditor({initial,existing,canWrite,onDismiss,onSaved}:{initial:JobDra
  </dialog>;
 }
 
-export default function EngineerWorkspace({account,onBack}:{account:LiveAccount;onBack:()=>void}){
+export default function EngineerWorkspace({account,onBack,preview=false}:{account:LiveAccount;onBack:()=>void;preview?:boolean}){
  const allowed=canAccessEngineer(account);
  const today=jobDate(Date.now());
  const [selected,setSelected]=useState(today),[month,setMonth]=useState(today.slice(0,7)),[retry,setRetry]=useState(0);
  const [editor,setEditor]=useState<{initial:JobDraft;existing?:CalendarJob}|null>(null);
  const [notice,setNotice]=useState('');
  const [team,setTeam]=useState<{job:CalendarJob;date:string}|null>(null);
- const {rows,ready,confirmed,error}=useJobCalendar(allowed,month,retry);
+ const live=useJobCalendar(allowed&&!preview,month,retry);
+ const [sample,setSample]=useState<CalendarJob[]>(()=>preview?[{...validateJob({...blankJob(today),title:'ตรวจระบบ Chiller (ทดลอง)',project:'โครงการ A',location:'อาคาร A',details:'ตรวจสอบระบบน้ำเย็น',endDate:jobDate(jobInstant(today)+2*JOB_DAY_MS)}),id:'demo-job-1',revision:'0'},{...validateJob({...blankJob(today),title:'ซ่อม AHU (ทดลอง)',location:'อาคาร B',startTime:'13:00',endTime:'17:00'}),id:'demo-job-2',revision:'0'}]:[]);
+ const sampleTeams=useRef<Record<string,string[]>>({});
+ const previewSource=useMemo<TeamSource>(()=>({
+  load:async(job,date)=>({revision:job.revision,selected:sampleTeams.current[job.id+':'+date]??[],previous:sampleTeams.current[job.id+':'+jobDate(jobInstant(date)-JOB_DAY_MS)]??[],people:[{id:'qa1',code:'QA001',name:'สมชาย ทดลอง',nickname:'ชาย',warnings:[]},{id:'qa2',code:'QA002',name:'สมศักดิ์ ทดลอง',nickname:'ศักดิ์',warnings:['ติดงานอื่นในวันเดียวกัน']},{id:'qa3',code:'QA003',name:'มานะ ทดลอง',nickname:'นะ',warnings:['ลาช่วงเช้า']},{id:'qa4',code:'QA004',name:'วิชัย ทดลอง',nickname:'ชัย',warnings:[]}]}),
+  save:async(job,date,_revision,ids)=>{sampleTeams.current[job.id+':'+date]=ids;setSample(old=>old.map(j=>j.id===job.id?{...j,status:j.status==='unassigned'||j.status==='assigned'?(Object.entries(sampleTeams.current).some(([k,v])=>k.startsWith(job.id+':')&&v.length)?'assigned':'unassigned'):j.status,revision:String(Date.now())}:j));}
+ }),[]);
+ const previewSave=(draft:JobDraft,existing:CalendarJob|undefined,cancel:boolean)=>{
+  if(cancel&&existing){setSample(old=>old.map(j=>j.id===existing.id?{...j,status:'cancelled'}:j));return;}
+  const fields=validateJob(draft);
+  if(existing)setSample(old=>old.map(j=>j.id===existing.id?{...j,...fields,revision:String(Date.now())}:j));
+  else setSample(old=>[...old,{...fields,id:'demo-'+crypto.randomUUID(),revision:'0'}]);
+ };
+ const rows=preview?sample:live.rows,ready=preview||live.ready,confirmed=preview||live.confirmed,error=preview?'':live.error;
  const writable=ready&&confirmed&&!error;
  if(!allowed)return null;
  const chooseDay=(date:string)=>{setSelected(date);setMonth(date.slice(0,7));setNotice('');};
@@ -81,6 +95,7 @@ export default function EngineerWorkspace({account,onBack}:{account:LiveAccount;
   <header className="eng-header"><button type="button" className="eng-back" onClick={onBack}><ArrowLeft size={20}/><span>หน้าตอกบัตร</span></button><strong>STE</strong><span className="eng-role">{account.role==='dev'?'Dev':'Engineer'}</span></header>
   <section className="engineer-content">
    <div className="eng-title"><div><h1>ปฏิทินจัดงาน</h1><p>{account.firstName} {account.lastName}</p></div><button type="button" className="eng-primary" onClick={showNew} disabled={!writable}><Plus size={20}/> <span>สร้างงาน</span></button></div>
+   {preview&&<div className="eng-loading" role="status">โหมดทดลอง · ข้อมูลจำลองเท่านั้น ไม่เชื่อม Firebase และไม่ส่งแจ้งเตือน</div>}
    {notice&&<div className="eng-notice" role="status"><CheckCircle2 size={19}/>{notice}</div>}
    {error?<div className="eng-error" role="alert">{error}<button type="button" onClick={()=>setRetry(n=>n+1)}><RefreshCw size={16}/> ลองใหม่</button></div>:!ready||!confirmed?<div className="eng-loading" role="status">{ready&&rows.length?'ข้อมูลล่าสุดที่บันทึกไว้ · กำลังเชื่อมต่อ…':'กำลังโหลดปฏิทินงาน…'}</div>:null}
    <div className="eng-layout">
@@ -114,7 +129,7 @@ export default function EngineerWorkspace({account,onBack}:{account:LiveAccount;
     </section>
    </div>
   </section>
-  {team&&<JobTeamEditor job={team.job} date={team.date} onClose={()=>setTeam(null)} onSaved={()=>{setTeam(null);setNotice('บันทึกทีมช่างเรียบร้อย');}}/>}
-  {editor&&<JobEditor initial={editor.initial} existing={editor.existing} canWrite={writable} onDismiss={()=>setEditor(null)} onSaved={(message,date)=>{setEditor(null);chooseDay(date);setNotice(message);}}/>}
+  {team&&<JobTeamEditor provider={preview?previewSource:undefined} job={team.job} date={team.date} onClose={()=>setTeam(null)} onSaved={()=>{setTeam(null);setNotice('บันทึกทีมช่างเรียบร้อย');}}/>}
+  {editor&&<JobEditor previewSave={preview?previewSave:undefined} initial={editor.initial} existing={editor.existing} canWrite={writable} onDismiss={()=>setEditor(null)} onSaved={(message,date)=>{setEditor(null);chooseDay(date);setNotice(message);}}/>}
  </main>;
 }

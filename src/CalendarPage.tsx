@@ -190,7 +190,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
 
       <div className="calendar-demo-notice" role="status">
         <Info size={17} aria-hidden="true" />
-        <span>{live ? (assignmentError||(companyJobs.error?'ปฏิทินบริษัทยังไม่พร้อม · แสดงงานเดิม':!assignmentReady?'กำลังโหลดงาน...':holidayData?.year === year ? holidayData.status : 'กำลังโหลดวันหยุดบริษัท...')) : 'กำหนดการตัวอย่าง · ยังไม่เชื่อมข้อมูลงานจริง'}</span>
+        <span>{live ? (assignmentError||(companyJobs.error?'ปฏิทินบริษัทยังไม่พร้อม · แสดงงานเดิม':!assignmentReady||!companyJobs.confirmed?'กำลังโหลดงาน...':holidayData?.year === year ? holidayData.status : 'กำลังโหลดวันหยุดบริษัท...')) : 'กำหนดการตัวอย่าง · ยังไม่เชื่อมข้อมูลงานจริง'}</span>
       </div>
 
       <section className="calendar-month-card" aria-label="ปฏิทินกำหนดการรายเดือน">

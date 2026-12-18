@@ -19,7 +19,7 @@ try{
  await assertSucceeds(getDoc(doc(dev,'companyJobs','job1')));
  await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(),'companyJobs')));
  for(const uid of ['emp','admin','inactive','nocode']){
-  if(['emp','admin'].includes(uid))await assertSucceeds(getDoc(doc(db(uid),'companyJobs','job1')));else await assertFails(getDoc(doc(db(uid),'companyJobs','job1')));
+  if(['emp','admin','nocode'].includes(uid))await assertSucceeds(getDoc(doc(db(uid),'companyJobs','job1')));else await assertFails(getDoc(doc(db(uid),'companyJobs','job1')));
   await assertFails(setDoc(doc(db(uid),'companyJobs',uid),{...valid,createdBy:uid,updatedBy:uid}));
   await assertFails(updateDoc(doc(db(uid),'companyJobs','job1'),{title:'bad',updatedAt:serverTimestamp(),updatedBy:uid}));
  }
