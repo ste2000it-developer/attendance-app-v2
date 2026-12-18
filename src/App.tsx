@@ -4,6 +4,7 @@ import type { LiveAccount } from './liveAccount';
 import {canSwitchToAdmin,canAccessEngineer} from './domain/adminAccess';
 import { useAttendance, useSites, punch, useForegroundLocation } from './liveAttendance';
 import { useAssignments } from './liveAssignments';
+import TodayWorkCard,{demoTodayWork} from './TodayWorkCard';
 import { listenEmployeePush } from './employeePush';
 import { useAppUpdate } from './useAppUpdate';
 import AppUpdateSheet from './AppUpdateSheet';
@@ -142,7 +143,11 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
   const period = previewTheme ?? getBangkokPeriod(now);
   const today=toThaiDate(now);
   const assignments=useAssignments(!!account&&!!authUser?.uid,authUser?.uid);
-  const todaysWork=assignments.rows.filter(r=>r.date===today&&r.status==='assigned');
+  const workPreview=!account&&!sandbox&&new URLSearchParams(window.location.search).get('work-preview')==='1';
+  const workDemo=workPreview?demoTodayWork(today):undefined;
+  const todaysWork=workDemo?.rows??assignments.rows.filter(r=>r.date===today&&r.status==='assigned');
+  const detailedWork=(!!account||workPreview)&&todaysWork.length>0;
+  const openWorkCalendar=()=>{setCalendarClosing(false);setCalendarOpen(true);};
   const previousOpenDate=account&&live.state?.open&&live.state.date<today?live.state.date:undefined;
   const previousOpenLabel=previousOpenDate?.split('-').reverse().join('/');
   const shownRecord=sandbox?sandboxRecord:live.records.find(r=>r.date===(live.state?.open?live.state.date:today));
@@ -366,7 +371,7 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
 
   return (
     <>
-    <div ref={shellRef} className="app-shell" data-sandbox={sandbox?'true':undefined} data-period={period} data-view={activeTab} data-calendar-open={calendarOpen ? 'true' : undefined}>
+    <div ref={shellRef} className="app-shell" data-sandbox={sandbox?'true':undefined} data-period={period} data-view={activeTab} data-work-details={detailedWork?'true':undefined} data-calendar-open={calendarOpen ? 'true' : undefined}>
       {/* Remount the fixed color source when theme OR screen changes so iOS
           resamples it without changing the hero or safe-area layout. */}
       <div key={period + '-' + activeTab + (calendarOpen ? '-dimmed' : '')} className="status-bar-tint" aria-hidden="true" />
@@ -444,7 +449,7 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
             <ChevronRight size={20} strokeWidth={1.8} aria-hidden="true" />
           </button>
 
-          <section className="work-section" aria-labelledby="work-title">
+          {detailedWork?<TodayWorkCard rows={todaysWork} previewJobs={workDemo?.jobs} onOpen={openWorkCalendar}/>:<section className="work-section" aria-labelledby="work-title">
             <button
               className="work-today-card"
               type="button"
@@ -462,7 +467,7 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
               </span>
               <ChevronRight className="work-today-card__arrow" size={22} strokeWidth={1.9} aria-hidden="true" />
             </button>
-          </section>
+          </section>}
 
           <p className="preview-notice" role="status">
             {sandbox?'โหมดทดลอง · ไม่มีการบันทึกข้อมูลจริง':account?'บันทึกเวลาเซิร์ฟเวอร์ · ตรวจตำแหน่งไซต์งาน':isDemo ? 'กำลังแสดงธีม/สถานะตัวอย่าง · ไม่มีการบันทึกข้อมูลจริง' : 'เวอร์ชันทดลองดีไซน์ · ยังไม่เชื่อมระบบบันทึกเวลา'}

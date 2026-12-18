@@ -22,6 +22,20 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   // Fixtures must never read or write Firebase.
   await context.route('**/*',route=>{const url=new URL(route.request().url());return url.hostname==='127.0.0.1'?route.continue():route.abort();});
   const page=await context.newPage();
+  // Detailed work card: all assigned jobs are readable without moving the clock.
+  await page.goto(base+'?employee-preview=1&work-preview=1');
+  const workList=page.getByRole('region',{name:'รายละเอียดงานวันนี้'});
+  await workList.waitFor();
+  assert.equal(await workList.locator('.today-work-item').count(),2);
+  await workList.getByText('โครงการ: โครงการอาคาร A',{exact:true}).waitFor();
+  await workList.getByText('สถานที่: ชั้น 3',{exact:true}).waitFor();
+  const clockBefore=await page.locator('.v1-clock-time').boundingBox();
+  await workList.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  const clockAfter=await page.locator('.v1-clock-time').boundingBox();
+  assert.equal(clockBefore.y,clockAfter.y);
+  const listGeometry=await workList.boundingBox(),navGeometry=await page.locator('.bottom-nav').boundingBox();
+  assert(listGeometry&&listGeometry.height>0&&listGeometry.y+listGeometry.height<=navGeometry.y+1,'Work details must remain above navigation');
+  console.log('PASS full today work card '+engine+' '+viewport.width+'x'+viewport.height);
   // Direct shared calendar creation with responsible staff, isolated from Firebase.
   await page.goto(base+'?calendar-editor-preview=1');
   await page.locator('.calendar-day--today').click();
