@@ -87,7 +87,7 @@ function V1Clock({fixed}:{fixed?:Date}={}){
   return <time className="v1-clock-time" dateTime={(fixed??instant).toISOString()}>{v1TimeFormatter.format(fixed??instant)}</time>;
 }
 type SandboxGps='allowed'|'outside'|'unavailable'|'server-error';
-export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onExitSandbox,onOpenAdmin,onOpenEngineer}:{account?:LiveAccount;sandbox?:boolean;onEnterSandbox?:()=>void;onExitSandbox?:()=>void;onOpenAdmin?:()=>void;onOpenEngineer?:()=>void}={}){
+export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onExitSandbox,onOpenAdmin}:{account?:LiveAccount;sandbox?:boolean;onEnterSandbox?:()=>void;onExitSandbox?:()=>void;onOpenAdmin?:()=>void}={}){
   const account=sandbox?undefined:liveAccount;
   const [realNow,setNow]=useState(()=>new Date());
   const [sandboxTime,setSandboxTime]=useState('');
@@ -486,7 +486,6 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
             sandbox={sandbox}
             onEnterSandbox={onEnterSandbox}
             onOpenAdmin={canSwitchToAdmin(account)&&!sandbox?onOpenAdmin:undefined}
-            onOpenEngineer={canAccessEngineer(account)&&!sandbox?onOpenEngineer:undefined}
             onGpsDiagnostics={account?.role==='dev'&&!sandbox?()=>openInfo('ตรวจสอบ GPS',[
               'Build: '+(import.meta.env.VITE_BUILD_ID||'local').slice(0,12),
               'Mode: '+(window.matchMedia('(display-mode: standalone)').matches?'standalone':'browser'),
@@ -623,12 +622,12 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
   );
 }
 
-export default function App({account,onOpenAdmin,onOpenEngineer}:{account?:LiveAccount;onOpenAdmin?:()=>void;onOpenEngineer?:()=>void}={}){
+export default function App({account,onOpenAdmin}:{account?:LiveAccount;onOpenAdmin?:()=>void}={}){
   const [test,setTest]=useState(false);
   const allowed=account?.active===true&&account.role==='dev';
   useEffect(()=>{if(!allowed)setTest(false);},[allowed]);
   // The real account is never passed into the simulation screen. Remount on
   // entry/exit to discard simulated state and recreate live subscriptions.
   if(test&&allowed)return <AppScreen key="sandbox" sandbox onExitSandbox={()=>setTest(false)}/>;
-  return <AppScreen key="real" account={account} onEnterSandbox={allowed?()=>setTest(true):undefined} onOpenAdmin={canSwitchToAdmin(account)?onOpenAdmin:undefined} onOpenEngineer={onOpenEngineer}/>;
+  return <AppScreen key="real" account={account} onEnterSandbox={allowed?()=>setTest(true):undefined} onOpenAdmin={canSwitchToAdmin(account)?onOpenAdmin:undefined}/>;
 }

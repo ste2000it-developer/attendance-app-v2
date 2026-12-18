@@ -1,5 +1,5 @@
 import {toThaiDate} from './domain/attendanceRules';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CalendarDays,
@@ -18,8 +18,10 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from './liveAccount';
 import type { Assignment } from './liveAssignments';
 import {useJobCalendar} from './liveJobCalendar';
-import {jobInstant,jobTime,JOB_DAY_MS,jobsOnDay,jobAssignmentDates,type CalendarJob} from './domain/jobCalendar';
-import CalendarJobComposer,{type CreateCalendarJob} from './CalendarJobComposer';
+import {jobInstant,jobTime,JOB_DAY_MS,jobsOnDay,jobAssignmentDates,jobDate,jobDraft,validateJob,type CalendarJob,type JobDraft} from './domain/jobCalendar';
+import CalendarJobComposer,{demoPeople,type CreateCalendarJob} from './CalendarJobComposer';
+import CalendarJobEditor from './CalendarJobEditor';
+import JobTeamEditor,{type TeamSource} from './JobTeamEditor';
 
 type WorkEvent = {
   id: string;
@@ -28,6 +30,7 @@ type WorkEvent = {
   location?: string;
   note?: string;
   own?: boolean;
+  job?: CalendarJob;
 };
 
 // Design preview only: no Firestore job assignments or real schedules yet.
@@ -76,15 +79,29 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [dayClosing, setDayClosing] = useState(false);
   const [compose,setCompose]=useState<string|null>(null);
+  const [editing,setEditing]=useState<CalendarJob|null>(null);
+  const [team,setTeam]=useState<{job:CalendarJob;date:string}|null>(null);
   const [savedNotice,setSavedNotice]=useState('');
   const [demoJobs,setDemoJobs]=useState<CalendarJob[]>([]);
   const [demoAssignments,setDemoAssignments]=useState<Assignment[]>([]);
   const mayCreate=(live&&canManage&&!sandbox)||editorPreview;
-  const saveDemo:CreateCalendarJob=async(fields,ids,id)=>{setDemoJobs(old=>[...old,{...fields,id,status:ids.length?'assigned':'unassigned',revision:'demo'}]);if(ids.includes('demo-self'))setDemoAssignments(old=>[...old,...jobAssignmentDates(fields.startsAt,fields.endsAt).map(date=>({id:id+':'+date,jobId:id,employeeId:'demo-self',date,title:fields.title,details:fields.details,status:'assigned' as const}))]);};
-  const closeDay = () => {
-    if (!compose && selectedDay !== null && !dayClosing) setDayClosing(true);
+  const saveDemo:CreateCalendarJob=async(fields,ids,id)=>{setDemoJobs(old=>[...old,{...fields,id,status:ids.length?'assigned':'unassigned',revision:'demo'}]);setDemoAssignments(old=>[...old,...jobAssignmentDates(fields.startsAt,fields.endsAt).flatMap(date=>ids.map(employeeId=>({id:id+':'+date+':'+employeeId,jobId:id,employeeId,date,title:fields.title,details:fields.details,status:'assigned' as const})))]);};
+  const demoTeamSource=useMemo<TeamSource>(()=>({
+    load:async(job,date)=>({revision:job.revision,selected:demoAssignments.filter(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned').map(a=>a.employeeId),previous:demoAssignments.filter(a=>a.jobId===job.id&&a.date===jobDate(jobInstant(date)-JOB_DAY_MS)&&a.status==='assigned').map(a=>a.employeeId),people:demoPeople.map(p=>({...p,warnings:[...new Set([...p.warnings,...(demoAssignments.some(a=>a.employeeId===p.id&&a.date===date&&a.status==='assigned'&&a.jobId!==job.id)?['ติดงานอื่นในวันเดียวกัน']:[])])]}))}),
+    save:async(job,date,_revision,ids)=>{const next=[...demoAssignments.filter(a=>a.jobId!==job.id||a.date!==date),...ids.map(employeeId=>({id:job.id+':'+date+':'+employeeId,jobId:job.id,employeeId,date,title:job.title,details:job.details,status:'assigned' as const}))];setDemoAssignments(next);setDemoJobs(old=>old.map(j=>j.id===job.id?{...j,status:j.status==='assigned'||j.status==='unassigned'?(next.some(a=>a.jobId===j.id&&a.status==='assigned')?'assigned':'unassigned'):j.status}:j));}
+  }),[demoAssignments]);
+  const editDemo=(draft:JobDraft,existing:CalendarJob|undefined,cancel:boolean)=>{
+    if(!existing)return;
+    if(cancel){setDemoJobs(old=>old.map(j=>j.id===existing.id?{...j,status:'cancelled'}:j));setDemoAssignments(old=>old.filter(a=>a.jobId!==existing.id));return;}
+    const fields=validateJob(draft),staffed=demoAssignments.some(a=>a.jobId===existing.id&&a.status==='assigned');
+    if(staffed&&(existing.startsAt!==fields.startsAt||existing.endsAt!==fields.endsAt))throw Error('งานนี้จัดทีมแล้ว กรุณาเอาผู้รับผิดชอบออกทุกวันก่อนเปลี่ยนวันหรือเวลา');
+    setDemoJobs(old=>old.map(j=>j.id===existing.id?{...j,...fields,status:fields.status==='assigned'||fields.status==='unassigned'?(staffed?'assigned':'unassigned'):fields.status}:j));
+    setDemoAssignments(old=>old.map(a=>a.jobId===existing.id?{...a,title:fields.title,details:fields.details}:a));
   };
-  const daySwipe = useSheetSwipe(closeDay, dayClosing);
+  const closeDay = () => {
+    if (!compose && !editing && !team && selectedDay !== null && !dayClosing) setDayClosing(true);
+  };
+  const daySwipe = useSheetSwipe(closeDay, dayClosing||!!compose||!!editing||!!team);
   useEffect(() => {
     if (!dayClosing) return;
     const timeout = window.setTimeout(() => {
@@ -112,11 +129,11 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
   const monthPrefix = String(year) + '-' + String(month + 1).padStart(2, '0') + '-';
   const companyJobs=useJobCalendar(live,monthPrefix.slice(0,7),0);
   const visibleJobs=editorPreview?demoJobs:companyJobs.rows;
-  const ownAssignments=editorPreview?demoAssignments:assignments;
+  const ownAssignments=editorPreview?demoAssignments.filter(a=>a.employeeId==='demo-self'):assignments;
   const confirmedJobs=editorPreview||(companyJobs.confirmed&&!companyJobs.error);
   const schedules: Record<number, WorkEvent[]> = live ? Object.fromEntries(holidays.filter(d => d.startsWith(monthPrefix)).map(d => [Number(d.slice(8)), [{id:d,title:'วันหยุดบริษัท',time:'ตลอดวัน'}]])) : year === 2026 && month === 9 ? Object.fromEntries(Object.entries(sampleSchedules).map(([day,events])=>[day,[...events]])) : {};
   if(sandbox){const iso=toThaiDate(now);if(iso.startsWith(monthPrefix))(schedules[Number(iso.slice(-2))]??=[]).push({id:'sandbox-today',title:'ตรวจสอบหน้างาน (ทดลอง)',time:'08:00 – 17:00',location:'สำนักงานทดสอบ'});}
-  if((live||editorPreview)&&confirmedJobs){for(let day=1;day<=new Date(Date.UTC(year,month+1,0)).getUTCDate();day++){const date=monthPrefix+String(day).padStart(2,'0'),from=jobInstant(date);for(const job of jobsOnDay(visibleJobs,date)){if(job.status==='cancelled')continue;const own=ownAssignments.some(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned');(schedules[day]??=[]).push({id:job.id+':'+date,title:job.title,time:jobTime(Math.max(from,job.startsAt))+' – '+(job.endsAt>=from+JOB_DAY_MS?'24:00':jobTime(job.endsAt)),location:job.location,own,note:[job.project,job.details].filter(Boolean).join('\n')});}}}
+  if((live||editorPreview)&&confirmedJobs){for(let day=1;day<=new Date(Date.UTC(year,month+1,0)).getUTCDate();day++){const date=monthPrefix+String(day).padStart(2,'0'),from=jobInstant(date);for(const job of jobsOnDay(visibleJobs,date)){if(job.status==='cancelled')continue;const own=ownAssignments.some(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned');(schedules[day]??=[]).push({id:job.id+':'+date,title:job.title,time:jobTime(Math.max(from,job.startsAt))+' – '+(job.endsAt>=from+JOB_DAY_MS?'24:00':jobTime(job.endsAt)),location:job.location,own,job,note:[job.project,job.details].filter(Boolean).join('\n')});}}}
   if(live){for(const row of assignments){if(row.status!=='assigned'||!row.date.startsWith(monthPrefix)||(row.jobId&&companyJobs.confirmed&&!companyJobs.error&&companyJobs.rows.some(j=>j.id===row.jobId&&j.status!=='cancelled')))continue;const day=Number(row.date.slice(8));(schedules[day]??=[]).push({id:row.id,title:row.title,time:'งานประจำวัน',note:row.details});}}
   const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
@@ -142,7 +159,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
     popupCloseRef.current?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if(document.querySelector('.calendar-compose[open]'))return;
+      if(document.querySelector('.calendar-compose[open],.eng-dialog[open],.attendance-picker-sheet[open]'))return;
       if (event.key === 'Escape') {
         event.preventDefault();
         closeDay();
@@ -335,6 +352,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
                       {event.location && <span><MapPin size={16} aria-hidden="true" />{event.location}</span>}
                     </div>
                     {event.note && <p className="calendar-event__note">{event.note}</p>}
+                    {mayCreate&&event.job&&<div className="calendar-job-actions"><button type="button" disabled={!confirmedJobs} onClick={()=>{setSavedNotice('');setEditing(event.job!);}}>แก้ไขกำหนดการ</button><button type="button" disabled={!confirmedJobs} onClick={()=>{setSavedNotice('');setTeam({job:event.job!,date:monthPrefix+String(selectedDay).padStart(2,'0')});}}>แก้ไขผู้รับผิดชอบ</button></div>}
                   </article>
                 ))}
               </div>
@@ -349,6 +367,8 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
         </div>,
         document.querySelector('.app-shell') ?? document.body,
       )}
+      {editing&&mayCreate&&<CalendarJobEditor initial={jobDraft(editing)} existing={editing} canWrite={confirmedJobs} previewSave={editorPreview?editDemo:undefined} onDismiss={()=>setEditing(null)} onSaved={(message,date)=>{setEditing(null);setMonthDate(new Date(Date.UTC(Number(date.slice(0,4)),Number(date.slice(5,7))-1,1)));setSelectedDay(Number(date.slice(8)));setSavedNotice(message);}}/>}
+      {team&&mayCreate&&<JobTeamEditor job={team.job} date={team.date} provider={editorPreview?demoTeamSource:undefined} onClose={()=>setTeam(null)} onSaved={()=>{setTeam(null);setSavedNotice('บันทึกผู้รับผิดชอบเรียบร้อย');}}/>}
       {compose&&mayCreate&&<CalendarJobComposer key={compose} date={compose} preview={editorPreview} savePreview={saveDemo} onClose={()=>setCompose(null)} onSaved={()=>{setCompose(null);setSavedNotice(editorPreview?'บันทึกกำหนดการทดลองแล้ว':'บันทึกกำหนดการเรียบร้อย');}}/>}
     </main>
   );

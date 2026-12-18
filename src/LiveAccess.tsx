@@ -3,14 +3,13 @@ import { createPortal } from 'react-dom';
 import type { User } from 'firebase/auth';
 import { collection, deleteField, doc, onSnapshot, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db, type LiveAccount } from './liveAccount';
-import { canAccessAdmin, canSwitchToAdmin, canAccessEngineer, effectiveRoles, employeeRoleSelection, canEditEmployeeRoles, type EmployeeRole } from './domain/adminAccess';
+import { canAccessAdmin, canSwitchToAdmin, effectiveRoles, employeeRoleSelection, canEditEmployeeRoles, type EmployeeRole } from './domain/adminAccess';
 import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
 import type { DemoEmployee } from './HRPreview';
 import App from './App';
 import './live-access.css';
 
 const HRPreview=lazy(()=>import('./HRPreview'));
-const EngineerWorkspace=lazy(()=>import('./EngineerWorkspace'));
 type Props = { user: User; onSignOut: () => void; authBusy: boolean };
 function AccessLoading({title,detail,overlay=false}:{title:string;detail:string;overlay?:boolean}){
   const dialogRef=useRef<HTMLDialogElement>(null);
@@ -139,7 +138,6 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
   const saveLock=useRef(false);
   const [retry,setRetry]=useState(0);
   const [devAdminOpen,setDevAdminOpen]=useState(false);
-  const [engineerOpen,setEngineerOpen]=useState(false);
   useEffect(()=>{
     setReady(false);setError('');
     let confirmed=false;
@@ -162,20 +160,16 @@ export default function LiveAccess({user,onSignOut,authBusy}:Props) {
   const employeeReady=ready&&!error&&account?.active===true&&(['employee','engineer','dev'].includes(account.role))&&!missingCode;
   const adminSwitchAllowed=ready&&!error&&canSwitchToAdmin(account);
   const showAdmin=ready&&!error&&canAccessAdmin(account)&&(account?.role==='admin'||(adminSwitchAllowed&&devAdminOpen));
-  const engineerAllowed=employeeReady&&canAccessEngineer(account);
-  const showEngineer=engineerAllowed&&engineerOpen&&!showAdmin;
   useEffect(()=>{if(!adminSwitchAllowed)setDevAdminOpen(false);},[adminSwitchAllowed]);
-  useEffect(()=>{if(!engineerAllowed)setEngineerOpen(false);},[engineerAllowed]);
   useLayoutEffect(()=>{
-    if(!ready||(employeeReady&&!showAdmin&&!showEngineer))return;
+    if(!ready||(employeeReady&&!showAdmin))return;
     // A completed lookup that stays on registration/error/admin is a light surface.
     const root=document.documentElement;
     delete root.dataset.bootTheme;delete root.dataset.view;delete root.dataset.period;delete root.dataset.calendarOpen;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content','#ffffff');
-  },[ready,employeeReady,showAdmin,showEngineer]);
+  },[ready,employeeReady,showAdmin]);
   if(showAdmin) return <Admin user={user} onSignOut={onSignOut} authBusy={authBusy} canManageSites={account?.role==='dev'} onBackToEmployee={adminSwitchAllowed?()=>setDevAdminOpen(false):undefined}/>;
-  if(showEngineer&&account)return <Suspense fallback={<main className="live-access"><section className="live-panel"><AccessLoading title="กำลังเปิดระบบ Engineer" detail="กำลังโหลดหน้าจอจัดงาน"/></section></main>}><EngineerWorkspace account={account} onBack={()=>setEngineerOpen(false)}/></Suspense>;
-  if(employeeReady&&account) return <App account={account} onOpenAdmin={adminSwitchAllowed?()=>setDevAdminOpen(true):undefined} onOpenEngineer={engineerAllowed?()=>setEngineerOpen(true):undefined}/>;
+  if(employeeReady&&account) return <App account={account} onOpenAdmin={adminSwitchAllowed?()=>setDevAdminOpen(true):undefined}/>;
   const submit=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
     if(saveLock.current||!user.email||!user.emailVerified) return;

@@ -6,11 +6,9 @@ import LoginPage from './LoginPage';
 import './styles.css';
 
 const HRPreview = React.lazy(() => import('./HRPreview'));
-const EngineerWorkspace = React.lazy(() => import('./EngineerWorkspace'));
 const previewParams = new URLSearchParams(window.location.search);
 const showHRPreview = previewParams.get('hr-preview') === '1';
-const showEngineerPreview = previewParams.get('engineer-preview') === '1';
-const showCalendarEditorPreview = previewParams.get('calendar-editor-preview') === '1';
+const showCalendarEditorPreview = previewParams.get('calendar-editor-preview') === '1' || previewParams.get('engineer-preview') === '1';
 const showEmployeePreview = previewParams.get('employee-preview') === '1';
 
 // Brief brand reveal, counted from the first splash frame rather than
@@ -90,7 +88,7 @@ function BootReady({ children }: { children: React.ReactNode }) {
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    {showCalendarEditorPreview ? <BootReady><div className="app-shell" data-period="day"><CalendarPage now={new Date()} editorPreview onClose={()=>{location.href=import.meta.env.BASE_URL;}}/></div></BootReady> : showEngineerPreview ? <React.Suspense fallback={null}><BootReady><EngineerWorkspace preview account={{role:'engineer',active:true,code:'DEMO',firstName:'วิศวกร',lastName:'ทดลอง'}} onBack={()=>{location.href=import.meta.env.BASE_URL;}}/></BootReady></React.Suspense> : showHRPreview
+    {showCalendarEditorPreview ? <BootReady><div className="app-shell" data-period="day"><CalendarPage now={new Date()} editorPreview onClose={()=>{location.href=import.meta.env.BASE_URL;}}/></div></BootReady> : showHRPreview
       ? <React.Suspense fallback={null}><BootReady><HRPreview /></BootReady></React.Suspense>
       : <BootReady>{showEmployeePreview ? <App /> : <LoginPage />}</BootReady>}
   </React.StrictMode>,

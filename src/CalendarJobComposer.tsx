@@ -9,7 +9,7 @@ import './calendar-compose.css';
 
 export type Assignee={id:string;code:string;name:string;nickname:string;workPattern:'office'|'field';warnings:string[];conflictDays:number};
 export type CreateCalendarJob=(fields:JobFields,ids:string[],requestId:string,ack:boolean)=>Promise<void>;
-const demoPeople:Assignee[]=[
+export const demoPeople:Assignee[]=[
  {id:'demo-self',code:'DEMO01',name:'วิศวกร ตัวอย่าง',nickname:'',workPattern:'office',warnings:[],conflictDays:0},
  {id:'demo-tech',code:'DEMO02',name:'สมชาย ตัวอย่าง',nickname:'ชาย',workPattern:'field',warnings:[],conflictDays:0},
  {id:'demo-busy',code:'DEMO03',name:'สมศักดิ์ ตัวอย่าง',nickname:'ศักดิ์',workPattern:'field',warnings:['ติดงานอื่นในวันเดียวกัน'],conflictDays:1},
@@ -66,7 +66,7 @@ export default function CalendarJobComposer({date,onClose,onSaved,preview=false,
     {!dates.length&&<p className="cal-create-error" role="status">กรุณาตรวจสอบช่วงวันที่และเวลา หากข้ามเที่ยงคืนให้เลือกวันถัดไป</p>}
     <label>รายละเอียด<textarea rows={2} maxLength={2000} value={draft.details} disabled={busy} onChange={e=>field('details',e.target.value)} placeholder="รายละเอียดงาน (ถ้ามี)"/></label>
     <section className="cal-create-team" aria-label="ผู้รับผิดชอบ"><div className="cal-create-team-heading"><Users size={21}/><div><h3>ผู้รับผิดชอบ</h3><small>เลือกได้หลายคน · เลือกแล้ว {ids.length} คน</small></div></div>
-     {dates.length>1&&<p className="cal-create-hint">ผู้ที่เลือกจะได้รับมอบหมายทุกวันที่งานครอบคลุม ({dates.length} วัน) สามารถแก้ทีมแยกรายวันได้ในหน้าจัดงาน</p>}
+     {dates.length>1&&<p className="cal-create-hint">ผู้ที่เลือกจะได้รับมอบหมายทุกวันที่งานครอบคลุม ({dates.length} วัน) สามารถแก้ผู้รับผิดชอบแยกรายวันได้ในปฏิทิน</p>}
      <div className="cal-create-search"><Search size={17}/><input aria-label="ค้นหาผู้รับผิดชอบ" placeholder="ชื่อ ชื่อเล่น หรือรหัส" value={search} disabled={busy||!loaded} onChange={e=>setSearch(e.target.value)}/></div>
      {loaded?<div className="cal-create-roster">{filtered.length?filtered.map(p=><label className="cal-create-person" key={p.id}><input type="checkbox" checked={ids.includes(p.id)} disabled={busy} onChange={()=>toggle(p.id)}/><span><strong>{p.name||p.code}{p.nickname?' ('+p.nickname+')':''}</strong><small>{p.code} · {p.workPattern==='field'?'ภาคสนาม':'สำนักงาน'}</small>{p.warnings.length>0&&<small className="cal-create-warning">{p.warnings.join(' · ')}{p.conflictDays>1?' ('+p.conflictDays+' วัน)':''}</small>}</span></label>):<p className="cal-create-hint">ไม่พบพนักงาน</p>}</div>:<p className="cal-create-hint" role="status">{roster?.key===key&&roster.error?roster.error:dates.length?'กำลังโหลดรายชื่อ...':'เลือกช่วงวันเวลาก่อน'}</p>}
      {roster?.key===key&&roster.error&&<button type="button" disabled={busy} className="cal-create-secondary" onClick={()=>{setRetry(n=>n+1);setAck(false);}}>ลองโหลดใหม่</button>}
