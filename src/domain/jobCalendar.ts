@@ -5,7 +5,7 @@ export const JOB_COLORS = {
   blue: {label:'น้ำเงิน',hex:'#2563eb'},
   green: {label:'เขียว',hex:'#16a34a'},
   amber: {label:'เหลือง',hex:'#ca8a04'},
-  orange: {label:'ส้ม',hex:'#ea580c'},
+  orange: {label:'ส้ม',hex:'#ff9500'},
   purple: {label:'ม่วง',hex:'#9333ea'},
   teal: {label:'ฟ้าอมเขียว',hex:'#0891b2'},
 } as const;
