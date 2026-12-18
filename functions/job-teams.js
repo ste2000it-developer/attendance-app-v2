@@ -13,7 +13,7 @@ const eligibleAssignee=p=>p?.active===true&&["employee","engineer","dev"].includ
 const eligible=p=>eligibleAssignee(p)&&p.workPattern==="field";
 function warnings(uid,date,jobId,assignments,leaves){
  const result=[];
- if(assignments.some(a=>a.employeeId===uid&&a.status==="assigned"&&a.date===date&&a.jobId!==jobId))result.push("ติดงานอื่นในวันเดียวกัน");
+ if(assignments.some(a=>a.employeeId===uid&&a.status==="assigned"&&a.date===date&&(jobId===null||a.jobId!==jobId)))result.push("ติดงานอื่นในวันเดียวกัน");
  const approved=leaves.filter(l=>l.employeeId===uid&&l.status==="approved"&&l.startDate<=date&&l.endDate>=date);
  if(approved.some(l=>l.portion==="full"))result.push("ลาเต็มวัน");
  else{if(approved.some(l=>l.portion==="morning"))result.push("ลาช่วงเช้า");if(approved.some(l=>l.portion==="afternoon"))result.push("ลาช่วงบ่าย");}

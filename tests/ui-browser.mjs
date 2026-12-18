@@ -22,6 +22,24 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   // Fixtures must never read or write Firebase.
   await context.route('**/*',route=>{const url=new URL(route.request().url());return url.hostname==='127.0.0.1'?route.continue():route.abort();});
   const page=await context.newPage();
+  // Direct shared calendar creation with responsible staff, isolated from Firebase.
+  await page.goto(base+'?calendar-editor-preview=1');
+  await page.locator('.calendar-day--today').click();
+  await page.getByRole('button',{name:'เพิ่มกำหนดการ',exact:true}).click();
+  const composer=page.getByRole('dialog',{name:'เพิ่มกำหนดการ',exact:true});
+  await composer.getByLabel('ชื่องาน',{exact:true}).fill('QA direct calendar');
+  await composer.getByText('วิศวกร ตัวอย่าง',{exact:true}).click();
+  await composer.getByText('สมศักดิ์ ตัวอย่าง (ศักดิ์)',{exact:true}).click();
+  const submitSchedule=composer.getByRole('button',{name:'บันทึกกำหนดการ',exact:true});
+  assert(await submitSchedule.isDisabled(),'Conflicting assignment requires acknowledgement');
+  await composer.getByText('ตรวจสอบงานอื่นและวันลาแล้ว ยืนยันมอบหมาย',{exact:true}).click();
+  assert(await submitSchedule.isEnabled());
+  await check(page,'.calendar-compose');
+  await submitSchedule.click();
+  await page.getByText('บันทึกกำหนดการทดลองแล้ว',{exact:true}).waitFor();
+  const savedJob=page.locator('.calendar-event').filter({hasText:'QA direct calendar'});
+  await savedJob.getByText('งานของคุณ',{exact:true}).waitFor();
+  console.log('PASS shared calendar creation '+engine+' '+viewport.width+'x'+viewport.height);
   // Engineer daily overview and allocation, using the isolated demo.
   await page.goto(base+'?engineer-preview=1');
   const summary=page.getByRole('region',{name:'ภาพรวมวันที่เลือก'});

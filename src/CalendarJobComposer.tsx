@@ -34,7 +34,7 @@ export default function CalendarJobComposer({date,onClose,onSaved,preview=false,
   const timer=window.setTimeout(()=>{
    if(preview){setRoster({key,people:demoPeople,error:''});return;}
    void jobAction({op:'creationRoster',date:first,through:last}).then(result=>{
-    if(!stop)setRoster({key,people:(result.data as {people:Assignee[]}).people,error:''});
+    if(!stop){const resultPeople=(result.data as {people:Assignee[]}).people;setRoster({key,people:resultPeople,error:''});}
    },()=>{if(!stop)setRoster({key,people:[],error:'โหลดรายชื่อผู้รับผิดชอบไม่สำเร็จ กรุณาลองใหม่'});});
   },180);
   return()=>{stop=true;clearTimeout(timer);};
