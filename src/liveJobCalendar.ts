@@ -1,9 +1,9 @@
 import {useEffect, useState} from 'react';
-import {collection, doc, onSnapshot, query, runTransaction, serverTimestamp, Timestamp, where} from 'firebase/firestore';
+import {collection, onSnapshot, query, Timestamp, where} from 'firebase/firestore';
 import {auth,firebaseApp} from './firebase';
 import {getFunctions,httpsCallable} from 'firebase/functions';
 import {db} from './liveAccount';
-import {JOB_DAY_MS, MAX_JOB_DAYS, calendarDays, jobInstant, overlaps, validateJob} from './domain/jobCalendar';
+import {JOB_DAY_MS, MAX_JOB_DAYS, calendarDays, jobInstant, overlaps, validateJob, normalizeJobColor} from './domain/jobCalendar';
 import type {CalendarJob, JobDraft} from './domain/jobCalendar';
 import type {DayOverview} from './domain/engineerDay';
 
@@ -27,8 +27,8 @@ export function useJobCalendar(enabled:boolean, month:string, retry:number) {
     return onSnapshot(source,{includeMetadataChanges:true},snap=>{
       if(snap.metadata.hasPendingWrites) return;
       const rows = snap.docs.map(d=>{
-        const {title,project,location,details,startsAt,endsAt,status,updatedAt}=d.data();
-        return {id:d.id,title,project,location,details,startsAt:startsAt.toMillis(),endsAt:endsAt.toMillis(),status,revision:revision(updatedAt)} as CalendarJob;
+        const {title,project,location,details,startsAt,endsAt,status,updatedAt,color}=d.data();
+        return {id:d.id,title,project,location,details,startsAt:startsAt.toMillis(),endsAt:endsAt.toMillis(),status,color:normalizeJobColor(color),revision:revision(updatedAt)} as CalendarJob;
       }).filter(j=>overlaps(j,from,until)).sort((a,b)=>a.startsAt-b.startsAt||a.title.localeCompare(b.title,'th')||a.id.localeCompare(b.id));
       setState({key,rows,ready:true,confirmed:!snap.metadata.fromCache,error:''});
     },()=>setState({...empty(key),ready:true,error:'โหลดปฏิทินงานไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตและสิทธิ์แล้วลองใหม่'}));
@@ -41,12 +41,11 @@ function actor(){
   return uid;
 }
 export async function saveCompanyJob(draft:JobDraft, existing?:CalendarJob) {
-  const user=actor();
+  actor();
   const job=validateJob(draft);
   if(job.status==='cancelled')throw new Error('กรุณาใช้ปุ่มยกเลิกงาน');
   if(existing){await jobAction({op:'edit',jobId:existing.id,revision:existing.revision,fields:job});return;}
-  const ref=doc(collection(db,'companyJobs'));
-  await runTransaction(db,async tx=>{tx.set(ref,{...job,status:'unassigned',startsAt:Timestamp.fromMillis(job.startsAt),endsAt:Timestamp.fromMillis(job.endsAt),updatedAt:serverTimestamp(),updatedBy:user,createdAt:serverTimestamp(),createdBy:user});});
+  await jobAction({op:'createWithTeam',jobId:crypto.randomUUID(),fields:{...job,status:'unassigned'},employeeIds:[],acknowledge:false});
 }
 export async function cancelCompanyJob(existing:CalendarJob) {
   actor();

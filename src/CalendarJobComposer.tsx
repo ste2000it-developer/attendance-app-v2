@@ -2,6 +2,7 @@ import {useEffect,useId,useMemo,useRef,useState,type FormEvent} from 'react';
 import {createPortal} from 'react-dom';
 import {CalendarDays,ChevronDown,Search,Users,CheckCircle2} from 'lucide-react';
 import {AttendanceDate} from './AttendanceControls';
+import JobColorPicker from './JobColorPicker';
 import {useSheetSwipe} from './useSheetSwipe';
 import {blankJob,jobInstant,jobAssignmentDates,validateJob,type JobDraft,type JobFields} from './domain/jobCalendar';
 import {jobAction} from './liveJobCalendar';
@@ -59,6 +60,7 @@ export default function CalendarJobComposer({date,onClose,onSaved,preview=false,
    <header className="cal-create-heading" data-sheet-drag><div className="cal-create-handle"/><div><h2 id={heading}>เพิ่มกำหนดการ</h2><button type="button" className="cal-create-close" onClick={dismiss} disabled={busy} aria-label="ปิดฟอร์มเพิ่มกำหนดการ"><ChevronDown size={24}/></button></div><p><CalendarDays size={16}/>{date.split('-').reverse().join('/')}{preview?' · ทดลองเท่านั้น':''}</p></header>
    <div className="cal-create-scroll">
     <label>ชื่องาน<input required maxLength={150} value={draft.title} disabled={busy} onChange={e=>field('title',e.target.value)} placeholder="ระบุชื่องาน"/></label>
+     <JobColorPicker value={draft.color} onChange={color=>field('color',color)} disabled={busy}/>
     <label>ลูกค้า / โครงการ<input maxLength={150} value={draft.project} disabled={busy} onChange={e=>field('project',e.target.value)} placeholder="ชื่อโครงการ (ถ้ามี)"/></label>
     <label>สถานที่<input maxLength={200} value={draft.location} disabled={busy} onChange={e=>field('location',e.target.value)} placeholder="ระบุสถานที่"/></label>
     <div className="cal-create-times"><label>เวลาเริ่ม<input required type="time" value={draft.startTime} disabled={busy} onChange={e=>field('startTime',e.target.value)}/></label><label>เวลาสิ้นสุด<input required type="time" value={draft.endTime} disabled={busy} onChange={e=>field('endTime',e.target.value)}/></label></div>

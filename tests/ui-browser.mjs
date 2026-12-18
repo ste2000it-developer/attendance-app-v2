@@ -42,6 +42,8 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.getByRole('button',{name:'เพิ่มกำหนดการ',exact:true}).click();
   const composer=page.getByRole('dialog',{name:'เพิ่มกำหนดการ',exact:true});
   await composer.getByLabel('ชื่องาน',{exact:true}).fill('QA direct calendar');
+  await composer.getByRole('button',{name:'สีม่วง',exact:true}).click();
+  assert.equal(await composer.getByRole('button',{name:'สีม่วง',exact:true}).getAttribute('aria-pressed'),'true');
   await composer.getByText('วิศวกร ตัวอย่าง',{exact:true}).click();
   await composer.getByText('สมศักดิ์ ตัวอย่าง (ศักดิ์)',{exact:true}).click();
   const submitSchedule=composer.getByRole('button',{name:'บันทึกกำหนดการ',exact:true});
@@ -53,14 +55,18 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.getByText('บันทึกกำหนดการทดลองแล้ว',{exact:true}).waitFor();
   const savedJob=page.locator('.calendar-event').filter({hasText:'QA direct calendar'});
   await savedJob.getByText('งานของคุณ',{exact:true}).waitFor();
+  assert.equal(await savedJob.locator('.calendar-event__indicator').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(147, 51, 234)');
   console.log('PASS shared calendar creation '+engine+' '+viewport.width+'x'+viewport.height);
   // Management stays in this calendar; the retired preview URL opens it too.
   await savedJob.getByRole('button',{name:'แก้ไขกำหนดการ',exact:true}).click();
   const jobEditor=page.getByRole('dialog',{name:'แก้ไขกำหนดการ',exact:true});
   await jobEditor.getByLabel('ชื่องาน',{exact:false}).fill('QA edited schedule');
+  assert.equal(await jobEditor.getByRole('button',{name:'สีม่วง',exact:true}).getAttribute('aria-pressed'),'true');
+  await jobEditor.getByRole('button',{name:'สีเขียว',exact:true}).click();
   await jobEditor.getByRole('button',{name:'บันทึกงาน',exact:true}).click();
   const editedJob=page.locator('.calendar-event').filter({hasText:'QA edited schedule'});
   await editedJob.waitFor();
+  assert.equal(await editedJob.locator('.calendar-event__indicator').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(22, 163, 74)');
   await editedJob.getByRole('button',{name:'แก้ไขผู้รับผิดชอบ',exact:true}).click();
   const team=page.getByRole('dialog',{name:'แก้ไขผู้รับผิดชอบ',exact:true});
   await team.getByText('วิศวกร ตัวอย่าง',{exact:true}).click();

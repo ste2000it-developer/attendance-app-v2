@@ -19,6 +19,7 @@ function warnings(uid,date,jobId,assignments,leaves){
  else{if(approved.some(l=>l.portion==="morning"))result.push("ลาช่วงเช้า");if(approved.some(l=>l.portion==="afternoon"))result.push("ลาช่วงบ่าย");}
  return result;
 }
+const JOB_COLORS=['blue','green','amber','orange','purple','teal'];
 function validateFields(input){
  const fields={};
  for(const [key,max] of Object.entries({title:150,project:150,location:200,details:2000})){
@@ -29,7 +30,8 @@ function validateFields(input){
  const {startsAt,endsAt,status}=input;
  if(!Number.isSafeInteger(startsAt)||!Number.isSafeInteger(endsAt)||startsAt%60000!==0||endsAt%60000!==0||startsAt<Date.parse("1900-01-01T00:00:00+07:00")||endsAt>Date.parse("2101-01-01T00:00:00+07:00")||endsAt<=startsAt||endsAt-startsAt>366*DAY)throw Error("ช่วงวันเวลาไม่ถูกต้อง");
  if(!["unassigned","assigned","in_progress","completed"].includes(status))throw Error("สถานะไม่ถูกต้อง");
- return {...fields,startsAt,endsAt,status};
+ if(input.color!==undefined&&!JOB_COLORS.includes(input.color))throw Error('สีนี้ไม่สามารถใช้กับกำหนดการได้');
+ return {...fields,startsAt,endsAt,status,...(input.color!==undefined?{color:input.color}:{})};
 }
 function nextStatus(status,count){
  return ["assigned","unassigned"].includes(status)?(count?"assigned":"unassigned"):status;

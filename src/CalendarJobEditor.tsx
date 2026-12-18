@@ -2,6 +2,7 @@ import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {createPortal} from 'react-dom';
 import {ChevronDown} from 'lucide-react';
 import {AttendanceDate} from './AttendanceControls';
+import JobColorPicker from './JobColorPicker';
 import {useSheetSwipe} from './useSheetSwipe';
 import {JOB_STATUS,type CalendarJob,type JobDraft,type JobStatus} from './domain/jobCalendar';
 import {cancelCompanyJob,saveCompanyJob} from './liveJobCalendar';
@@ -35,6 +36,7 @@ export default function CalendarJobEditor({initial,existing,canWrite,onDismiss,o
     <div className="eng-dialog-header" data-sheet-drag><div className="eng-handle"/><div><h2 id={heading}>{closed?'กำหนดการที่ยกเลิก':existing?'แก้ไขกำหนดการ':'สร้างกำหนดการ'}</h2><button className="eng-icon" type="button" disabled={busy||closing} onClick={dismiss} aria-label="ปิด"><ChevronDown size={23}/></button></div></div>
     <div className="eng-form-scroll">
      <label>ชื่องาน <span className="eng-required">*</span><input required maxLength={150} value={draft.title} disabled={disabled} onChange={e=>field('title',e.target.value)} placeholder="เช่น ตรวจระบบปรับอากาศ"/></label>
+     <JobColorPicker value={draft.color} onChange={color=>field('color',color)} disabled={disabled}/>
      <label>ลูกค้า / โครงการ<input maxLength={150} value={draft.project} disabled={disabled} onChange={e=>field('project',e.target.value)} placeholder="ชื่อบริษัทหรือโครงการ"/></label>
      <label>สถานที่<input maxLength={200} value={draft.location} disabled={disabled} onChange={e=>field('location',e.target.value)} placeholder="อาคารหรือไซต์งาน"/></label>
      <div className="eng-form-grid">

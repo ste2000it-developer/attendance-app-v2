@@ -1,6 +1,27 @@
 export const JOB_DAY_MS = 86_400_000;
 const OFFSET = 7 * 3_600_000;
 export const MAX_JOB_DAYS = 366;
+export const JOB_COLORS = {
+  blue: {label:'น้ำเงิน',hex:'#2563eb'},
+  green: {label:'เขียว',hex:'#16a34a'},
+  amber: {label:'เหลือง',hex:'#ca8a04'},
+  orange: {label:'ส้ม',hex:'#ea580c'},
+  purple: {label:'ม่วง',hex:'#9333ea'},
+  teal: {label:'ฟ้าอมเขียว',hex:'#0891b2'},
+} as const;
+export type JobColor=keyof typeof JOB_COLORS;
+export const DEFAULT_JOB_COLOR:JobColor='blue';
+export const HOLIDAY_COLOR='#dc2626';
+export function normalizeJobColor(value:unknown):JobColor {
+  return typeof value==='string'&&Object.hasOwn(JOB_COLORS,value)?value as JobColor:DEFAULT_JOB_COLOR;
+}
+export function calendarEventColor(holiday:boolean|undefined,color:unknown):string {
+  return holiday?HOLIDAY_COLOR:JOB_COLORS[normalizeJobColor(color)].hex;
+}
+export function holidayTitle(date:string,names:Readonly<Record<string,string>>,fallback:Readonly<Record<string,string>>={}):string {
+  const name=names[date];
+  return typeof name==='string'&&name.trim()&&!['วันหยุด','วันหยุดบริษัท'].includes(name.trim())?name.trim():fallback[date]||'วันหยุดบริษัท (ยังไม่ได้ระบุชื่อ)';
+}
 export type JobStatus = 'unassigned' | 'assigned' | 'in_progress' | 'completed' | 'cancelled';
 export const JOB_STATUS: Record<JobStatus, string> = {
   unassigned: 'รอจัดทีม', assigned: 'จัดทีมแล้ว', in_progress: 'กำลังดำเนินงาน', completed: 'เสร็จสิ้น', cancelled: 'ยกเลิก',
@@ -9,10 +30,11 @@ export type JobDraft = {
   title: string; project: string; location: string; details: string;
   startDate: string; startTime: string; endDate: string; endTime: string;
   status: JobStatus;
+  color?: JobColor;
 };
 export type JobFields = {
   title: string; project: string; location: string; details: string;
-  startsAt: number; endsAt: number; status: JobStatus;
+  startsAt: number; endsAt: number; status: JobStatus; color?:JobColor;
 };
 export type CalendarJob = JobFields & { id: string; revision: string };
 export function jobDate(instant: number): string {
@@ -52,11 +74,11 @@ export function jobsOnDay<T extends Pick<JobFields,'startsAt'|'endsAt'>>(jobs: T
   return jobs.filter(job => overlaps(job, from, from + JOB_DAY_MS));
 }
 export function blankJob(date: string): JobDraft {
-  return { title: '', project: '', location: '', details: '', startDate: date, endDate: date, startTime: '08:00', endTime: '17:00', status: 'unassigned' };
+  return { title: '', project: '', location: '', details: '', startDate: date, endDate: date, startTime: '08:00', endTime: '17:00', status: 'unassigned', color:DEFAULT_JOB_COLOR };
 }
 export function jobDraft(job: JobFields): JobDraft {
   return { title: job.title, project: job.project, location: job.location, details: job.details,
-    startDate: jobDate(job.startsAt), startTime: jobTime(job.startsAt), endDate: jobDate(job.endsAt), endTime: jobTime(job.endsAt), status: job.status };
+    startDate: jobDate(job.startsAt), startTime: jobTime(job.startsAt), endDate: jobDate(job.endsAt), endTime: jobTime(job.endsAt), status: job.status, color:normalizeJobColor(job.color) };
 }
 export function validateJob(draft: JobDraft): JobFields {
   const {title, project, location, details} = Object.fromEntries(
@@ -69,7 +91,8 @@ export function validateJob(draft: JobDraft): JobFields {
   const endsAt = jobInstant(draft.endDate, draft.endTime);
   if (endsAt <= startsAt) throw new Error('วันและเวลาสิ้นสุดต้องหลังเวลาเริ่มงาน หากข้ามเที่ยงคืนให้เลือกวันที่ถัดไป');
   if (endsAt - startsAt > MAX_JOB_DAYS * JOB_DAY_MS) throw new Error('ระยะเวลาของงานต้องไม่เกิน 366 วัน');
-  return {title, project, location, details, startsAt, endsAt, status: draft.status};
+  if(draft.color!==undefined&&(!Object.hasOwn(JOB_COLORS,draft.color)))throw new Error('สีนี้ไม่สามารถใช้กับกำหนดการได้');
+  return {title, project, location, details, startsAt, endsAt, status: draft.status,color:normalizeJobColor(draft.color)};
 }
 
 /** Every calendar date touched by the job, excluding an exact midnight end. */

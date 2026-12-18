@@ -18,9 +18,10 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from './liveAccount';
 import type { Assignment } from './liveAssignments';
 import {useJobCalendar} from './liveJobCalendar';
-import {jobInstant,jobTime,JOB_DAY_MS,jobsOnDay,jobAssignmentDates,jobDate,jobDraft,validateJob,type CalendarJob,type JobDraft} from './domain/jobCalendar';
+import {jobInstant,jobTime,JOB_DAY_MS,jobsOnDay,jobAssignmentDates,jobDate,jobDraft,validateJob,calendarEventColor,holidayTitle,type CalendarJob,type JobDraft,type JobColor} from './domain/jobCalendar';
 import CalendarJobComposer,{demoPeople,type CreateCalendarJob} from './CalendarJobComposer';
 import CalendarJobEditor from './CalendarJobEditor';
+import {COMPANY_HOLIDAYS_2026} from './domain/companyHolidays2026';
 import JobTeamEditor,{type TeamSource} from './JobTeamEditor';
 
 type WorkEvent = {
@@ -31,6 +32,8 @@ type WorkEvent = {
   note?: string;
   own?: boolean;
   job?: CalendarJob;
+  holiday?:boolean;
+  color?:JobColor;
 };
 
 // Design preview only: no Firestore job assignments or real schedules yet.
@@ -116,24 +119,25 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
 
   const year = monthDate.getUTCFullYear();
   const month = monthDate.getUTCMonth();
-  const [holidayData, setHolidayData] = useState<{year:number; dates:string[]; status:string}|null>(null);
+  const [holidayData, setHolidayData] = useState<{year:number; dates:string[]; names:Record<string,string>; status:string}|null>(null);
   useEffect(() => {
     if (!live) return;
     setHolidayData(null);
     return onSnapshot(doc(db, 'companyHolidays', String(year)), snap => {
       const data = snap.data();
-      setHolidayData({year, dates: Array.isArray(data?.dates) ? data.dates.filter((d: unknown): d is string => typeof d === 'string') : [], status: snap.exists() ? 'วันหยุดตามที่บริษัทกำหนด' : 'ปีนี้ยังไม่ได้กำหนดวันหยุดบริษัท'});
-    }, () => setHolidayData({year,dates:[],status:'ไม่สามารถโหลดวันหยุดบริษัทได้'}));
+      setHolidayData({year, names:data?.names&&typeof data.names==='object'?data.names:{}, dates: Array.isArray(data?.dates) ? data.dates.filter((d: unknown): d is string => typeof d === 'string') : [], status: snap.exists() ? 'วันหยุดตามที่บริษัทกำหนด' : 'ปีนี้ยังไม่ได้กำหนดวันหยุดบริษัท'});
+    }, () => setHolidayData({year,dates:[],names:{},status:'ไม่สามารถโหลดวันหยุดบริษัทได้'}));
   }, [live, year]);
-  const holidays = holidayData?.year === year ? holidayData.dates : [];
+  const holidays = editorPreview&&year===2026?Object.keys(COMPANY_HOLIDAYS_2026):holidayData?.year === year ? holidayData.dates : [];
+  const holidayNames=holidayData?.year===year?holidayData.names:{};
   const monthPrefix = String(year) + '-' + String(month + 1).padStart(2, '0') + '-';
   const companyJobs=useJobCalendar(live,monthPrefix.slice(0,7),0);
   const visibleJobs=editorPreview?demoJobs:companyJobs.rows;
   const ownAssignments=editorPreview?demoAssignments.filter(a=>a.employeeId==='demo-self'):assignments;
   const confirmedJobs=editorPreview||(companyJobs.confirmed&&!companyJobs.error);
-  const schedules: Record<number, WorkEvent[]> = live ? Object.fromEntries(holidays.filter(d => d.startsWith(monthPrefix)).map(d => [Number(d.slice(8)), [{id:d,title:'วันหยุดบริษัท',time:'ตลอดวัน'}]])) : year === 2026 && month === 9 ? Object.fromEntries(Object.entries(sampleSchedules).map(([day,events])=>[day,[...events]])) : {};
+  const schedules: Record<number, WorkEvent[]> = (live||editorPreview) ? Object.fromEntries(holidays.filter(d => d.startsWith(monthPrefix)).map(d => [Number(d.slice(8)), [{id:d,title:holidayTitle(d,holidayNames,COMPANY_HOLIDAYS_2026),time:'ตลอดวัน',holiday:true}]])) : year === 2026 && month === 9 ? Object.fromEntries(Object.entries(sampleSchedules).map(([day,events])=>[day,[...events]])) : {};
   if(sandbox){const iso=toThaiDate(now);if(iso.startsWith(monthPrefix))(schedules[Number(iso.slice(-2))]??=[]).push({id:'sandbox-today',title:'ตรวจสอบหน้างาน (ทดลอง)',time:'08:00 – 17:00',location:'สำนักงานทดสอบ'});}
-  if((live||editorPreview)&&confirmedJobs){for(let day=1;day<=new Date(Date.UTC(year,month+1,0)).getUTCDate();day++){const date=monthPrefix+String(day).padStart(2,'0'),from=jobInstant(date);for(const job of jobsOnDay(visibleJobs,date)){if(job.status==='cancelled')continue;const own=ownAssignments.some(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned');(schedules[day]??=[]).push({id:job.id+':'+date,title:job.title,time:jobTime(Math.max(from,job.startsAt))+' – '+(job.endsAt>=from+JOB_DAY_MS?'24:00':jobTime(job.endsAt)),location:job.location,own,job,note:[job.project,job.details].filter(Boolean).join('\n')});}}}
+  if((live||editorPreview)&&confirmedJobs){for(let day=1;day<=new Date(Date.UTC(year,month+1,0)).getUTCDate();day++){const date=monthPrefix+String(day).padStart(2,'0'),from=jobInstant(date);for(const job of jobsOnDay(visibleJobs,date)){if(job.status==='cancelled')continue;const own=ownAssignments.some(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned');(schedules[day]??=[]).push({id:job.id+':'+date,title:job.title,time:jobTime(Math.max(from,job.startsAt))+' – '+(job.endsAt>=from+JOB_DAY_MS?'24:00':jobTime(job.endsAt)),location:job.location,own,job,color:job.color,note:[job.project,job.details].filter(Boolean).join('\n')});}}}
   if(live){for(const row of assignments){if(row.status!=='assigned'||!row.date.startsWith(monthPrefix)||(row.jobId&&companyJobs.confirmed&&!companyJobs.error&&companyJobs.rows.some(j=>j.id===row.jobId&&j.status!=='cancelled')))continue;const day=Number(row.date.slice(8));(schedules[day]??=[]).push({id:row.id,title:row.title,time:'งานประจำวัน',note:row.details});}}
   const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
@@ -247,6 +251,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
             const isToday = today.year === year && today.month === month && today.day === day;
             const events = schedules[day] ?? [];
             const hasSchedule = events.length > 0;
+            const colors=[...new Set(events.map(event=>calendarEventColor(event.holiday,event.color)))];
             const selected = selectedDay === day;
             return (
               <button
@@ -261,7 +266,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
                 onClick={(event) => openDay(day, event.currentTarget)}
               >
                 <span className="calendar-day__number">{day}</span>
-                <span className={'calendar-day__marker' + (hasSchedule ? ' calendar-day__marker--scheduled' : '')} aria-hidden="true" />
+                <span className="calendar-day__markers" aria-hidden="true">{colors.map(color=><i key={color} className="calendar-day__marker calendar-day__marker--scheduled" style={{backgroundColor:color}}/> )}</span>
               </button>
             );
           })}
@@ -269,7 +274,8 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
       </section>
 
       <div className="calendar-legend" aria-label="คำอธิบายปฏิทิน">
-        <span><i className="calendar-legend__dot calendar-legend__dot--scheduled" />{live ? 'มีกำหนดการ / วันหยุด' : 'มีกำหนดการงาน'}</span>
+        <span><i className="calendar-legend__dot" style={{backgroundColor:calendarEventColor(false,undefined)}}/>กำหนดการงาน (เลือกสีได้)</span>
+        <span><i className="calendar-legend__dot" style={{backgroundColor:calendarEventColor(true,undefined)}}/>วันหยุดบริษัท</span>
         <span><i className="calendar-legend__today" />วันนี้</span>
       </div>
 
@@ -284,7 +290,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
                   <small>{String(month + 1).padStart(2,'0')}/{year}</small>
                 </span>
                 <div className="calendar-agenda__content">
-                  <strong>{event.title}</strong>
+                  <strong><i className="calendar-agenda-dot" style={{backgroundColor:calendarEventColor(event.holiday,event.color)}}/>{event.title}</strong>
                   <span><Clock3 size={14} aria-hidden="true" />{event.time}</span>
                 </div>
               </div>
@@ -343,7 +349,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
                 {selectedEvents.map((event) => (
                   <article className="calendar-event" key={event.id}>
                     <div className="calendar-event__heading">
-                      <span className="calendar-event__indicator" aria-hidden="true" />
+                      <span className="calendar-event__indicator" style={{backgroundColor:calendarEventColor(event.holiday,event.color)}} aria-hidden="true" />
                       <strong>{event.title}</strong>
                       {event.own&&<span className="calendar-own-badge">งานของคุณ</span>}
                     </div>
