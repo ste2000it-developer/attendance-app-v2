@@ -42,6 +42,8 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.getByRole('button',{name:'เพิ่มกำหนดการ',exact:true}).click();
   const composer=page.getByRole('dialog',{name:'เพิ่มกำหนดการ',exact:true});
   await composer.getByLabel('ชื่องาน',{exact:true}).fill('QA direct calendar');
+  assert.equal(await composer.locator('.job-color-options button').count(),5);
+  assert.equal(await composer.locator('.job-color-options button small').count(),0);
   await composer.getByRole('button',{name:'สีม่วง',exact:true}).click();
   assert.equal(await composer.getByRole('button',{name:'สีม่วง',exact:true}).getAttribute('aria-pressed'),'true');
   await composer.getByText('วิศวกร ตัวอย่าง',{exact:true}).click();

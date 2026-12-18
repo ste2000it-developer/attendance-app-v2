@@ -4,7 +4,6 @@ export const MAX_JOB_DAYS = 366;
 export const JOB_COLORS = {
   blue: {label:'น้ำเงิน',hex:'#2563eb'},
   green: {label:'เขียว',hex:'#16a34a'},
-  amber: {label:'เหลือง',hex:'#ca8a04'},
   orange: {label:'ส้ม',hex:'#ff9500'},
   purple: {label:'ม่วง',hex:'#9333ea'},
   teal: {label:'ฟ้าอมเขียว',hex:'#0891b2'},
@@ -13,6 +12,8 @@ export type JobColor=keyof typeof JOB_COLORS;
 export const DEFAULT_JOB_COLOR:JobColor='blue';
 export const HOLIDAY_COLOR='#dc2626';
 export function normalizeJobColor(value:unknown):JobColor {
+  // Existing yellow/amber schedules remain intact and render in orange.
+  if(value==='amber')return 'orange';
   return typeof value==='string'&&Object.hasOwn(JOB_COLORS,value)?value as JobColor:DEFAULT_JOB_COLOR;
 }
 export function calendarEventColor(holiday:boolean|undefined,color:unknown):string {
