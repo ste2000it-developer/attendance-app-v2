@@ -122,9 +122,13 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   // Read-only avatar sync: same revision does not download again; replacing and deleting
   // the employee's image updates the existing admin component without navigation.
   await page.goto(base+'tests/ui-harness.html?avatar-sync=1');
-  const avatar=page.locator('.hr-employee-avatar');
+  const avatar=page.locator('.hr-employee-avatar').first();
   await avatar.locator('img').waitFor();
   const firstAvatar=await avatar.locator('img').getAttribute('src');
+  await page.getByRole('button',{name:'toggle second avatar',exact:true}).click();
+  await page.locator('.qa-second-avatar img').waitFor();
+  assert.equal(await page.locator('#qa-avatar-reads').textContent(),'1');
+  await page.getByRole('button',{name:'toggle second avatar',exact:true}).click();
   await page.getByRole('button',{name:'refresh avatar',exact:true}).click();
   await page.waitForFunction(()=>Number(document.querySelector('#qa-avatar-checks').textContent)>=2);
   assert.equal(await page.locator('#qa-avatar-reads').textContent(),'1');
@@ -414,13 +418,15 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   const isTouchLayout=viewport.width<=1100;
   assert.equal(await touchNav.isVisible(),isTouchLayout);
   assert.equal(await page.locator('.hr-sidebar').isVisible(),!isTouchLayout);
+  assert.equal(await page.getByRole('button',{name:'ตารางงาน',exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'จัดตารางงาน',exact:false}).count(),0);
   if(isTouchLayout){
-    assert.equal(await touchNav.getByRole('button').count(),7);
+    assert.equal(await touchNav.getByRole('button').count(),6);
     const navBox=await touchNav.boundingBox();
     assert(navBox&&Math.abs(navBox.y+navBox.height-viewport.height)<=1,'Admin bottom nav must sit at the bottom');
     assert.equal(await touchNav.evaluate(e=>getComputedStyle(e).position),'fixed');
     assert.equal(await touchNav.locator('button.active').evaluate(e=>getComputedStyle(e).color),'rgb(21, 71, 180)');
-    for(const name of ['พนักงาน','ตารางงาน','วันหยุด','รายงาน','ภาพรวม']){
+    for(const name of ['พนักงาน','วันหยุด','รายงาน','ภาพรวม']){
       await touchNav.getByRole('button',{name,exact:true}).click();
       assert.equal(await touchNav.getByRole('button',{name,exact:true}).getAttribute('aria-current'),'page');
       await check(page,'.hr-content-area');

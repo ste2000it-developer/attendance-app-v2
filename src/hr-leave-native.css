@@ -1,6 +1,6 @@
 /* Native-style leave prototype, scoped to the touch admin leave page.
    Existing wide-desktop tables, other tabs and employee UI remain unchanged. */
-.hr-page .hr-leave-avatar, .hr-page .hr-demo-banner__short { display: none; }
+.hr-page .hr-demo-banner__short { display: none; }
 .hr-leave-detail-content { display: grid; gap: 14px; min-width: 0; }
 
 @media (max-width: 1100px), (max-width: 1400px) and (hover: none) and (pointer: coarse) {
@@ -401,11 +401,12 @@
   .hr-page[data-hr-view="leave"] .hr-leave-summary[aria-expanded="true"] { background:#f1f5fc; }
   .hr-page[data-hr-view="leave"] .hr-leave-summary:focus { outline:none; box-shadow:none; }
   .hr-page[data-hr-view="leave"] .hr-leave-summary:focus-visible { outline:2px solid #8eafea; outline-offset:-2px; }
-  .hr-page[data-hr-view="leave"] .hr-leave-person { position:relative; padding-inline-start:17px; }
-  .hr-page[data-hr-view="leave"] .hr-leave-person::before {
-    content:''; position:absolute; inset-inline-start:0; top:.57em;
-    width:8px; height:8px; border-radius:50%; background:var(--person-accent,#1547b4);
-  }
+  .hr-page[data-hr-view="leave"] .hr-leave-person { padding-inline-start:0; }
+  .hr-page[data-hr-view="leave"] .hr-leave-person::before { content:none; }
+  .hr-page[data-hr-view="leave"] :is(.hr-leave-summary,.hr-leave-columns) {grid-template-columns:42px minmax(0,1.15fr) minmax(0,1.1fr) minmax(0,1fr) 100px 20px;column-gap:10px;}
+  .hr-page[data-hr-view="leave"] .hr-leave-summary {grid-template-areas:'avatar person kind period status arrow';}
+  .hr-page[data-hr-view="leave"] .hr-leave-columns span:nth-child(4){text-align:left;}
+  .hr-page[data-hr-view="leave"] .hr-leave-columns span:nth-child(5){text-align:right;}
   .hr-page[data-hr-view="leave"] .hr-leave-person strong { font-weight:700; }
   .hr-page[data-hr-view="leave"] .hr-leave-summary .hr-leave-status { color:#fff; font-weight:650; border:0; border-radius:6px; }
   .hr-page[data-hr-view="leave"] .hr-leave-summary .hr-leave-status--pending { background:#94601b; }

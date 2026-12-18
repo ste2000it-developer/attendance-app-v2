@@ -6,6 +6,7 @@ import { useAttendance } from './liveAttendance';
 import { useReportHolidays,reportDate,reportTime } from './liveReports';
 import { dailyAttendanceStatus,toThaiDate,bangkokInstant,nextThaiDay,type AttendanceRecord,type Employee,type LeaveRequest } from './domain/attendanceRules';
 import './hr-daily-dashboard.css';
+import AdminEmployeeAvatar from './AdminEmployeeAvatar';
 
 type Source={date:string;records:AttendanceRecord[];openDate?:string;ready:boolean;error:string;manual:AttendanceRecord[];manualReady:boolean;manualError:string};
 type Props={employees:Employee[];employeesReady:boolean;employeesError:string;leaves:LeaveRequest[];leavesReady:boolean;leavesError:string;preview:boolean;onReport:(id:string,date:string,record?:AttendanceRecord|null,reviewDay?:boolean)=>void};
@@ -91,7 +92,7 @@ function DashboardContent({employees,employeesReady,employeesError,leaves,leaves
       const status=s?.error?'โหลดไม่สำเร็จ':!value?'กำลังโหลด…':label[value.status]??'รอตรวจสอบ';
       return <article key={e.id} className="daily-person">
         <button type="button" className="daily-row" aria-expanded={open} onClick={()=>setExpanded(open?null:e.id)}>
-          <span className="daily-avatar">{e.firstName.slice(0,1)||'•'}</span><span className="daily-name"><strong>{e.firstName} {e.lastName}</strong><small>{e.code||'ยังไม่มีรหัส'}{e.department?' · '+e.department:''}</small></span>
+          <AdminEmployeeAvatar uid={e.id} enabled={!preview} className="daily-avatar"/><span className="daily-name"><strong>{e.firstName} {e.lastName}</strong><small>{e.code||'ยังไม่มีรหัส'}{e.department?' · '+e.department:''}</small></span>
           <span className="daily-row-end"><span className="daily-badge" data-kind={value?.status}>{status}</span>{(value?.late??0)>0&&<small className="daily-late">สาย {value?.late} นาที</small>}{!!s?.manual.length&&<small className="hr-manual-text">ย้อนหลัง {s.manual.length} รายการ</small>}</span><ChevronDown className={open?'daily-chevron open':'daily-chevron'} size={19}/>
         </button>
         {open&&<div className="daily-detail">

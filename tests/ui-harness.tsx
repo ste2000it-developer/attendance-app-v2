@@ -2,7 +2,7 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import type {User} from 'firebase/auth';
 import ProfilePage from '../src/ProfilePage';
-import AdminEmployeeAvatar,{type AvatarSource} from '../src/AdminEmployeeAvatar';
+import AdminEmployeeAvatar,{AdminAvatarCacheProvider,type AvatarSource} from '../src/AdminEmployeeAvatar';
 import HistoryPage from '../src/HistoryPage';
 import AdminLeavePanel, {type LeaveFilter} from '../src/AdminLeavePanel';
 import type {Employee} from '../src/domain/attendanceRules';
@@ -71,12 +71,13 @@ function AvatarSyncFixture(){
  const present=React.useRef(true);
  const [reads,setReads]=React.useState(0);
  const [checks,setChecks]=React.useState(0);
+ const [second,setSecond]=React.useState(false);
  const source=React.useMemo<AvatarSource>(()=>({
    version:async()=>{setChecks(n=>n+1);if(!present.current)throw Object.assign(new Error('missing'),{code:'storage/object-not-found'});return String(generation.current);},
-   read:async()=>{setReads(n=>n+1);const canvas=document.createElement('canvas');canvas.width=2;canvas.height=2;const ctx=canvas.getContext('2d')!;ctx.fillStyle=generation.current===1?'#1547b4':'#06bb35';ctx.fillRect(0,0,2,2);return await new Promise<Blob>(resolve=>canvas.toBlob(b=>resolve(b!),'image/png'));}
+   read:async()=>{setReads(n=>n+1);if(!present.current)throw Object.assign(new Error('missing'),{code:'storage/object-not-found'});return new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="'+(generation.current===1?'#1547b4':'#06bb35')+'"/></svg>'],{type:'image/svg+xml'});}
  }),[]);
  const refresh=()=>window.dispatchEvent(new Event('focus'));
- return <div className="hr-page"><AdminEmployeeAvatar uid="qa-photo" enabled source={source}/><output id="qa-avatar-reads">{reads}</output><output id="qa-avatar-checks">{checks}</output><button onClick={refresh}>refresh avatar</button><button onClick={()=>{generation.current++;present.current=true;refresh();}}>change avatar</button><button onClick={()=>{present.current=false;refresh();}}>delete avatar</button></div>;
+ return <AdminAvatarCacheProvider><div className="hr-page"><AdminEmployeeAvatar uid="qa-photo" enabled source={source}/>{second&&<AdminEmployeeAvatar uid="qa-photo" enabled source={source} className="qa-second-avatar"/>}<button onClick={()=>setSecond(v=>!v)}>toggle second avatar</button><output id="qa-avatar-reads">{reads}</output><output id="qa-avatar-checks">{checks}</output><button onClick={refresh}>refresh avatar</button><button onClick={()=>{generation.current++;present.current=true;refresh();}}>change avatar</button><button onClick={()=>{present.current=false;refresh();}}>delete avatar</button></div></AdminAvatarCacheProvider>;
 }
 const isSites=location.search.includes('sites=1');
 const sites=[{id:'qa',name:'ศูนย์ทดสอบจุดตอกบัตรที่มีชื่อสถานที่ยาว',kind:'site' as const,latitude:13.7,longitude:100.5,radiusMeters:100,enabled:true}];

@@ -3,6 +3,7 @@ import { CalendarDays, Check, ChevronDown, ChevronRight, ClipboardList, Download
 import type { Employee } from './domain/attendanceRules';
 import type { StoredLeave } from './liveLeave';
 import './hr-leave-review.css';
+import AdminEmployeeAvatar from './AdminEmployeeAvatar';
 import { useAdminTouchLayout } from './useAdminTouchLayout';
 import { useSheetSwipe } from './useSheetSwipe';
 
@@ -10,6 +11,7 @@ export type LeaveFilter = StoredLeave['status'] | 'all';
 type ReviewStatus = 'approved' | 'rejected';
 type Props = {
   leaves: StoredLeave[];
+  photosEnabled?:boolean;
   employees: Employee[];
   ready: boolean;
   error: string;
@@ -29,7 +31,6 @@ const prettyDate = (date: string) => date.split('-').reverse().join('/');
 const period = (r: StoredLeave) => r.startDate === r.endDate ? prettyDate(r.startDate) : prettyDate(r.startDate) + ' – ' + prettyDate(r.endDate);
 const portion = (r: StoredLeave) => r.portion === 'morning' ? 'ครึ่งวันเช้า' : r.portion === 'afternoon' ? 'ครึ่งวันบ่าย' : 'เต็มวัน';
 const fullName = (employee?: Employee) => employee ? [employee.firstName, employee.lastName].filter(Boolean).join(' ') || 'ไม่ระบุชื่อ' : 'ไม่พบข้อมูลพนักงาน';
-function initials(employee?: Employee) { return Array.from(employee?.firstName?.trim() || '?')[0] || '?'; }
 function personColor(id: string) {
   let hash = 0;
   for (const char of id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
@@ -86,7 +87,7 @@ function Attachment({ request, read }: { request: StoredLeave; read?: Props['rea
   </section>;
 }
 
-export default function AdminLeavePanel({ leaves, employees, ready, error, employeesReady, employeesError, filter, onFilter, onReview, onExport, readAttachment, onCreate }: Props) {
+export default function AdminLeavePanel({ leaves, employees, photosEnabled=false, ready, error, employeesReady, employeesError, filter, onFilter, onReview, onExport, readAttachment, onCreate }: Props) {
   const touchLayout = useAdminTouchLayout();
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -193,7 +194,7 @@ export default function AdminLeavePanel({ leaves, employees, ready, error, emplo
       <ClipboardList size={28} aria-hidden="true" /><strong>{search ? 'ไม่พบรายการที่ค้นหา' : filter === 'pending' ? 'ไม่มีใบลารออนุมัติ' : 'ยังไม่มีรายการในสถานะนี้'}</strong>
       {search ? <button className="hr-secondary" type="button" onClick={() => setQuery('')}>ล้างการค้นหา</button> : filter !== 'all' && leaves.length > 0 && <button type="button" className="hr-secondary" onClick={() => onFilter('all')}>ดูคำขอทั้งหมด</button>}
     </div> : <div className="hr-leave-list">
-      <div className="hr-leave-columns" aria-hidden="true"><span>พนักงาน</span><span>ประเภทการลา</span><span>วันที่ลา</span><span>สถานะ</span><span /></div>
+      <div className="hr-leave-columns" aria-hidden="true"><span className="hr-leave-avatar-column"/><span>พนักงาน</span><span>ประเภทการลา</span><span>วันที่ลา</span><span>สถานะ</span><span /></div>
       {filtered.map(request => {
         const employee = employeesById.get(request.employeeId);
         const open = expanded === request.id;
@@ -202,7 +203,7 @@ export default function AdminLeavePanel({ leaves, employees, ready, error, emplo
           <div className="hr-leave-detail-content">
             {touchLayout && <>
               <div className="hr-leave-sheet-person">
-                <span className="hr-leave-avatar" aria-hidden="true">{initials(employee)}</span>
+                <AdminEmployeeAvatar uid={request.employeeId} enabled={photosEnabled} className="hr-leave-avatar"/>
                 <div><strong>{fullName(employee)}</strong><small>{employee ? [employee.code, employee.nickname, employee.department].filter(Boolean).join(' · ') : 'ไม่พบข้อมูลพนักงาน'}</small></div>
                 <span className={'hr-leave-status hr-leave-status--' + request.status}>{statusNames[request.status]}</span>
               </div>
@@ -228,7 +229,7 @@ export default function AdminLeavePanel({ leaves, employees, ready, error, emplo
         </div> : null;
         return <article key={request.id} className={'hr-leave-request hr-leave-person-' + personColor(request.employeeId)} data-open={open}>
           <button type="button" className="hr-leave-summary" aria-expanded={open} aria-controls={detailsId} aria-haspopup={touchLayout ? 'dialog' : undefined} onClick={() => setExpanded(open ? null : request.id)}>
-            <span className="hr-leave-avatar" aria-hidden="true">{initials(employee)}</span>
+            <AdminEmployeeAvatar uid={request.employeeId} enabled={photosEnabled} className="hr-leave-avatar"/>
             <span className="hr-leave-person"><strong>{fullName(employee)}</strong><small>{employee ? [employee.code, employee.nickname, employee.department].filter(Boolean).join(' · ') : 'ไม่สามารถยืนยันชื่อพนักงานได้'}</small></span>
             <span className="hr-leave-kind">{request.type}{request.attachmentName && <small><Paperclip size={13} aria-hidden="true" />มีเอกสารแนบ</small>}</span>
             <span className="hr-leave-period"><span>{period(request)}</span><small>{portion(request)}</small></span>
