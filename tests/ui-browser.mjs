@@ -407,6 +407,16 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('.company-detail-toggle').first().click();
   await check(page,'.company-details');
   assert((await page.locator('.company-details').innerText()).includes('OT วันหยุด'));
+  const bulkButton=page.getByRole('button',{name:'อนุมัติเวลาทั้งหมด',exact:true});
+  await bulkButton.click();
+  const bulkDialog=page.getByRole('dialog',{name:'ยืนยันอนุมัติเวลาทั้งหมด?',exact:true});
+  await bulkDialog.waitFor();
+  await bulkDialog.getByRole('button',{name:'ยกเลิก',exact:true}).click();
+  await bulkDialog.waitFor({state:'hidden'});
+  await bulkButton.click();
+  await bulkDialog.getByRole('button',{name:'ยืนยันอนุมัติ',exact:true}).click();
+  await page.getByText(/อนุมัติเวลาทดลอง 1 รายการ/).waitFor();
+  assert(await bulkButton.isDisabled());
   await page.locator('.company-open').first().click();
   await page.locator('.hr-report-timecard--live').waitFor();
   assert.equal(await page.locator('.hr-report-timecard--live tbody tr').count(),30);
