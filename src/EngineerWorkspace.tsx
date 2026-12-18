@@ -1,13 +1,15 @@
 import {useEffect,useId,useMemo,useRef,useState,type FormEvent} from 'react';
-import {ArrowLeft,CalendarDays,ChevronLeft,ChevronRight,Clock3,MapPin,Plus,RefreshCw,BriefcaseBusiness,ChevronDown,CheckCircle2} from 'lucide-react';
+import {ArrowLeft,CalendarDays,ChevronLeft,ChevronRight,Clock3,MapPin,Plus,RefreshCw,BriefcaseBusiness,ChevronDown,CheckCircle2,Users,ClipboardList} from 'lucide-react';
 import type {LiveAccount} from './liveAccount';
 import {canAccessEngineer} from './domain/adminAccess';
 import {AttendanceDate} from './AttendanceControls';
 import {useSheetSwipe} from './useSheetSwipe';
 import {blankJob,calendarDays,jobDate,jobTime,jobDraft,jobsOnDay,monthShift,validateJob,JOB_DAY_MS,jobInstant,JOB_STATUS} from './domain/jobCalendar';
 import type {CalendarJob,JobDraft,JobStatus} from './domain/jobCalendar';
-import {cancelCompanyJob,saveCompanyJob,useJobCalendar} from './liveJobCalendar';
+import {cancelCompanyJob,saveCompanyJob,useJobCalendar,useEngineerDay} from './liveJobCalendar';
 import JobTeamEditor,{type TeamSource} from './JobTeamEditor';
+import {DaySummary,DayRoster} from './EngineerDayPanel';
+import {membersForDay,type DayOverview} from './domain/engineerDay';
 import './engineer-workspace.css';
 
 const weekday=['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.'];
@@ -70,36 +72,56 @@ export default function EngineerWorkspace({account,onBack,preview=false}:{accoun
  const [selected,setSelected]=useState(today),[month,setMonth]=useState(today.slice(0,7)),[retry,setRetry]=useState(0);
  const [editor,setEditor]=useState<{initial:JobDraft;existing?:CalendarJob}|null>(null);
  const [notice,setNotice]=useState('');
+ const [view,setView]=useState<'calendar'|'teams'|'staff'>('calendar');
+ const [dayRetry,setDayRetry]=useState(0);
  const [team,setTeam]=useState<{job:CalendarJob;date:string}|null>(null);
  const live=useJobCalendar(allowed&&!preview,month,retry);
  const [sample,setSample]=useState<CalendarJob[]>(()=>preview?[{...validateJob({...blankJob(today),title:'ตรวจระบบ Chiller (ทดลอง)',project:'โครงการ A',location:'อาคาร A',details:'ตรวจสอบระบบน้ำเย็น',endDate:jobDate(jobInstant(today)+2*JOB_DAY_MS)}),id:'demo-job-1',revision:'0'},{...validateJob({...blankJob(today),title:'ซ่อม AHU (ทดลอง)',location:'อาคาร B',startTime:'13:00',endTime:'17:00'}),id:'demo-job-2',revision:'0'}]:[]);
  const sampleTeams=useRef<Record<string,string[]>>({});
+ const demoPeople=[{id:'qa1',code:'QA001',name:'สมชาย ทดลอง',nickname:'ชาย'},{id:'qa2',code:'QA002',name:'สมศักดิ์ ทดลอง',nickname:'ศักดิ์'},{id:'qa3',code:'QA003',name:'มานะ ทดลอง',nickname:'นะ'},{id:'qa4',code:'QA004',name:'วิชัย ทดลอง',nickname:'ชัย'}];
+ const latestSample=useRef(sample);
+ latestSample.current=sample;
+ const demoRoster=(date:string):DayOverview=>{
+  const jobs=jobsOnDay(latestSample.current,date).filter(j=>j.status!=='cancelled');
+  const people=demoPeople.map(p=>({...p,leave:p.id==='qa3'?'morning' as const:null,jobs:[...jobs.filter(j=>(sampleTeams.current[j.id+':'+date]??[]).includes(p.id)).map(j=>({jobId:j.id,title:j.title})),...(p.id==='qa2'?[{jobId:null,title:'งานตรวจหน้างาน (ทดลอง)'}]:[])]}));
+  return {people,teams:jobs.flatMap(j=>people.filter(p=>p.jobs.some(x=>x.jobId===j.id)).map(p=>({jobId:j.id,employeeId:p.id,name:p.name,code:p.code,available:true})))};
+ };
+ const demoRosterRef=useRef(demoRoster);demoRosterRef.current=demoRoster;
  const previewSource=useMemo<TeamSource>(()=>({
-  load:async(job,date)=>({revision:job.revision,selected:sampleTeams.current[job.id+':'+date]??[],previous:sampleTeams.current[job.id+':'+jobDate(jobInstant(date)-JOB_DAY_MS)]??[],people:[{id:'qa1',code:'QA001',name:'สมชาย ทดลอง',nickname:'ชาย',warnings:[]},{id:'qa2',code:'QA002',name:'สมศักดิ์ ทดลอง',nickname:'ศักดิ์',warnings:['ติดงานอื่นในวันเดียวกัน']},{id:'qa3',code:'QA003',name:'มานะ ทดลอง',nickname:'นะ',warnings:['ลาช่วงเช้า']},{id:'qa4',code:'QA004',name:'วิชัย ทดลอง',nickname:'ชัย',warnings:[]}]}),
+  load:async(job,date)=>({revision:job.revision,selected:sampleTeams.current[job.id+':'+date]??[],previous:sampleTeams.current[job.id+':'+jobDate(jobInstant(date)-JOB_DAY_MS)]??[],people:demoRosterRef.current(date).people.map(p=>({id:p.id,code:p.code,name:p.name,nickname:p.nickname,warnings:[...(p.jobs.some(x=>x.jobId!==job.id)?['ติดงานอื่นในวันเดียวกัน']:[]),...(p.leave?['ลาช่วงเช้า']:[])]}))}),
   save:async(job,date,_revision,ids)=>{sampleTeams.current[job.id+':'+date]=ids;setSample(old=>old.map(j=>j.id===job.id?{...j,status:j.status==='unassigned'||j.status==='assigned'?(Object.entries(sampleTeams.current).some(([k,v])=>k.startsWith(job.id+':')&&v.length)?'assigned':'unassigned'):j.status,revision:String(Date.now())}:j));}
  }),[]);
  const previewSave=(draft:JobDraft,existing:CalendarJob|undefined,cancel:boolean)=>{
-  if(cancel&&existing){setSample(old=>old.map(j=>j.id===existing.id?{...j,status:'cancelled'}:j));return;}
+  if(cancel&&existing){for(const k of Object.keys(sampleTeams.current))if(k.startsWith(existing.id+':'))delete sampleTeams.current[k];setSample(old=>old.map(j=>j.id===existing.id?{...j,status:'cancelled'}:j));return;}
   const fields=validateJob(draft);
-  if(existing)setSample(old=>old.map(j=>j.id===existing.id?{...j,...fields,revision:String(Date.now())}:j));
+  if(existing){const staffed=Object.entries(sampleTeams.current).some(([k,v])=>k.startsWith(existing.id+':')&&v.length);if(staffed&&(existing.startsAt!==fields.startsAt||existing.endsAt!==fields.endsAt))throw new Error('งานนี้จัดทีมแล้ว กรุณาเอาทีมออกทุกวันก่อนเปลี่ยนวันหรือเวลา');setSample(old=>old.map(j=>j.id===existing.id?{...j,...fields,status:fields.status==='assigned'||fields.status==='unassigned'?(staffed?'assigned':'unassigned'):fields.status,revision:String(Date.now())}:j));}
   else setSample(old=>[...old,{...fields,id:'demo-'+crypto.randomUUID(),revision:'0'}]);
  };
  const rows=preview?sample:live.rows,ready=preview||live.ready,confirmed=preview||live.confirmed,error=preview?'':live.error;
  const writable=ready&&confirmed&&!error;
+ const currentJobs=jobsOnDay(rows,selected);
+ const key=currentJobs.map(j=>j.id+':'+j.revision).join('|');
+ const day=useEngineerDay(allowed&&!preview&&writable,selected,key,dayRetry);
+ const overview=preview?demoRoster(selected):day.data;
+ const overviewError=preview?'':day.error;
+ const activeJobs=currentJobs.filter(j=>j.status!=='cancelled'&&j.status!=='completed');
+ const dayLoading=writable&&!overview&&!overviewError;
  if(!allowed)return null;
  const chooseDay=(date:string)=>{setSelected(date);setMonth(date.slice(0,7));setNotice('');};
  const navigate=(value:string)=>{if(value)chooseDay(value===today.slice(0,7)?today:value+'-01');};
  const showNew=()=>setEditor({initial:blankJob(selected)});
- const currentJobs=jobsOnDay(rows,selected);
  return <main className="engineer-workspace">
   <header className="eng-header"><button type="button" className="eng-back" onClick={onBack}><ArrowLeft size={20}/><span>หน้าตอกบัตร</span></button><strong>STE</strong><span className="eng-role">{account.role==='dev'?'Dev':'Engineer'}</span></header>
   <section className="engineer-content">
-   <div className="eng-title"><div><h1>ปฏิทินจัดงาน</h1><p>{account.firstName} {account.lastName}</p></div><button type="button" className="eng-primary" onClick={showNew} disabled={!writable}><Plus size={20}/> <span>สร้างงาน</span></button></div>
+   <div className="eng-title"><div><h1>{view==='calendar'?'ปฏิทินจัดงาน':view==='teams'?'จัดทีมรายวัน':'พนักงานภาคสนาม'}</h1><p>{account.firstName} {account.lastName}</p></div><button type="button" className="eng-primary" onClick={showNew} disabled={!writable}><Plus size={20}/> <span>สร้างงาน</span></button></div>
    {preview&&<div className="eng-loading" role="status">โหมดทดลอง · ข้อมูลจำลองเท่านั้น ไม่เชื่อม Firebase และไม่ส่งแจ้งเตือน</div>}
    {notice&&<div className="eng-notice" role="status"><CheckCircle2 size={19}/>{notice}</div>}
    {error?<div className="eng-error" role="alert">{error}<button type="button" onClick={()=>setRetry(n=>n+1)}><RefreshCw size={16}/> ลองใหม่</button></div>:!ready||!confirmed?<div className="eng-loading" role="status">{ready&&rows.length?'ข้อมูลล่าสุดที่บันทึกไว้ · กำลังเชื่อมต่อ…':'กำลังโหลดปฏิทินงาน…'}</div>:null}
-   <div className="eng-layout">
-    <section className="eng-card eng-calendar" aria-label="ปฏิทินงานรายเดือน">
+   <nav className="eng-workspace-nav" aria-label="เมนูวิศวกร">{([{id:'calendar',label:'ปฏิทิน',Icon:CalendarDays},{id:'teams',label:'จัดทีม',Icon:ClipboardList},{id:'staff',label:'พนักงาน',Icon:Users}] as const).map(({id,label,Icon})=><button key={id} type="button" aria-pressed={view===id} onClick={()=>setView(id)}><Icon size={19}/>{label}</button>)}</nav>
+   {view!=='calendar'&&<div className="eng-date-strip"><button className="eng-icon" type="button" aria-label="วันก่อนหน้า" onClick={()=>chooseDay(jobDate(jobInstant(selected)-JOB_DAY_MS))}><ChevronLeft size={20}/></button><AttendanceDate aria-label="เลือกวันจัดงาน" value={selected} onChange={e=>{if(e.target.value)chooseDay(e.target.value);}}/><button className="eng-icon" type="button" aria-label="วันถัดไป" onClick={()=>chooseDay(jobDate(jobInstant(selected)+JOB_DAY_MS))}><ChevronRight size={20}/></button><button type="button" onClick={()=>chooseDay(today)}>วันนี้</button></div>}
+   <DaySummary date={selected} data={overview} jobIds={activeJobs.map(j=>j.id)} error={overviewError} loading={dayLoading} onRefresh={()=>setDayRetry(n=>n+1)} onStaff={()=>setView('staff')} onJobs={()=>setView('teams')}/>
+   {view==='staff'?(overview?<DayRoster data={overview}/>:<section className="eng-card eng-roster"><p className="eng-roster-empty">{overviewError||error||'กำลังโหลดรายชื่อช่าง...'}</p></section>):<div className={'eng-layout'+(view==='teams'?' eng-layout--daily':'')}>
+    {view==='calendar'&&<section className="eng-card eng-calendar" aria-label="ปฏิทินงานรายเดือน">
      <div className="eng-calendar-toolbar">
       <div className="eng-month-nav"><button className="eng-icon" type="button" aria-label="เดือนก่อนหน้า" disabled={month<='1900-01'} onClick={()=>navigate(monthShift(month,-1))}><ChevronLeft size={22}/></button><AttendanceDate mode="month" aria-label="เลือกเดือน" value={month} onChange={e=>navigate(e.target.value)}/><button className="eng-icon" type="button" aria-label="เดือนถัดไป" disabled={month>='2100-12'} onClick={()=>navigate(monthShift(month,1))}><ChevronRight size={22}/></button></div>
       <button type="button" className="eng-today" onClick={()=>chooseDay(today)}>วันนี้</button>
@@ -116,7 +138,7 @@ export default function EngineerWorkspace({account,onBack,preview=false}:{accoun
       })}
      </div>
      <div className="eng-legend">{(Object.keys(JOB_STATUS) as JobStatus[]).map(s=><Status key={s} status={s}/>)}</div>
-    </section>
+    </section>}
     <section className="eng-card eng-agenda" aria-label="กำหนดการวันที่เลือก">
      <div className="eng-agenda-heading"><div><h2><CalendarDays size={20}/> {dateLabel(selected)}</h2><p>{ready&&!error?currentJobs.length+' กำหนดการ':'กำหนดการ'}</p></div><button type="button" className="eng-icon eng-add-small" onClick={showNew} disabled={!writable} aria-label="สร้างงานในวันที่เลือก"><Plus size={24}/></button></div>
      {ready&&!error&&currentJobs.length>0?<div className="eng-jobs">{currentJobs.map(job=><div key={job.id} className="eng-job-wrap"><button type="button" className="eng-job" onClick={()=>setEditor({initial:jobDraft(job),existing:job})}>
@@ -125,11 +147,11 @@ export default function EngineerWorkspace({account,onBack,preview=false}:{accoun
        {job.location&&<span><MapPin size={15}/>{job.location}</span>}
        <span><Clock3 size={15}/>{jobSpan(job)}</span>
        {job.details&&<p>{job.details}</p>}
-      </button>{job.status!=='cancelled'&&<button className="eng-team-button" disabled={!writable} type="button" onClick={()=>setTeam({job,date:selected})}>จัดทีมวันที่ {dateLabel(selected)}</button>}</div>)}</div>:writable?<div className="eng-empty"><CalendarDays size={34}/><strong>ยังไม่มีกำหนดการ</strong><button type="button" onClick={showNew}>+ สร้างงานในวันนี้</button></div>:null}
+      </button>{job.status!=='cancelled'&&<>{overview&&<div className="eng-job-team"><span><Users size={15}/><strong>{membersForDay(overview,job.id).length?membersForDay(overview,job.id).length+' คนในวันนี้':'ยังไม่ได้จัดทีมวันนี้'}</strong></span>{membersForDay(overview,job.id).length>0&&<small>{membersForDay(overview,job.id).map(p=>p.name+(p.available?'':' (ไม่พร้อมรับงาน)')).join(' · ')}</small>}</div>}<button className="eng-team-button" disabled={!writable} type="button" onClick={()=>setTeam({job,date:selected})}>{overview&&membersForDay(overview,job.id).length?'แก้ไขทีม':'จัดทีม'} วันที่ {dateLabel(selected)}</button></>}</div>)}</div>:writable?<div className="eng-empty"><CalendarDays size={34}/><strong>ยังไม่มีกำหนดการ</strong><button type="button" onClick={showNew}>+ สร้างงานในวันนี้</button></div>:null}
     </section>
-   </div>
+   </div>}
   </section>
-  {team&&<JobTeamEditor provider={preview?previewSource:undefined} job={team.job} date={team.date} onClose={()=>setTeam(null)} onSaved={()=>{setTeam(null);setNotice('บันทึกทีมช่างเรียบร้อย');}}/>}
+  {team&&<JobTeamEditor provider={preview?previewSource:undefined} job={team.job} date={team.date} onClose={()=>setTeam(null)} onSaved={()=>{setTeam(null);setDayRetry(n=>n+1);setNotice('บันทึกทีมช่างเรียบร้อย');}}/>}
   {editor&&<JobEditor previewSave={preview?previewSave:undefined} initial={editor.initial} existing={editor.existing} canWrite={writable} onDismiss={()=>setEditor(null)} onSaved={(message,date)=>{setEditor(null);chooseDay(date);setNotice(message);}}/>}
  </main>;
 }

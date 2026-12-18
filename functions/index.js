@@ -174,15 +174,28 @@ exports.manageCompanyJobs=onCall({region,timeoutSeconds:90},async request=>{
  const uid=request.auth?.uid;
  if(!uid||request.auth.token.email_verified!==true||request.auth.token.firebase?.sign_in_provider!=="google.com")throw new HttpsError("unauthenticated","กรุณาเข้าสู่ระบบ");
  const {op,jobId,date,revision:expected,employeeIds,acknowledge,fields}=request.data??{};
- if(!["team","saveTeam","edit","cancel"].includes(op)||typeof jobId!=="string"||! /^[A-Za-z0-9_-]{1,128}$/.test(jobId))throw new HttpsError("invalid-argument","ข้อมูลคำขอไม่ถูกต้อง");
+ if(!["dayOverview","team","saveTeam","edit","cancel"].includes(op)||(op!=="dayOverview"&&(typeof jobId!=="string"||! /^[A-Za-z0-9_-]{1,128}$/.test(jobId))))throw new HttpsError("invalid-argument","ข้อมูลคำขอไม่ถูกต้อง");
  const invalid=e=>new HttpsError("invalid-argument",e.message);
- if(op==="team"||op==="saveTeam"){try{jt.dayStart(date);}catch(e){throw invalid(e);}}
+ if(op==="dayOverview"||op==="team"||op==="saveTeam"){try{jt.dayStart(date);}catch(e){throw invalid(e);}}
  let changes;
  if(op==="edit"){try{changes=jt.validateFields(fields);}catch(e){throw invalid(e);}}
  if(op==="saveTeam"&&(!Array.isArray(employeeIds)||employeeIds.length>100||employeeIds.some(x=>typeof x!=="string"||!x||x.length>128||x.includes("/"))||new Set(employeeIds).size!==employeeIds.length))throw new HttpsError("invalid-argument","เลือกช่างไม่ถูกต้อง");
  return db.runTransaction(async tx=>{
   const actor=(await tx.get(db.doc("users/"+uid))).data();
   if(actor?.active!==true||!require('./account-roles').canEngineer(actor)||typeof actor.code!=="string"||! /^[A-Z0-9_-]{1,50}$/.test(actor.code))throw new HttpsError("permission-denied","เฉพาะ Engineer และ Dev");
+  if(op==="dayOverview"){
+   const [people,dayRows,leaveRows]=await Promise.all([
+    tx.get(db.collection("users").where("active","==",true)),
+    tx.get(db.collection("assignments").where("date","==",date)),
+    tx.get(db.collection("leaveRequests").where("endDate",">=",date))
+   ]);
+   const roster=people.docs.map(p=>({...p.data(),id:p.id}));
+   const assignments=dayRows.docs.map(a=>a.data());
+   const known=new Set(roster.map(p=>p.id));
+   const missing=[...new Set(assignments.filter(a=>a.status==="assigned"&&a.jobId&&typeof a.employeeId==="string"&&!a.employeeId.includes("/")&&!known.has(a.employeeId)).map(a=>a.employeeId))];
+   const extra=await Promise.all(missing.map(id=>tx.get(db.doc("users/"+id))));
+   return jt.dayOverview(date,[...roster,...extra.filter(p=>p.exists).map(p=>({...p.data(),id:p.id}))],assignments,leaveRows.docs.map(l=>l.data()));
+  }
   const ref=db.doc("companyJobs/"+jobId),snap=await tx.get(ref),job=snap.data();
   if(!job||job.status==="cancelled")throw new HttpsError("failed-precondition","ไม่พบงานที่เปิดใช้งาน");
   const rev=jt.revision(job.updatedAt);

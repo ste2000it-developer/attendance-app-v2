@@ -22,6 +22,28 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   // Fixtures must never read or write Firebase.
   await context.route('**/*',route=>{const url=new URL(route.request().url());return url.hostname==='127.0.0.1'?route.continue():route.abort();});
   const page=await context.newPage();
+  // Engineer daily overview and allocation, using the isolated demo.
+  await page.goto(base+'?engineer-preview=1');
+  const summary=page.getByRole('region',{name:'ภาพรวมวันที่เลือก'});
+  await summary.waitFor();
+  await check(page,'.eng-day-summary');
+  const nav=page.getByRole('navigation',{name:'เมนูวิศวกร'});
+  await nav.getByRole('button',{name:'จัดทีม',exact:true}).click();
+  await page.locator('.eng-team-button').first().click();
+  const team=page.getByRole('dialog',{name:'จัดทีมช่าง'});
+  await team.getByText('สมชาย ทดลอง (ชาย)',{exact:true}).click();
+  await team.getByRole('button',{name:'บันทึกทีม',exact:true}).click();
+  await page.getByText('บันทึกทีมช่างเรียบร้อย',{exact:true}).waitFor();
+  await page.locator('.eng-job-team').filter({hasText:'สมชาย ทดลอง'}).waitFor();
+  await nav.getByRole('button',{name:'พนักงาน',exact:true}).click();
+  const roster=page.getByRole('region',{name:'ความพร้อมของช่าง'});
+  await roster.waitFor();
+  await check(page,'.eng-roster');
+  await roster.getByRole('button',{name:/^ว่าง/}).click();
+  assert.equal(await roster.locator('.eng-roster-row').count(),1);
+  await roster.getByRole('button',{name:/^ลา/}).click();
+  await roster.getByText('ลาช่วงเช้า',{exact:true}).waitFor();
+  console.log('PASS Engineer overview and roster '+engine+' '+viewport.width+'x'+viewport.height);
   // Multi-role list layout and protected accounts, without Firebase.
   await page.goto(base+'?hr-preview=1&hr-sample=1&hr-role-sample=1&hr-page=employees');
   const rolePanel=page.getByRole('region',{name:'จัดการสิทธิ์'});
@@ -36,7 +58,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await rolePanel.getByRole('checkbox',{name:'Engineer',exact:true}).check();
   await rolePanel.getByRole('checkbox',{name:'Admin',exact:true}).check();
   await rolePanel.getByRole('button',{name:'บันทึกสิทธิ์'}).click();
-  await page.getByText('บันทึกสิทธิ์ทดลองแล้ว · ไม่ได้แก้ข้อมูลจริง',{exact:true}).waitFor();
+  await page.locator('.hr-message').filter({hasText:'บันทึกสิทธิ์ทดลองแล้ว · ไม่ได้แก้ข้อมูลจริง'}).waitFor();
   assert(await rolePanel.getByRole('checkbox',{name:'Admin',exact:true}).isChecked());
   await page.getByRole('button',{name:'กลับรายชื่อ',exact:true}).click();
   await roleRow.filter({hasText:'DEMO03'}).click();

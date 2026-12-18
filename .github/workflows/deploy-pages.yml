@@ -32,7 +32,7 @@ jobs:
 
       - name: Test access roles, job calendar and Functions syntax
         run: |
-          node --experimental-strip-types --test tests/adminAccess.test.mjs tests/jobCalendar.test.mjs tests/jobTeams.test.mjs
+          node --experimental-strip-types --test tests/adminAccess.test.mjs tests/jobCalendar.test.mjs tests/jobTeams.test.mjs tests/engineerDay.test.mjs
           node --check functions/index.js
       - name: Build website
         run: npm run build

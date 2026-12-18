@@ -5,6 +5,7 @@ import {getFunctions,httpsCallable} from 'firebase/functions';
 import {db} from './liveAccount';
 import {JOB_DAY_MS, MAX_JOB_DAYS, calendarDays, jobInstant, overlaps, validateJob} from './domain/jobCalendar';
 import type {CalendarJob, JobDraft} from './domain/jobCalendar';
+import type {DayOverview} from './domain/engineerDay';
 
 export const jobAction=httpsCallable(getFunctions(firebaseApp,'asia-southeast1'),'manageCompanyJobs',{timeout:95000});
 type JobList = {key:string; rows:CalendarJob[]; ready:boolean; confirmed:boolean; error:string};
@@ -50,4 +51,19 @@ export async function saveCompanyJob(draft:JobDraft, existing?:CalendarJob) {
 export async function cancelCompanyJob(existing:CalendarJob) {
   actor();
   await jobAction({op:'cancel',jobId:existing.id,revision:existing.revision});
+}
+
+/** A server-authorized daily projection. No client access to other employees'
+ * private leave/user records. Refresh after job/team changes or on demand. */
+export function useEngineerDay(enabled:boolean,date:string,revisionKey:string,retry:number){
+ const key=date+':'+revisionKey+':'+retry;
+ const [state,setState]=useState<{key:string;data:DayOverview|null;error:string}>({key:'',data:null,error:''});
+ useEffect(()=>{
+  if(!enabled)return;
+  let stopped=false;
+  setState({key,data:null,error:''});
+  void jobAction({op:'dayOverview',date}).then(result=>{if(!stopped)setState({key,data:result.data as DayOverview,error:''});},()=>{if(!stopped)setState({key,data:null,error:'ไม่สามารถโหลดภาพรวมทีมได้ กรุณาตรวจสอบการเชื่อมต่อหรือการอัปเดตระบบ'});});
+  return()=>{stopped=true;};
+ },[enabled,date,key]);
+ return enabled&&state.key===key?state:{key,data:null,error:''};
 }

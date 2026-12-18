@@ -39,4 +39,26 @@ function assignmentDetails(job,date){
  const time=clock(Math.max(from,job.startsAt.toMillis()))+" – "+(job.endsAt.toMillis()>=end?"24:00":clock(job.endsAt.toMillis()));
  return [time,job.project&&"โครงการ: "+job.project,job.location&&"สถานที่: "+job.location,job.details].filter(Boolean).join("\n").slice(0,2000);
 }
-module.exports={DAY,MAX_ACTIVE,dateOf,dayStart,onDay,revision,eligible,warnings,validateFields,nextStatus,assignmentDetails};
+// Projection only: never return private HR leave reasons, types, files or email.
+function dayOverview(date,people,assignments,leaves){
+ dayStart(date);
+ const rows=assignments.filter(a=>a.date===date&&a.status==="assigned");
+ const roster=people.filter(p=>eligible(p)).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
+ const approved=leaves.filter(l=>l.status==="approved"&&l.startDate<=date&&l.endDate>=date);
+ const peopleRows=roster.map(p=>{
+  const jobs=rows.filter(a=>a.employeeId===p.id).map(a=>({jobId:a.jobId??null,title:a.title}));
+  const parts=approved.filter(l=>l.employeeId===p.id).map(l=>l.portion);
+  const leave=parts.includes("full")||(parts.includes("morning")&&parts.includes("afternoon"))?"full":parts.includes("morning")?"morning":parts.includes("afternoon")?"afternoon":null;
+  return {id:p.id,code:p.code,name:[p.firstName,p.lastName].filter(Boolean).join(" "),nickname:p.nickname??"",jobs,leave};
+ });
+ const known=new Map(people.map(p=>[p.id,p]));
+ const teams=[];
+ for(const a of rows){
+  if(typeof a.jobId!=="string"||!a.jobId)continue;
+  if(teams.some(t=>t.jobId===a.jobId&&t.employeeId===a.employeeId))continue;
+  const person=known.get(a.employeeId);
+  teams.push({jobId:a.jobId,employeeId:a.employeeId,name:person?[person.firstName,person.lastName].filter(Boolean).join(" "):"บัญชีเดิม",code:person?.code??"",available:eligible(person)});
+ }
+ return {people:peopleRows,teams};
+}
+module.exports={DAY,MAX_ACTIVE,dateOf,dayStart,onDay,revision,eligible,warnings,validateFields,nextStatus,assignmentDetails,dayOverview};
