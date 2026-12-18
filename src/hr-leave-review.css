@@ -101,3 +101,9 @@ html.hr-admin-active:has(.hr-leave-dialog[open]), body.hr-admin-active:has(.hr-l
   .hr-leave-detail { padding: 10px; }
   .hr-leave-dialog { inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 100%; max-height: calc(100dvh - 12px); border-radius: 16px 16px 0 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom,0px)); }
 }
+
+.hr-leave-attachment {min-width:0;overflow-wrap:anywhere}
+.leave-pdf canvas {width:100%;height:auto;background:white;border:1px solid #d9e2ec}
+.leave-pdf>div {display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0}
+.leave-pdf>div button.hr-leave-action {min-width:0;padding-inline:9px}
+.hr-leave-attachment .hr-leave-file-actions {margin-top:10px}

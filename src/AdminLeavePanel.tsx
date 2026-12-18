@@ -3,6 +3,7 @@ import { CalendarDays, Check, ChevronDown, ChevronRight, ClipboardList, Download
 import type { Employee } from './domain/attendanceRules';
 import type { StoredLeave } from './liveLeave';
 import './hr-leave-review.css';
+import LeavePdf from './LeavePdf';
 import AdminEmployeeAvatar from './AdminEmployeeAvatar';
 import { useAdminTouchLayout } from './useAdminTouchLayout';
 import { useSheetSwipe } from './useSheetSwipe';
@@ -38,7 +39,7 @@ function personColor(id: string) {
 }
 
 function Attachment({ request, read }: { request: StoredLeave; read?: Props['readAttachment'] }) {
-  const [file, setFile] = useState<{ url: string; type: string } | null>(null);
+  const [file, setFile] = useState<{ url: string; type: string; blob: Blob } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const mounted = useRef(false);
@@ -62,9 +63,16 @@ function Attachment({ request, read }: { request: StoredLeave; read?: Props['rea
       if (!['image/jpeg', 'image/png', 'application/pdf'].includes(blob.type)) throw new Error('รูปแบบเอกสารไม่รองรับ');
       const url = URL.createObjectURL(blob);
       urlRef.current = url;
-      setFile({ url, type: blob.type });
+      setFile({ url, type: blob.type, blob });
     } catch (e) {
-      if (mounted.current) setError('ไม่สามารถเปิดเอกสารแนบได้ กรุณาลองใหม่' + (e instanceof Error && e.message === 'รูปแบบเอกสารไม่รองรับ' ? ' · ' + e.message : ''));
+      const code = typeof e === 'object' && e && 'code' in e ? String(e.code) : '';
+      const messages: Record<string,string> = {
+        'storage/unauthorized':'บัญชีนี้ไม่มีสิทธิ์อ่านเอกสารแนบ กรุณาตรวจสอบสิทธิ์ใน Firebase Storage',
+        'storage/unauthenticated':'กรุณาเข้าสู่ระบบใหม่เพื่อดูเอกสารแนบ',
+        'storage/object-not-found':'ไม่พบไฟล์แนบของใบลานี้ในพื้นที่จัดเก็บ',
+        'storage/retry-limit-exceeded':'โหลดเอกสารไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง',
+      };
+      if (mounted.current) setError(messages[code] || (e instanceof Error && e.message === 'รูปแบบเอกสารไม่รองรับ' ? 'ไฟล์เสียหายหรือไม่ใช่ JPG, PNG หรือ PDF' : 'ไม่สามารถเปิดเอกสารแนบได้ กรุณาลองใหม่'));
     } finally {
       busy.current = false;
       if (mounted.current) setLoading(false);
@@ -77,6 +85,7 @@ function Attachment({ request, read }: { request: StoredLeave; read?: Props['rea
       {read && !file && <button type="button" className="hr-leave-action" disabled={loading} onClick={() => void load()}><Paperclip size={17} aria-hidden="true" />{loading ? 'กำลังโหลดเอกสาร...' : 'ดูเอกสารแนบ'}</button>}
       {error && <p className="hr-leave-error" role="alert">{error}</p>}
       {file && <>
+        {file.type==='application/pdf' && <LeavePdf blob={file.blob}/>}
         {file.type.startsWith('image/') && <img className="hr-leave-image" src={file.url} alt={request.attachmentName} />}
         <div className="hr-leave-file-actions">
           <a className="hr-leave-action" href={file.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={17} aria-hidden="true" />{file.type === 'application/pdf' ? 'เปิด PDF' : 'เปิดรูปเต็ม'}</a>

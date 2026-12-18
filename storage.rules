@@ -20,6 +20,14 @@ service firebase.storage {
     function admin() {
       return googleUser() && account().active == true && adminRole(account());
     }
+    // Match Firestore's leaveRequests read access for secondary Admin roles.
+    function leaveAdmin() {
+      let d = account();
+      return d.active == true && (d.role in ['admin','dev']
+        || (d.role == 'employee' && 'roles' in d && d.roles is list
+          && d.roles.hasAll(['employee','admin'])
+          && d.roles.hasOnly(['employee','engineer','admin'])));
+    }
     function linked(uid, id) {
       let d = firestore.get(/databases/(default)/documents/leaveRequests/$(id)).data;
       return d.employeeId == uid && d.attachmentName is string;
@@ -34,7 +42,7 @@ service firebase.storage {
       allow list: if false;
     }
     match /leaveAttachments/{uid}/{id}/document {
-      allow get: if (employeeOwner(uid) || admin()) && linked(uid,id);
+      allow get: if googleUser() && (employeeOwner(uid) || leaveAdmin()) && linked(uid,id);
       allow create: if employeeOwner(uid)
         && !firestore.exists(/databases/(default)/documents/leaveRequests/$(id))
         && request.resource.size > 0 && request.resource.size <= 10 * 1024 * 1024

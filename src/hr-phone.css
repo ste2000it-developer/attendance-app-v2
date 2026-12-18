@@ -1,0 +1,67 @@
+/* Keep phone layout independent of the full-width form button defaults. */
+@media (max-width: 640px) {
+  .hr-page:is([data-hr-view=reports],[data-hr-view=overview],[data-hr-view=leave]) :is(.hr-content,.hr-content-area,.hr-workspace,.hr-card,.hr-card-heading>div) {
+    min-width:0; max-width:100%; box-sizing:border-box;
+  }
+  .hr-page[data-hr-view=overview] .daily-board {
+    grid-template-columns:minmax(0,1fr); padding:12px; border-radius:14px; gap:10px;
+  }
+  .hr-page .daily-title {flex-wrap:wrap;gap:6px}
+  .hr-page .daily-title h2 {font-size:20px}
+  .hr-page .daily-summary {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .hr-page .daily-summary button {display:flex;align-items:center;gap:9px;min-height:54px;padding:8px}
+  .hr-page .daily-summary button strong {font-size:20px;flex:none}
+  .hr-page .daily-summary button span {font-size:12px}
+  .hr-page .daily-row {display:grid;grid-template-columns:auto minmax(0,1fr) auto 16px;gap:7px;padding:12px 0}
+  .hr-page .daily-row-end {max-width:105px;overflow-wrap:anywhere}
+  .hr-page .daily-row-end small {font-size:11px}
+  .hr-page .daily-detail {min-width:0;padding-left:0;overflow-wrap:anywhere}
+  .hr-page .daily-search input {font-size:16px}
+  .hr-page .daily-times {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hr-page .daily-times strong {font-size:19px}
+  .hr-page[data-hr-view=reports] .company-report {grid-template-columns:minmax(0,1fr);gap:12px;padding:12px}
+  .hr-page[data-hr-view=reports] :is(.company-heading,.hr-card-heading--actions,.company-bulk-review) {
+    display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start;
+  }
+  .hr-page[data-hr-view=reports] :is(.company-heading,.hr-card-heading--actions,.company-bulk-review)>button {
+    width:100%;min-width:0;margin:0;min-height:44px;
+  }
+  .hr-page .company-period {grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;max-width:none}
+  .hr-page .company-period>button.hr-secondary {width:44px}
+  .hr-page .company-overview>div {padding:8px 4px}
+  .hr-page .company-tools {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  .hr-page .company-tools .company-search {min-width:0;padding-inline:8px}
+  .hr-page .company-tools>button.hr-secondary {width:auto;min-width:0;padding:6px 9px;font-size:13px}
+  .hr-page .company-person {grid-template-columns:minmax(0,1fr);gap:8px}
+  .hr-page .company-person-head .company-open {flex:none;width:auto;min-width:0}
+  .hr-page .company-metrics span {display:grid;align-items:center;min-height:34px;line-height:1.35}
+  .hr-page .company-detail-toggle {flex-wrap:wrap;gap:5px}
+  .hr-page .hr-report-breadcrumb {flex-wrap:wrap;gap:4px}
+  .hr-page .hr-report-summary .hr-stats {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .hr-page .hr-report-summary .hr-stats article {min-width:0;padding:10px;gap:4px}
+  .hr-page .hr-report-summary .hr-stats article:last-child:nth-child(odd) {grid-column:1/-1}
+  .hr-page .hr-report-timecard--live tbody td {min-width:0;white-space:normal;overflow-wrap:anywhere}
+  .hr-page[data-hr-view=leave] .hr-leave-filters button {flex-direction:column;gap:3px;padding:5px 1px}
+  .hr-page[data-hr-view=leave] .hr-leave-filters button strong {font-size:15px}
+  .hr-page[data-hr-view=leave] .hr-leave-heading:not(:has(button)) {display:none}
+  .hr-page[data-hr-view=leave] .hr-leave-summary {
+    grid-template-columns:36px minmax(0,1fr) auto 14px;
+    grid-template-areas:'avatar person person arrow' 'kind kind status arrow' 'period period period arrow';
+    gap:6px 8px;padding:12px 10px;
+  }
+  .hr-page[data-hr-view=leave] .hr-leave-summary .hr-leave-avatar.hr-employee-avatar {width:36px;height:36px}
+  .hr-page[data-hr-view=leave] :is(.hr-leave-kind,.hr-leave-person,.hr-leave-period,.hr-leave-filename,.hr-leave-detail-grid>section) {
+    min-width:0;overflow-wrap:anywhere;white-space:normal;
+  }
+  .hr-page[data-hr-view=leave] .hr-leave-period {font-size:12px}
+  .hr-page[data-hr-view=leave] .hr-leave-list {border-radius:12px}
+  .hr-page[data-hr-view=leave] .hr-leave-file-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hr-page[data-hr-view=leave] .hr-leave-file-actions a {font-size:13px;padding-inline:4px;min-width:0}
+}
+@media (max-width:360px) {
+  .hr-page[data-hr-view=reports] .company-tools {grid-template-columns:minmax(0,1fr)}
+  .hr-page[data-hr-view=reports] .company-tools>button.hr-secondary {width:100%}
+  .hr-page[data-hr-view=overview] .daily-row {grid-template-columns:auto minmax(0,1fr) 16px}
+  .hr-page[data-hr-view=overview] .daily-row-end {grid-column:2;display:flex;flex-wrap:wrap;gap:5px;align-items:center;max-width:none}
+  .hr-page[data-hr-view=overview] .daily-chevron {grid-column:3;grid-row:1/3}
+}

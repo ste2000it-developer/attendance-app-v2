@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, onSnapshot, query, runTransaction, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
 import { db } from './liveAccount';
 import { firebaseApp } from './firebase';
-import { deleteObject, getBlob, getStorage, ref, uploadBytes } from 'firebase/storage';
+import { deleteObject, getBytes, getStorage, ref, uploadBytes } from 'firebase/storage';
 import { bangkokInstant, leaveDays, type LeaveRequest, type EmployeeWorkPattern } from './domain/attendanceRules';
 
 export type StoredLeave=LeaveRequest & {id:string; reviewedAt?:string; attachmentName?:string};
@@ -18,8 +18,15 @@ export function attachmentType(file:File){
   if(file.name.length>240)throw new Error('ชื่อไฟล์ยาวเกินไป');
   return type;
 }
-export function readLeaveAttachment(uid:string,id:string){
-  return getBlob(attachmentRef(uid,id),attachmentLimit);
+export async function readLeaveAttachment(uid:string,id:string){
+  // Keep access authenticated. Storage may return generic or missing MIME metadata.
+  const buffer=await getBytes(attachmentRef(uid,id),attachmentLimit+1);
+  const bytes=new Uint8Array(buffer);
+  const starts=(...sig:number[])=>sig.every((v,i)=>bytes[i]===v);
+  const type=starts(255,216,255)?'image/jpeg':starts(137,80,78,71,13,10,26,10)?'image/png':
+    new TextDecoder().decode(bytes.subarray(0,1024)).includes('%PDF-')?'application/pdf':'';
+  if(!type||bytes.length>attachmentLimit)throw new Error('รูปแบบเอกสารไม่รองรับ');
+  return new Blob([buffer],{type});
 }
 export async function downloadLeaveAttachment(uid:string,id:string,name:string){
   const blob=await readLeaveAttachment(uid,id);

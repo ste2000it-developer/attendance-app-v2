@@ -15,6 +15,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "exceljs": "^4.4.0",
+    "pdfjs-dist": "5.4.624",
     "maplibre-gl": "^6.19.0"
   },
   "devDependencies": {

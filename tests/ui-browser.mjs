@@ -374,6 +374,12 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.goto(base+'?hr-preview=1&hr-sample=1');
   await page.locator('.hr-mobile-tabs:visible,.hr-sidebar:visible').getByRole('button',{name:'รายงาน',exact:true}).click();
   await check(page,'.company-report');
+  if(viewport.width<=640){
+    const heading=page.locator('.company-heading');
+    assert(await heading.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    assert(await heading.locator('h3').evaluate(el=>el.offsetHeight<65),'Report heading must not wrap vertically');
+    assert(await heading.evaluate(el=>el.querySelector('button').getBoundingClientRect().top>=el.querySelector('p').getBoundingClientRect().bottom));
+  }
   assert.equal(await page.locator('.company-person').count(),2);
   // Month arrows must fit their grid tracks, with separate hit targets.
   const periodControls=await page.locator('.company-period').evaluate(el=>Array.from(el.querySelectorAll('button')).map(button=>{const r=button.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};}));
