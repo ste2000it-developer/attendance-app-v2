@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {blankJob,calendarDays,jobDate,jobDraft,jobInstant,jobTime,jobsOnDay,monthRange,monthShift,validateJob} from '../src/domain/jobCalendar.ts';
+import {jobAssignmentDates,blankJob,calendarDays,jobDate,jobDraft,jobInstant,jobTime,jobsOnDay,monthRange,monthShift,validateJob} from '../src/domain/jobCalendar.ts';
 test('monthly grid starts on Monday and contains leap day',()=>{
   const cells=calendarDays('2024-02');
   assert.equal(cells[0],'2024-01-29');
@@ -34,3 +34,5 @@ test('invalid intervals and oversized fields are rejected',()=>{
   assert.throws(()=>validateJob({...d,title:' '}));
   assert.throws(()=>validateJob({...d,status:'unknown'}));
 });
+
+test('calendar assignment dates exclude an exact midnight end',()=>{const start=Date.parse('2026-12-18T20:00:00+07:00');const end=Date.parse('2026-12-19T00:00:00+07:00');assert.deepEqual(jobAssignmentDates(start,end),['2026-12-18']);assert.deepEqual(jobAssignmentDates(start,end+60000),['2026-12-18','2026-12-19']);});

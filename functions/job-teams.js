@@ -9,7 +9,8 @@ function dayStart(date){
 }
 const onDay=(job,date)=>job.startsAt.toMillis()<dayStart(date)+DAY&&job.endsAt.toMillis()>dayStart(date);
 const revision=t=>t.seconds+":"+t.nanoseconds;
-const eligible=p=>p?.active===true&&["employee","engineer","dev"].includes(p.role)&&p.workPattern==="field"&&typeof p.code==="string"&&/^[A-Z0-9_-]{1,50}$/.test(p.code);
+const eligibleAssignee=p=>p?.active===true&&["employee","engineer","dev"].includes(p.role)&&typeof p.code==="string"&&/^[A-Z0-9_-]{1,50}$/.test(p.code);
+const eligible=p=>eligibleAssignee(p)&&p.workPattern==="field";
 function warnings(uid,date,jobId,assignments,leaves){
  const result=[];
  if(assignments.some(a=>a.employeeId===uid&&a.status==="assigned"&&a.date===date&&a.jobId!==jobId))result.push("ติดงานอื่นในวันเดียวกัน");
@@ -57,8 +58,22 @@ function dayOverview(date,people,assignments,leaves){
   if(typeof a.jobId!=="string"||!a.jobId)continue;
   if(teams.some(t=>t.jobId===a.jobId&&t.employeeId===a.employeeId))continue;
   const person=known.get(a.employeeId);
-  teams.push({jobId:a.jobId,employeeId:a.employeeId,name:person?[person.firstName,person.lastName].filter(Boolean).join(" "):"บัญชีเดิม",code:person?.code??"",available:eligible(person)});
+  teams.push({jobId:a.jobId,employeeId:a.employeeId,name:person?[person.firstName,person.lastName].filter(Boolean).join(" "):"บัญชีเดิม",code:person?.code??"",available:eligibleAssignee(person)});
  }
  return {people:peopleRows,teams};
 }
-module.exports={DAY,MAX_ACTIVE,dateOf,dayStart,onDay,revision,eligible,warnings,validateFields,nextStatus,assignmentDetails,dayOverview};
+function datesBetween(first,last){
+ const start=dayStart(first),end=dayStart(last);
+ if(end<start||end-start>366*DAY)throw Error("ช่วงวันที่ไม่ถูกต้อง");
+ return Array.from({length:(end-start)/DAY+1},(_,i)=>dateOf(start+i*DAY));
+}
+function creationDates(job){return datesBetween(dateOf(job.startsAt),dateOf(job.endsAt-1));}
+function creationRoster(dates,people,assignments,leaves){
+ const set=new Set(dates);
+ const rows=assignments.filter(a=>set.has(a.date)&&a.status==="assigned");
+ return people.filter(eligibleAssignee).map(p=>{
+  const days=dates.flatMap(date=>warnings(p.id,date,null,rows,leaves).map(w=>({date,warning:w})));
+  return {id:p.id,code:p.code,name:[p.firstName,p.lastName].filter(Boolean).join(" "),nickname:p.nickname??"",workPattern:p.workPattern==="field"?"field":"office",warnings:[...new Set(days.map(x=>x.warning))],conflictDays:new Set(days.map(x=>x.date)).size};
+ }).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
+}
+module.exports={DAY,MAX_ACTIVE,dateOf,dayStart,onDay,revision,eligible,eligibleAssignee,warnings,validateFields,nextStatus,assignmentDetails,dayOverview,datesBetween,creationDates,creationRoster};

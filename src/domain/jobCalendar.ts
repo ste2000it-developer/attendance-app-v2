@@ -71,3 +71,10 @@ export function validateJob(draft: JobDraft): JobFields {
   if (endsAt - startsAt > MAX_JOB_DAYS * JOB_DAY_MS) throw new Error('ระยะเวลาของงานต้องไม่เกิน 366 วัน');
   return {title, project, location, details, startsAt, endsAt, status: draft.status};
 }
+
+/** Every calendar date touched by the job, excluding an exact midnight end. */
+export function jobAssignmentDates(startsAt:number,endsAt:number):string[]{
+ if(!Number.isFinite(startsAt)||!Number.isFinite(endsAt)||endsAt<=startsAt||endsAt-startsAt>MAX_JOB_DAYS*JOB_DAY_MS)throw new Error('ช่วงวันและเวลาไม่ถูกต้อง');
+ const first=jobInstant(jobDate(startsAt)),last=jobInstant(jobDate(endsAt-1));
+ return Array.from({length:(last-first)/JOB_DAY_MS+1},(_,i)=>jobDate(first+i*JOB_DAY_MS));
+}

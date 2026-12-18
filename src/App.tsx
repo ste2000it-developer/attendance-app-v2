@@ -547,7 +547,7 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
             }}
           >
             <div className="calendar-popup__handle" data-sheet-drag aria-hidden="true" />
-            <CalendarPage now={now} onClose={closeCalendar} sandbox={sandbox} live={!!account} assignments={assignments.rows} assignmentReady={assignments.ready} assignmentError={assignments.error} />
+            <CalendarPage now={now} onClose={closeCalendar} sandbox={sandbox} live={!!account} canManage={canAccessEngineer(account)} assignments={assignments.rows} assignmentReady={assignments.ready} assignmentError={assignments.error} />
           </section>
         </div>
       )}

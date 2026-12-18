@@ -173,16 +173,50 @@ const jt=require("./job-teams");
 exports.manageCompanyJobs=onCall({region,timeoutSeconds:90},async request=>{
  const uid=request.auth?.uid;
  if(!uid||request.auth.token.email_verified!==true||request.auth.token.firebase?.sign_in_provider!=="google.com")throw new HttpsError("unauthenticated","กรุณาเข้าสู่ระบบ");
- const {op,jobId,date,revision:expected,employeeIds,acknowledge,fields}=request.data??{};
- if(!["dayOverview","team","saveTeam","edit","cancel"].includes(op)||(op!=="dayOverview"&&(typeof jobId!=="string"||! /^[A-Za-z0-9_-]{1,128}$/.test(jobId))))throw new HttpsError("invalid-argument","ข้อมูลคำขอไม่ถูกต้อง");
+ const {op,jobId,date,through,revision:expected,employeeIds,acknowledge,fields}=request.data??{};
+ if(!["dayOverview","creationRoster","createWithTeam","team","saveTeam","edit","cancel"].includes(op)||(!["dayOverview","creationRoster"].includes(op)&&(typeof jobId!=="string"||! /^[A-Za-z0-9_-]{1,128}$/.test(jobId))))throw new HttpsError("invalid-argument","ข้อมูลคำขอไม่ถูกต้อง");
  const invalid=e=>new HttpsError("invalid-argument",e.message);
  if(op==="dayOverview"||op==="team"||op==="saveTeam"){try{jt.dayStart(date);}catch(e){throw invalid(e);}}
  let changes;
- if(op==="edit"){try{changes=jt.validateFields(fields);}catch(e){throw invalid(e);}}
- if(op==="saveTeam"&&(!Array.isArray(employeeIds)||employeeIds.length>100||employeeIds.some(x=>typeof x!=="string"||!x||x.length>128||x.includes("/"))||new Set(employeeIds).size!==employeeIds.length))throw new HttpsError("invalid-argument","เลือกช่างไม่ถูกต้อง");
+ if(op==="edit"||op==="createWithTeam"){try{changes=jt.validateFields(fields);}catch(e){throw invalid(e);}}
+ let dates;
+ if(op==="creationRoster"||op==="createWithTeam"){try{dates=op==="creationRoster"?jt.datesBetween(date,through):jt.creationDates(changes);}catch(e){throw invalid(e);}}
+ if(["saveTeam","createWithTeam"].includes(op)&&(!Array.isArray(employeeIds)||employeeIds.length>100||employeeIds.some(x=>typeof x!=="string"||!x||x.length>128||x.includes("/"))||new Set(employeeIds).size!==employeeIds.length))throw new HttpsError("invalid-argument","เลือกช่างไม่ถูกต้อง");
  return db.runTransaction(async tx=>{
   const actor=(await tx.get(db.doc("users/"+uid))).data();
   if(actor?.active!==true||!require('./account-roles').canEngineer(actor)||typeof actor.code!=="string"||! /^[A-Z0-9_-]{1,50}$/.test(actor.code))throw new HttpsError("permission-denied","เฉพาะ Engineer และ Dev");
+  if(op==="creationRoster"||op==="createWithTeam"){
+   const creating=op==="createWithTeam";
+   const ref=creating?db.doc("companyJobs/"+jobId):null;
+   let fingerprint;
+   if(creating){
+    if(changes.status!=="unassigned"||employeeIds.length*dates.length>jt.MAX_ACTIVE)throw new HttpsError("invalid-argument","งานหนึ่งมอบหมายได้สูงสุด 400 คน-วัน");
+    fingerprint=hash(JSON.stringify({fields:changes,employeeIds:[...employeeIds].sort()}));
+    const old=await tx.get(ref);
+    if(old.exists){
+     if(old.data().createdBy===uid&&old.data().creationFingerprint===fingerprint)return {ok:true,jobId};
+     throw new HttpsError("already-exists","กำหนดการนี้เคยถูกบันทึกแล้ว กรุณาเปิดดูปฏิทินก่อนสร้างใหม่");
+    }
+   }
+   let roster=[];
+   if(!creating||employeeIds.length){
+    const [people,dayRows,leaveRows]=await Promise.all([
+     tx.get(db.collection("users").where("active","==",true)),
+     tx.get(db.collection("assignments").where("date",">=",dates[0]).where("date","<=",dates[dates.length-1])),
+     tx.get(db.collection("leaveRequests").where("endDate",">=",dates[0]))
+    ]);
+    roster=jt.creationRoster(dates,people.docs.map(p=>({...p.data(),id:p.id})),dayRows.docs.map(a=>a.data()),leaveRows.docs.map(l=>l.data()));
+   }
+   if(!creating)return {people:roster};
+   const byId=new Map(roster.map(p=>[p.id,p]));
+   if(employeeIds.some(id=>!byId.has(id)))throw new HttpsError("failed-precondition","มีพนักงานที่ไม่พร้อมรับงาน กรุณาโหลดรายชื่อใหม่");
+   if(employeeIds.some(id=>byId.get(id).warnings.length)&&acknowledge!==true)throw new HttpsError("failed-precondition","พบงานอื่นหรือวันลา กรุณาโหลดรายชื่อและตรวจสอบก่อนยืนยัน");
+   const meta={createdAt:FieldValue.serverTimestamp(),createdBy:uid,updatedAt:FieldValue.serverTimestamp(),updatedBy:uid};
+   const job={...changes,startsAt:Timestamp.fromMillis(changes.startsAt),endsAt:Timestamp.fromMillis(changes.endsAt),status:employeeIds.length?"assigned":"unassigned"};
+   tx.create(ref,{...job,...meta,creationFingerprint:fingerprint});
+   for(const day of dates)for(const employeeId of employeeIds)tx.create(db.collection("assignments").doc(),{jobId,employeeId,date:day,title:job.title,details:jt.assignmentDetails(job,day),status:"assigned",...meta});
+   return {ok:true,jobId};
+  }
   if(op==="dayOverview"){
    const [people,dayRows,leaveRows]=await Promise.all([
     tx.get(db.collection("users").where("active","==",true)),
@@ -221,7 +255,7 @@ exports.manageCompanyJobs=onCall({region,timeoutSeconds:90},async request=>{
   const current=active.filter(a=>a.data().date===date);
   const previous=jt.dateOf(jt.dayStart(date)-jt.DAY);
   const currentIds=[...new Set(current.map(a=>a.data().employeeId))];
-  const roster=people.docs.filter(p=>jt.eligible(p.data())).map(p=>({id:p.id,code:p.data().code,name:[p.data().firstName,p.data().lastName].filter(Boolean).join(" "),nickname:p.data().nickname??"",warnings:jt.warnings(p.id,date,jobId,dayRows.docs.map(a=>a.data()),leaveRows.docs.map(a=>a.data()))})).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
+  const roster=people.docs.filter(p=>jt.eligibleAssignee(p.data())).map(p=>({id:p.id,code:p.data().code,name:[p.data().firstName,p.data().lastName].filter(Boolean).join(" "),nickname:p.data().nickname??"",warnings:jt.warnings(p.id,date,jobId,dayRows.docs.map(a=>a.data()),leaveRows.docs.map(a=>a.data()))})).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
   const valid=new Set(roster.map(p=>p.id));
   if(op==="team"){
    // Do not expose HR reasons, leave types, emails, or documents.

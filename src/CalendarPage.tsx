@@ -8,6 +8,7 @@ import {
   Clock3,
   Info,
   MapPin,
+  Plus,
   RotateCcw,
   X,
 } from 'lucide-react';
@@ -17,7 +18,8 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from './liveAccount';
 import type { Assignment } from './liveAssignments';
 import {useJobCalendar} from './liveJobCalendar';
-import {jobInstant,jobTime,JOB_DAY_MS,jobsOnDay} from './domain/jobCalendar';
+import {jobInstant,jobTime,JOB_DAY_MS,jobsOnDay,jobAssignmentDates,type CalendarJob} from './domain/jobCalendar';
+import CalendarJobComposer,{type CreateCalendarJob} from './CalendarJobComposer';
 
 type WorkEvent = {
   id: string;
@@ -25,6 +27,7 @@ type WorkEvent = {
   time: string;
   location?: string;
   note?: string;
+  own?: boolean;
 };
 
 // Design preview only: no Firestore job assignments or real schedules yet.
@@ -67,13 +70,19 @@ function bangkokParts(date: Date) {
   return { year: part('year'), month: part('month') - 1, day: part('day') };
 }
 
-export default function CalendarPage({ now, onClose, live = false, sandbox=false, assignments=[], assignmentReady=false, assignmentError='' }: { now: Date; onClose: () => void; live?: boolean; sandbox?:boolean; assignments?:Assignment[]; assignmentReady?:boolean; assignmentError?:string }) {
+export default function CalendarPage({ now, onClose, live = false, sandbox=false, assignments=[], assignmentReady=false, assignmentError='', canManage=false, editorPreview=false }: { now: Date; onClose: () => void; live?: boolean; sandbox?:boolean; assignments?:Assignment[]; assignmentReady?:boolean; assignmentError?:string; canManage?:boolean; editorPreview?:boolean }) {
   const today = bangkokParts(now);
   const [monthDate, setMonthDate] = useState(() => new Date(Date.UTC(today.year, today.month, 1)));
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [dayClosing, setDayClosing] = useState(false);
+  const [compose,setCompose]=useState<string|null>(null);
+  const [savedNotice,setSavedNotice]=useState('');
+  const [demoJobs,setDemoJobs]=useState<CalendarJob[]>([]);
+  const [demoAssignments,setDemoAssignments]=useState<Assignment[]>([]);
+  const mayCreate=(live&&canManage&&!sandbox)||editorPreview;
+  const saveDemo:CreateCalendarJob=async(fields,ids,id)=>{setDemoJobs(old=>[...old,{...fields,id,status:ids.length?'assigned':'unassigned',revision:'demo'}]);if(ids.includes('demo-self'))setDemoAssignments(old=>[...old,...jobAssignmentDates(fields.startsAt,fields.endsAt).map(date=>({id:id+':'+date,jobId:id,employeeId:'demo-self',date,title:fields.title,details:fields.details,status:'assigned' as const}))]);};
   const closeDay = () => {
-    if (selectedDay !== null && !dayClosing) setDayClosing(true);
+    if (!compose && selectedDay !== null && !dayClosing) setDayClosing(true);
   };
   const daySwipe = useSheetSwipe(closeDay, dayClosing);
   useEffect(() => {
@@ -102,9 +111,12 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
   const holidays = holidayData?.year === year ? holidayData.dates : [];
   const monthPrefix = String(year) + '-' + String(month + 1).padStart(2, '0') + '-';
   const companyJobs=useJobCalendar(live,monthPrefix.slice(0,7),0);
+  const visibleJobs=editorPreview?demoJobs:companyJobs.rows;
+  const ownAssignments=editorPreview?demoAssignments:assignments;
+  const confirmedJobs=editorPreview||(companyJobs.confirmed&&!companyJobs.error);
   const schedules: Record<number, WorkEvent[]> = live ? Object.fromEntries(holidays.filter(d => d.startsWith(monthPrefix)).map(d => [Number(d.slice(8)), [{id:d,title:'วันหยุดบริษัท',time:'ตลอดวัน'}]])) : year === 2026 && month === 9 ? Object.fromEntries(Object.entries(sampleSchedules).map(([day,events])=>[day,[...events]])) : {};
   if(sandbox){const iso=toThaiDate(now);if(iso.startsWith(monthPrefix))(schedules[Number(iso.slice(-2))]??=[]).push({id:'sandbox-today',title:'ตรวจสอบหน้างาน (ทดลอง)',time:'08:00 – 17:00',location:'สำนักงานทดสอบ'});}
-  if(live&&companyJobs.confirmed&&!companyJobs.error){for(let day=1;day<=new Date(Date.UTC(year,month+1,0)).getUTCDate();day++){const date=monthPrefix+String(day).padStart(2,'0'),from=jobInstant(date);for(const job of jobsOnDay(companyJobs.rows,date)){if(job.status==='cancelled')continue;const own=assignments.some(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned');(schedules[day]??=[]).push({id:job.id+':'+date,title:job.title,time:jobTime(Math.max(from,job.startsAt))+' – '+(job.endsAt>=from+JOB_DAY_MS?'24:00':jobTime(job.endsAt)),location:job.location,note:[own?'งานของคุณ':'กำหนดการบริษัท',job.project,job.details].filter(Boolean).join('\n')});}}}
+  if((live||editorPreview)&&confirmedJobs){for(let day=1;day<=new Date(Date.UTC(year,month+1,0)).getUTCDate();day++){const date=monthPrefix+String(day).padStart(2,'0'),from=jobInstant(date);for(const job of jobsOnDay(visibleJobs,date)){if(job.status==='cancelled')continue;const own=ownAssignments.some(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned');(schedules[day]??=[]).push({id:job.id+':'+date,title:job.title,time:jobTime(Math.max(from,job.startsAt))+' – '+(job.endsAt>=from+JOB_DAY_MS?'24:00':jobTime(job.endsAt)),location:job.location,own,note:[job.project,job.details].filter(Boolean).join('\n')});}}}
   if(live){for(const row of assignments){if(row.status!=='assigned'||!row.date.startsWith(monthPrefix)||(row.jobId&&companyJobs.confirmed&&!companyJobs.error&&companyJobs.rows.some(j=>j.id===row.jobId&&j.status!=='cancelled')))continue;const day=Number(row.date.slice(8));(schedules[day]??=[]).push({id:row.id,title:row.title,time:'งานประจำวัน',note:row.details});}}
   const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
@@ -130,6 +142,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
     popupCloseRef.current?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if(document.querySelector('.calendar-compose[open]'))return;
       if (event.key === 'Escape') {
         event.preventDefault();
         closeDay();
@@ -162,6 +175,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
   const openDay = (day: number, button: HTMLButtonElement) => {
     previousFocusRef.current = button;
     setDayClosing(false);
+    setSavedNotice('');
     setSelectedDay(day);
   };
   const goToToday = (button: HTMLButtonElement) => {
@@ -264,7 +278,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
         )}
       </section>
 
-      <p className="calendar-footer-note">{live ? 'งานที่ได้รับมอบหมายและวันหยุดบริษัท · ดูข้อมูลได้อย่างเดียว' : 'งานและเวลาทั้งหมดเป็นข้อมูลตัวอย่าง ไม่ใช่กำหนดการมอบหมายงานจริง'}</p>
+      <p className="calendar-footer-note">{live ? (mayCreate?'เลือกวันที่เพื่อเพิ่มกำหนดการและผู้รับผิดชอบ':'กำหนดการบริษัท งานที่ได้รับมอบหมาย และวันหยุด · ดูข้อมูลได้อย่างเดียว') : 'งานและเวลาทั้งหมดเป็นข้อมูลตัวอย่าง ไม่ใช่กำหนดการมอบหมายงานจริง'}</p>
 
       {selectedDay !== null && selectedDate && createPortal(
         <div
@@ -305,6 +319,8 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
               </button>
             </div>
 
+            {mayCreate&&<button className="calendar-add-schedule" type="button" disabled={!confirmedJobs} onClick={()=>{setSavedNotice('');setCompose(monthPrefix+String(selectedDay).padStart(2,'0'));}}><Plus size={20}/> เพิ่มกำหนดการ</button>}
+            {savedNotice&&<p className="calendar-save-notice" role="status">{savedNotice}</p>}
             {selectedEvents.length > 0 ? (
               <div className="calendar-event-list">
                 {selectedEvents.map((event) => (
@@ -312,6 +328,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
                     <div className="calendar-event__heading">
                       <span className="calendar-event__indicator" aria-hidden="true" />
                       <strong>{event.title}</strong>
+                      {event.own&&<span className="calendar-own-badge">งานของคุณ</span>}
                     </div>
                     <div className="calendar-event__meta">
                       <span><Clock3 size={16} aria-hidden="true" />{event.time}</span>
@@ -322,7 +339,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
                 ))}
               </div>
             ) : (
-              <p className="calendar-detail__empty">{live ? 'ไม่มีวันหยุดบริษัทที่บันทึกไว้สำหรับวันนี้' : 'ไม่มีกำหนดการงานตัวอย่างสำหรับวันนี้'}</p>
+              <p className="calendar-detail__empty">{live ? 'ไม่มีกำหนดการสำหรับวันนี้' : 'ไม่มีกำหนดการงานตัวอย่างสำหรับวันนี้'}</p>
             )}
 
             <button className="calendar-day-popup__done" type="button" onClick={closeDay}>
@@ -332,6 +349,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
         </div>,
         document.querySelector('.app-shell') ?? document.body,
       )}
+      {compose&&mayCreate&&<CalendarJobComposer key={compose} date={compose} preview={editorPreview} savePreview={saveDemo} onClose={()=>setCompose(null)} onSaved={()=>{setCompose(null);setSavedNotice(editorPreview?'บันทึกกำหนดการทดลองแล้ว':'บันทึกกำหนดการเรียบร้อย');}}/>}
     </main>
   );
 }

@@ -543,3 +543,5 @@
   .calendar-popup .calendar-day { min-height: clamp(27px, 5.15dvh, 32px); }
   .calendar-popup .calendar-legend { margin-top: 6px; }
 }
+
+.calendar-day-popup .calendar-add-schedule{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:46px;margin:0 0 14px;border:0;border-radius:12px;background:var(--employee-primary,#1547b4);color:#fff;font:inherit;font-size:15px;font-weight:700}.calendar-day-popup .calendar-add-schedule:disabled{opacity:.5}.calendar-save-notice{padding:10px 12px;margin:0 0 10px;border-radius:9px;background:#e1f5e8;color:#087741;font-size:13px}.calendar-own-badge{flex:none;margin-left:auto;background:#1547b4;color:#fff;font-size:10px;font-weight:650;padding:4px 6px;border-radius:6px;white-space:nowrap}.calendar-event__heading strong{min-width:0;overflow-wrap:anywhere}.app-shell[data-period=night] .calendar-add-schedule{background:#1547b4;color:#fff}
