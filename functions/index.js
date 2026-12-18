@@ -173,7 +173,11 @@ const jt=require("./job-teams");
 exports.manageCompanyJobs=onCall({region,timeoutSeconds:90},async request=>{
  const uid=request.auth?.uid;
  if(!uid||request.auth.token.email_verified!==true||request.auth.token.firebase?.sign_in_provider!=="google.com")throw new HttpsError("unauthenticated","กรุณาเข้าสู่ระบบ");
- const {op,jobId,date,through,revision:expected,employeeIds,acknowledge,fields}=request.data??{};
+ const {op:requestedOp,jobId,date,through,revision:expected,employeeIds,acknowledge,fields}=request.data??{};
+ // Explicit versioned operations prevent an older deployed function from
+ // accepting a color-bearing write while silently discarding the color.
+ const op=requestedOp==="createWithTeamColor"?"createWithTeam":requestedOp==="editColor"?"edit":requestedOp;
+ if(["createWithTeamColor","editColor"].includes(requestedOp)&&fields?.color===undefined)throw new HttpsError("invalid-argument","กรุณาเลือกสีกำหนดการ");
  if(!["dayOverview","creationRoster","createWithTeam","team","saveTeam","edit","cancel"].includes(op)||(!["dayOverview","creationRoster"].includes(op)&&(typeof jobId!=="string"||! /^[A-Za-z0-9_-]{1,128}$/.test(jobId))))throw new HttpsError("invalid-argument","ข้อมูลคำขอไม่ถูกต้อง");
  const invalid=e=>new HttpsError("invalid-argument",e.message);
  if(op==="dayOverview"||op==="team"||op==="saveTeam"){try{jt.dayStart(date);}catch(e){throw invalid(e);}}

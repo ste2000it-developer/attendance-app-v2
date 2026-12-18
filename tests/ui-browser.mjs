@@ -56,6 +56,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   const savedJob=page.locator('.calendar-event').filter({hasText:'QA direct calendar'});
   await savedJob.getByText('งานของคุณ',{exact:true}).waitFor();
   assert.equal(await savedJob.locator('.calendar-event__indicator').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(147, 51, 234)');
+  assert(await page.locator('.calendar-day--today .calendar-day__marker').evaluateAll(els=>els.some(el=>getComputedStyle(el).backgroundColor==='rgb(147, 51, 234)')));
   console.log('PASS shared calendar creation '+engine+' '+viewport.width+'x'+viewport.height);
   // Management stays in this calendar; the retired preview URL opens it too.
   await savedJob.getByRole('button',{name:'แก้ไขกำหนดการ',exact:true}).click();
@@ -77,7 +78,14 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await editedJob.getByText('งานของคุณ',{exact:true}).count(),0);
   await editedJob.getByRole('button',{name:'แก้ไขกำหนดการ',exact:true}).click();
   await jobEditor.getByRole('button',{name:'ยกเลิกงาน',exact:true}).click();
-  await jobEditor.getByRole('button',{name:'ยืนยันยกเลิกงาน',exact:true}).click();
+  const confirmDelete=page.getByRole('dialog',{name:'ยืนยันลบกำหนดการ?',exact:true});
+  await confirmDelete.waitFor();
+  const confirmBox=await confirmDelete.boundingBox();
+  assert(confirmBox&&Math.abs(confirmBox.y+confirmBox.height/2-viewport.height/2)<5,'Delete confirmation must be centered in viewport');
+  await confirmDelete.getByRole('button',{name:'กลับไปแก้ไข',exact:true}).click();
+  await confirmDelete.waitFor({state:'hidden'});
+  await jobEditor.getByRole('button',{name:'ยกเลิกงาน',exact:true}).click();
+  await confirmDelete.getByRole('button',{name:'ยืนยันยกเลิกงาน',exact:true}).click();
   await editedJob.waitFor({state:'detached'});
   await page.goto(base+'?engineer-preview=1');
   await page.getByRole('heading',{name:'ปฏิทินกำหนดการงาน'}).waitFor();

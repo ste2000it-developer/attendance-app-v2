@@ -40,12 +40,20 @@ function actor(){
   if(!uid)throw new Error('กรุณาเข้าสู่ระบบใหม่');
   return uid;
 }
+export async function saveColoredJob(input:Record<string,unknown>){
+ try{return await jobAction(input);}
+ catch(e){
+  if(e&&typeof e==='object'&&'code' in e&&e.code==='functions/invalid-argument'&&'message' in e&&e.message==='ข้อมูลคำขอไม่ถูกต้อง')
+   throw new Error('เซิร์ฟเวอร์ยังไม่รองรับการบันทึกสี กรุณาให้ Dev อัปเดตระบบก่อนบันทึกใหม่');
+  throw e;
+ }
+}
 export async function saveCompanyJob(draft:JobDraft, existing?:CalendarJob) {
   actor();
   const job=validateJob(draft);
   if(job.status==='cancelled')throw new Error('กรุณาใช้ปุ่มยกเลิกงาน');
-  if(existing){await jobAction({op:'edit',jobId:existing.id,revision:existing.revision,fields:job});return;}
-  await jobAction({op:'createWithTeam',jobId:crypto.randomUUID(),fields:{...job,status:'unassigned'},employeeIds:[],acknowledge:false});
+  if(existing){await saveColoredJob({op:'editColor',jobId:existing.id,revision:existing.revision,fields:job});return;}
+  await saveColoredJob({op:'createWithTeamColor',jobId:crypto.randomUUID(),fields:{...job,status:'unassigned'},employeeIds:[],acknowledge:false});
 }
 export async function cancelCompanyJob(existing:CalendarJob) {
   actor();

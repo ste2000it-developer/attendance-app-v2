@@ -163,7 +163,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
     popupCloseRef.current?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if(document.querySelector('.calendar-compose[open],.eng-dialog[open],.attendance-picker-sheet[open]'))return;
+      if(document.querySelector('.calendar-compose[open],.eng-dialog[open],.calendar-delete-confirm[open],.attendance-picker-sheet[open]'))return;
       if (event.key === 'Escape') {
         event.preventDefault();
         closeDay();

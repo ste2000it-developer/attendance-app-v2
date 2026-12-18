@@ -1,22 +1,25 @@
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {createPortal} from 'react-dom';
-import {ChevronDown} from 'lucide-react';
+import {ChevronDown,TriangleAlert} from 'lucide-react';
 import {AttendanceDate} from './AttendanceControls';
 import JobColorPicker from './JobColorPicker';
 import {useSheetSwipe} from './useSheetSwipe';
 import {JOB_STATUS,type CalendarJob,type JobDraft,type JobStatus} from './domain/jobCalendar';
 import {cancelCompanyJob,saveCompanyJob} from './liveJobCalendar';
 import './engineer-workspace.css';
+import './calendar-delete-confirm.css';
 
 function Status({status}:{status:JobStatus}){return <span className={'eng-status eng-'+status}>{JOB_STATUS[status]}</span>;}
 
 export default function CalendarJobEditor({initial,existing,canWrite,onDismiss,onSaved,previewSave}:{initial:JobDraft;existing?:CalendarJob;canWrite:boolean;onDismiss:()=>void;onSaved:(message:string,date:string)=>void;previewSave?:(draft:JobDraft,existing:CalendarJob|undefined,cancel:boolean)=>void}){
  const [draft,setDraft]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState(''),[confirmCancel,setConfirmCancel]=useState(false),[closing,setClosing]=useState(false);
- const ref=useRef<HTMLDialogElement>(null),lock=useRef(false),heading=useId();
+ const ref=useRef<HTMLDialogElement>(null),confirmRef=useRef<HTMLDialogElement>(null),lock=useRef(false),heading=useId(),confirmHeading=useId();
  const closed=existing?.status==='cancelled';
  const disabled=busy||closing||closed||!canWrite;
- const dismiss=()=>{if(!lock.current)setClosing(true);};
- const swipe=useSheetSwipe(dismiss,busy||closing);
+ const dismiss=()=>{if(!lock.current&&!confirmCancel)setClosing(true);};
+ const swipe=useSheetSwipe(dismiss,busy||closing||confirmCancel);
+ const closeConfirm=()=>{if(!lock.current){setConfirmCancel(false);setError('');}};
+ useEffect(()=>{if(!confirmCancel)return;const el=confirmRef.current;el?.showModal();return()=>{if(el?.open)el.close();};},[confirmCancel]);
  useEffect(()=>{const el=ref.current;el?.showModal();return()=>{if(el?.open)el.close();};},[]);
  useEffect(()=>{if(!closing)return;const timer=window.setTimeout(onDismiss,window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:200);return()=>window.clearTimeout(timer);},[closing,onDismiss]);
  function field<K extends keyof JobDraft>(key:K,value:JobDraft[K]){setDraft(prev=>({...prev,[key]:value}));setError('');setConfirmCancel(false);}
@@ -31,7 +34,7 @@ export default function CalendarJobEditor({initial,existing,canWrite,onDismiss,o
    finally{lock.current=false;setBusy(false);}
  };
  const submit=(e:FormEvent)=>{e.preventDefault();void run(false);};
- return createPortal(<dialog className={'eng-dialog'+(closing?' eng-closing':'')} ref={ref} aria-labelledby={heading} onCancel={e=>{e.preventDefault();dismiss();}} onClick={e=>{if(e.target===e.currentTarget)dismiss();}} onPointerDown={e=>{e.stopPropagation();swipe.onPointerDown(e);}} onPointerMove={e=>{e.stopPropagation();swipe.onPointerMove(e);}} onPointerUp={e=>{e.stopPropagation();swipe.onPointerUp(e);}} onPointerCancel={e=>{e.stopPropagation();swipe.onPointerCancel(e);}}>
+ return <>{createPortal(<dialog className={'eng-dialog'+(closing?' eng-closing':'')} ref={ref} aria-labelledby={heading} onCancel={e=>{e.preventDefault();dismiss();}} onClick={e=>{if(e.target===e.currentTarget)dismiss();}} onPointerDown={e=>{e.stopPropagation();swipe.onPointerDown(e);}} onPointerMove={e=>{e.stopPropagation();swipe.onPointerMove(e);}} onPointerUp={e=>{e.stopPropagation();swipe.onPointerUp(e);}} onPointerCancel={e=>{e.stopPropagation();swipe.onPointerCancel(e);}}>
    <form onSubmit={submit} className="eng-form">
     <div className="eng-dialog-header" data-sheet-drag><div className="eng-handle"/><div><h2 id={heading}>{closed?'กำหนดการที่ยกเลิก':existing?'แก้ไขกำหนดการ':'สร้างกำหนดการ'}</h2><button className="eng-icon" type="button" disabled={busy||closing} onClick={dismiss} aria-label="ปิด"><ChevronDown size={23}/></button></div></div>
     <div className="eng-form-scroll">
@@ -49,12 +52,21 @@ export default function CalendarJobEditor({initial,existing,canWrite,onDismiss,o
      <label>รายละเอียด<textarea rows={3} maxLength={2000} value={draft.details} disabled={disabled} onChange={e=>field('details',e.target.value)} placeholder="รายละเอียดที่ทีมงานควรทราบ"/></label>
      {existing&&!closed&&<label>สถานะ<select value={draft.status} disabled={disabled} onChange={e=>field('status',e.target.value as JobStatus)}>{(['unassigned','assigned','in_progress','completed'] as const).filter(s=>s!=='assigned'||existing.status==='assigned').map(s=><option key={s} value={s}>{JOB_STATUS[s]}</option>)}</select></label>}
      {closed&&<Status status="cancelled"/>}
-     {error&&<p role="alert" className="eng-error">{error}</p>}
+     {error&&!confirmCancel&&<p role="alert" className="eng-error">{error}</p>}
      {!canWrite&&!closed&&<p role="status" className="eng-error">ยังไม่ได้ยืนยันข้อมูลกับเซิร์ฟเวอร์ ไม่สามารถบันทึกได้ในขณะนี้</p>}
-     {confirmCancel&&<div className="eng-confirm"><strong>ยืนยันยกเลิกกำหนดการนี้?</strong><p>จะเก็บประวัติงานไว้ แต่ไม่สามารถแก้ไขรายการที่ยกเลิกแล้วได้</p><button type="button" disabled={disabled} className="eng-danger" onClick={()=>void run(true)}>ยืนยันยกเลิกงาน</button><button type="button" disabled={busy} onClick={()=>setConfirmCancel(false)}>กลับไปแก้ไข</button></div>}
+
     </div>
-    <footer className="eng-form-footer">{existing&&!closed&&!confirmCancel&&<button type="button" className="eng-cancel-action" disabled={disabled} onClick={()=>setConfirmCancel(true)}>ยกเลิกงาน</button>}<button type="button" disabled={busy||closing} onClick={dismiss}>{closed?'ปิด':'ปิดหน้าต่าง'}</button>{!closed&&!confirmCancel&&<button type="submit" className="eng-primary" disabled={disabled}>{busy?'กำลังบันทึก...':'บันทึกงาน'}</button>}</footer>
+    <footer className="eng-form-footer">{existing&&!closed&&!confirmCancel&&<button type="button" className="eng-cancel-action" disabled={disabled} onClick={()=>{setError('');setConfirmCancel(true);}}>ยกเลิกงาน</button>}<button type="button" disabled={busy||closing} onClick={dismiss}>{closed?'ปิด':'ปิดหน้าต่าง'}</button>{!closed&&!confirmCancel&&<button type="submit" className="eng-primary" disabled={disabled}>{busy?'กำลังบันทึก...':'บันทึกงาน'}</button>}</footer>
    </form>
- </dialog>,document.body);
+ </dialog>,document.body)}
+ {confirmCancel&&createPortal(<dialog ref={confirmRef} className="calendar-delete-confirm" aria-labelledby={confirmHeading} onCancel={e=>{e.preventDefault();closeConfirm();}} onClick={e=>{if(e.target===e.currentTarget)closeConfirm();}} onPointerDown={e=>e.stopPropagation()} onPointerMove={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()} onPointerCancel={e=>e.stopPropagation()}>
+   <div className="calendar-delete-content"><div className="calendar-delete-icon"><TriangleAlert size={28}/></div>
+    <h2 id={confirmHeading}>ยืนยันลบกำหนดการ?</h2>
+    <p className="calendar-delete-title">{existing?.title}</p>
+    <p>กำหนดการนี้จะหายจากปฏิทินและงานของผู้รับผิดชอบ โดยเก็บประวัติการยกเลิกไว้</p>
+    {error&&<p role="alert" className="calendar-delete-error">{error}</p>}
+    <div className="calendar-delete-actions"><button type="button" autoFocus disabled={busy} onClick={closeConfirm}>กลับไปแก้ไข</button><button type="button" className="calendar-delete-danger" disabled={disabled} onClick={()=>void run(true)}>{busy?'กำลังลบ...':'ยืนยันยกเลิกงาน'}</button></div>
+   </div>
+ </dialog>,document.body)}</>;
 }
 

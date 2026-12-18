@@ -5,7 +5,7 @@ import {AttendanceDate} from './AttendanceControls';
 import JobColorPicker from './JobColorPicker';
 import {useSheetSwipe} from './useSheetSwipe';
 import {blankJob,jobInstant,jobAssignmentDates,validateJob,type JobDraft,type JobFields} from './domain/jobCalendar';
-import {jobAction} from './liveJobCalendar';
+import {jobAction,saveColoredJob} from './liveJobCalendar';
 import './calendar-compose.css';
 
 export type Assignee={id:string;code:string;name:string;nickname:string;workPattern:'office'|'field';warnings:string[];conflictDays:number};
@@ -51,7 +51,7 @@ export default function CalendarJobComposer({date,onClose,onSaved,preview=false,
  const save=async(e:FormEvent)=>{e.preventDefault();if(lock.current||!loaded||tooMany||selected.length!==ids.length||(conflicts&&!ack))return;let fields:JobFields;
   try{fields=validateJob({...draft,startDate:date,status:'unassigned'});}catch(e){setError(e instanceof Error?e.message:'ข้อมูลไม่ถูกต้อง');return;}
   lock.current=true;setBusy(true);setError('');
-  try{if(preview){if(!savePreview)throw Error('ไม่สามารถบันทึกข้อมูลทดลอง');await savePreview(fields,ids,requestId,ack);}else await jobAction({op:'createWithTeam',jobId:requestId,fields,employeeIds:ids,acknowledge:ack});onSaved();}
+  try{if(preview){if(!savePreview)throw Error('ไม่สามารถบันทึกข้อมูลทดลอง');await savePreview(fields,ids,requestId,ack);}else await saveColoredJob({op:'createWithTeamColor',jobId:requestId,fields,employeeIds:ids,acknowledge:ack});onSaved();}
   catch(e){setError(e instanceof Error?e.message:'บันทึกกำหนดการไม่สำเร็จ');}
   finally{lock.current=false;setBusy(false);}
  };
