@@ -354,6 +354,7 @@ service cloud.firestore {
         && request.resource.data.status == 'assigned'
         && request.resource.data.createdAt == request.time && request.resource.data.createdBy == request.auth.uid;
       allow update: if isAdmin() && resource.data.status == 'assigned'
+        && !resource.data.keys().hasAny(['jobId'])
         && assignmentValid(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['date','title','details','status','updatedAt','updatedBy'])
         && (request.resource.data.status == 'cancelled'
@@ -374,23 +375,18 @@ service cloud.firestore {
         && d.startsAt is timestamp && d.endsAt is timestamp
         && d.endsAt > d.startsAt
         && d.endsAt <= d.startsAt + duration.value(366,'d')
-        && d.status in ['unassigned','in_progress','completed','cancelled']
+        && d.status in ['unassigned','assigned','in_progress','completed','cancelled']
         && d.createdAt is timestamp && textField(d.createdBy,1,128)
         && d.updatedAt == request.time && d.updatedBy == request.auth.uid;
     }
     match /companyJobs/{id} {
-      allow read: if canManageCompanyJobs();
+      allow read: if activeUser();
       allow create: if canManageCompanyJobs() && companyJobValid(request.resource.data)
         && request.resource.data.status == 'unassigned'
         && request.resource.data.createdAt == request.time
         && request.resource.data.createdBy == request.auth.uid;
-      // Scheduling corrections are allowed between active statuses; cancellation is final.
-      allow update: if canManageCompanyJobs() && companyJobValid(request.resource.data)
-        && resource.data.status != 'cancelled'
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.createdBy == resource.data.createdBy
-        && (request.resource.data.status != 'cancelled'
-          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','updatedBy']));
+      // All edits, cancellation and team changes use the authorized atomic server function.
+      allow update: if false;
       allow delete: if false;
     }
     match /appConfig/push { allow get: if activeUser(); allow list, write: if false; }

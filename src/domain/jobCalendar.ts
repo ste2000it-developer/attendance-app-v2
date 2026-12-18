@@ -1,9 +1,9 @@
 export const JOB_DAY_MS = 86_400_000;
 const OFFSET = 7 * 3_600_000;
 export const MAX_JOB_DAYS = 366;
-export type JobStatus = 'unassigned' | 'in_progress' | 'completed' | 'cancelled';
+export type JobStatus = 'unassigned' | 'assigned' | 'in_progress' | 'completed' | 'cancelled';
 export const JOB_STATUS: Record<JobStatus, string> = {
-  unassigned: 'รอจัดทีม', in_progress: 'กำลังดำเนินงาน', completed: 'เสร็จสิ้น', cancelled: 'ยกเลิก',
+  unassigned: 'รอจัดทีม', assigned: 'จัดทีมแล้ว', in_progress: 'กำลังดำเนินงาน', completed: 'เสร็จสิ้น', cancelled: 'ยกเลิก',
 };
 export type JobDraft = {
   title: string; project: string; location: string; details: string;

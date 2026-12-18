@@ -7,6 +7,7 @@ import {useSheetSwipe} from './useSheetSwipe';
 import {blankJob,calendarDays,jobDate,jobTime,jobDraft,jobsOnDay,monthShift,JOB_STATUS} from './domain/jobCalendar';
 import type {CalendarJob,JobDraft,JobStatus} from './domain/jobCalendar';
 import {cancelCompanyJob,saveCompanyJob,useJobCalendar} from './liveJobCalendar';
+import JobTeamEditor from './JobTeamEditor';
 import './engineer-workspace.css';
 
 const weekday=['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.'];
@@ -51,7 +52,7 @@ function JobEditor({initial,existing,canWrite,onDismiss,onSaved}:{initial:JobDra
      </div>
      <small className="eng-hint">หากเลิกงานเที่ยงคืน ให้เลือกวันที่ถัดไปและเวลา 00:00</small>
      <label>รายละเอียด<textarea rows={3} maxLength={2000} value={draft.details} disabled={disabled} onChange={e=>field('details',e.target.value)} placeholder="รายละเอียดที่ทีมงานควรทราบ"/></label>
-     {existing&&!closed&&<label>สถานะ<select value={draft.status} disabled={disabled} onChange={e=>field('status',e.target.value as JobStatus)}>{(['unassigned','in_progress','completed'] as const).map(s=><option key={s} value={s}>{JOB_STATUS[s]}</option>)}</select></label>}
+     {existing&&!closed&&<label>สถานะ<select value={draft.status} disabled={disabled} onChange={e=>field('status',e.target.value as JobStatus)}>{(['unassigned','assigned','in_progress','completed'] as const).filter(s=>s!=='assigned'||existing.status==='assigned').map(s=><option key={s} value={s}>{JOB_STATUS[s]}</option>)}</select></label>}
      {closed&&<Status status="cancelled"/>}
      {error&&<p role="alert" className="eng-error">{error}</p>}
      {!canWrite&&!closed&&<p role="status" className="eng-error">ยังไม่ได้ยืนยันข้อมูลกับเซิร์ฟเวอร์ ไม่สามารถบันทึกได้ในขณะนี้</p>}
@@ -68,6 +69,7 @@ export default function EngineerWorkspace({account,onBack}:{account:LiveAccount;
  const [selected,setSelected]=useState(today),[month,setMonth]=useState(today.slice(0,7)),[retry,setRetry]=useState(0);
  const [editor,setEditor]=useState<{initial:JobDraft;existing?:CalendarJob}|null>(null);
  const [notice,setNotice]=useState('');
+ const [team,setTeam]=useState<{job:CalendarJob;date:string}|null>(null);
  const {rows,ready,confirmed,error}=useJobCalendar(allowed,month,retry);
  const writable=ready&&confirmed&&!error;
  if(!allowed)return null;
@@ -102,16 +104,17 @@ export default function EngineerWorkspace({account,onBack}:{account:LiveAccount;
     </section>
     <section className="eng-card eng-agenda" aria-label="กำหนดการวันที่เลือก">
      <div className="eng-agenda-heading"><div><h2><CalendarDays size={20}/> {dateLabel(selected)}</h2><p>{ready&&!error?currentJobs.length+' กำหนดการ':'กำหนดการ'}</p></div><button type="button" className="eng-icon eng-add-small" onClick={showNew} disabled={!writable} aria-label="สร้างงานในวันที่เลือก"><Plus size={24}/></button></div>
-     {ready&&!error&&currentJobs.length>0?<div className="eng-jobs">{currentJobs.map(job=><button type="button" key={job.id} className="eng-job" onClick={()=>setEditor({initial:jobDraft(job),existing:job})}>
+     {ready&&!error&&currentJobs.length>0?<div className="eng-jobs">{currentJobs.map(job=><div key={job.id} className="eng-job-wrap"><button type="button" className="eng-job" onClick={()=>setEditor({initial:jobDraft(job),existing:job})}>
        <div className="eng-job-head"><Status status={job.status}/><ChevronRight size={18}/></div><strong>{job.title}</strong>
        {job.project&&<span><BriefcaseBusiness size={15}/>{job.project}</span>}
        {job.location&&<span><MapPin size={15}/>{job.location}</span>}
        <span><Clock3 size={15}/>{jobSpan(job)}</span>
        {job.details&&<p>{job.details}</p>}
-      </button>)}</div>:writable?<div className="eng-empty"><CalendarDays size={34}/><strong>ยังไม่มีกำหนดการ</strong><button type="button" onClick={showNew}>+ สร้างงานในวันนี้</button></div>:null}
+      </button>{job.status!=='cancelled'&&<button className="eng-team-button" disabled={!writable} type="button" onClick={()=>setTeam({job,date:selected})}>จัดทีมวันที่ {dateLabel(selected)}</button>}</div>)}</div>:writable?<div className="eng-empty"><CalendarDays size={34}/><strong>ยังไม่มีกำหนดการ</strong><button type="button" onClick={showNew}>+ สร้างงานในวันนี้</button></div>:null}
     </section>
    </div>
   </section>
+  {team&&<JobTeamEditor job={team.job} date={team.date} onClose={()=>setTeam(null)} onSaved={()=>{setTeam(null);setNotice('บันทึกทีมช่างเรียบร้อย');}}/>}
   {editor&&<JobEditor initial={editor.initial} existing={editor.existing} canWrite={writable} onDismiss={()=>setEditor(null)} onSaved={(message,date)=>{setEditor(null);chooseDay(date);setNotice(message);}}/>}
  </main>;
 }

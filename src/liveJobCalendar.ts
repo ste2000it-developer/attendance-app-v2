@@ -1,10 +1,12 @@
 import {useEffect, useState} from 'react';
 import {collection, doc, onSnapshot, query, runTransaction, serverTimestamp, Timestamp, where} from 'firebase/firestore';
-import {auth} from './firebase';
+import {auth,firebaseApp} from './firebase';
+import {getFunctions,httpsCallable} from 'firebase/functions';
 import {db} from './liveAccount';
 import {JOB_DAY_MS, MAX_JOB_DAYS, monthRange, overlaps, validateJob} from './domain/jobCalendar';
 import type {CalendarJob, JobDraft} from './domain/jobCalendar';
 
+export const jobAction=httpsCallable(getFunctions(firebaseApp,'asia-southeast1'),'manageCompanyJobs',{timeout:95000});
 type JobList = {key:string; rows:CalendarJob[]; ready:boolean; confirmed:boolean; error:string};
 const empty = (key:string):JobList => ({key,rows:[],ready:false,confirmed:false,error:''});
 const revision = (stamp:Timestamp) => stamp.seconds + ':' + stamp.nanoseconds;
@@ -40,26 +42,11 @@ export async function saveCompanyJob(draft:JobDraft, existing?:CalendarJob) {
   const user=actor();
   const job=validateJob(draft);
   if(job.status==='cancelled')throw new Error('กรุณาใช้ปุ่มยกเลิกงาน');
-  const ref=existing?doc(db,'companyJobs',existing.id):doc(collection(db,'companyJobs'));
-  const fields={...job,startsAt:Timestamp.fromMillis(job.startsAt),endsAt:Timestamp.fromMillis(job.endsAt),updatedAt:serverTimestamp(),updatedBy:user};
-  await runTransaction(db,async tx=>{
-    if(existing){
-      const current=await tx.get(ref);
-      if(!current.exists()||current.data().status==='cancelled'||revision(current.data().updatedAt)!==existing.revision)
-        throw new Error('งานนี้มีการเปลี่ยนแปลงแล้ว กรุณาปิดหน้าต่างแล้วเปิดงานใหม่');
-      tx.update(ref,fields);
-    }else{
-      tx.set(ref,{...fields,status:'unassigned',createdAt:serverTimestamp(),createdBy:user});
-    }
-  });
+  if(existing){await jobAction({op:'edit',jobId:existing.id,revision:existing.revision,fields:job});return;}
+  const ref=doc(collection(db,'companyJobs'));
+  await runTransaction(db,async tx=>{tx.set(ref,{...job,status:'unassigned',startsAt:Timestamp.fromMillis(job.startsAt),endsAt:Timestamp.fromMillis(job.endsAt),updatedAt:serverTimestamp(),updatedBy:user,createdAt:serverTimestamp(),createdBy:user});});
 }
 export async function cancelCompanyJob(existing:CalendarJob) {
-  const user=actor();
-  const ref=doc(db,'companyJobs',existing.id);
-  await runTransaction(db,async tx=>{
-    const current=await tx.get(ref);
-    if(!current.exists()||current.data().status==='cancelled'||revision(current.data().updatedAt)!==existing.revision)
-      throw new Error('งานนี้มีการเปลี่ยนแปลงแล้ว กรุณาปิดหน้าต่างแล้วเปิดงานใหม่');
-    tx.update(ref,{status:'cancelled',updatedAt:serverTimestamp(),updatedBy:user});
-  });
+  actor();
+  await jobAction({op:'cancel',jobId:existing.id,revision:existing.revision});
 }

@@ -16,6 +16,8 @@ import { useSheetSwipe } from './useSheetSwipe';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from './liveAccount';
 import type { Assignment } from './liveAssignments';
+import {useJobCalendar} from './liveJobCalendar';
+import {jobInstant,jobTime,JOB_DAY_MS,jobsOnDay} from './domain/jobCalendar';
 
 type WorkEvent = {
   id: string;
@@ -99,9 +101,11 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
   }, [live, year]);
   const holidays = holidayData?.year === year ? holidayData.dates : [];
   const monthPrefix = String(year) + '-' + String(month + 1).padStart(2, '0') + '-';
+  const companyJobs=useJobCalendar(live,monthPrefix.slice(0,7),0);
   const schedules: Record<number, WorkEvent[]> = live ? Object.fromEntries(holidays.filter(d => d.startsWith(monthPrefix)).map(d => [Number(d.slice(8)), [{id:d,title:'วันหยุดบริษัท',time:'ตลอดวัน'}]])) : year === 2026 && month === 9 ? Object.fromEntries(Object.entries(sampleSchedules).map(([day,events])=>[day,[...events]])) : {};
   if(sandbox){const iso=toThaiDate(now);if(iso.startsWith(monthPrefix))(schedules[Number(iso.slice(-2))]??=[]).push({id:'sandbox-today',title:'ตรวจสอบหน้างาน (ทดลอง)',time:'08:00 – 17:00',location:'สำนักงานทดสอบ'});}
-  if(live){for(const row of assignments){if(row.status!=='assigned'||!row.date.startsWith(monthPrefix))continue;const day=Number(row.date.slice(8));(schedules[day]??=[]).push({id:row.id,title:row.title,time:'งานประจำวัน',note:row.details});}}
+  if(live&&companyJobs.confirmed&&!companyJobs.error){for(let day=1;day<=new Date(Date.UTC(year,month+1,0)).getUTCDate();day++){const date=monthPrefix+String(day).padStart(2,'0'),from=jobInstant(date);for(const job of jobsOnDay(companyJobs.rows,date)){if(job.status==='cancelled')continue;const own=assignments.some(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned');(schedules[day]??=[]).push({id:job.id+':'+date,title:job.title,time:jobTime(Math.max(from,job.startsAt))+' – '+(job.endsAt>=from+JOB_DAY_MS?'24:00':jobTime(job.endsAt)),location:job.location,note:[own?'งานของคุณ':'กำหนดการบริษัท',job.project,job.details].filter(Boolean).join('\n')});}}}
+  if(live){for(const row of assignments){if(row.status!=='assigned'||!row.date.startsWith(monthPrefix)||(row.jobId&&companyJobs.confirmed&&!companyJobs.error&&companyJobs.rows.some(j=>j.id===row.jobId&&j.status!=='cancelled')))continue;const day=Number(row.date.slice(8));(schedules[day]??=[]).push({id:row.id,title:row.title,time:'งานประจำวัน',note:row.details});}}
   const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const cells: (number | null)[] = [
@@ -173,7 +177,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
         </span>
         <div className="calendar-heading__title">
           <h1 id="calendar-popup-title">ปฏิทินกำหนดการงาน</h1>
-          <p>ดูงานและนัดหมายที่ได้รับมอบหมาย</p>
+          <p>ดูปฏิทินบริษัทและงานที่ได้รับมอบหมาย</p>
         </div>
         <button className="calendar-today" type="button" onClick={(event) => goToToday(event.currentTarget)} aria-label="กลับไปวันที่วันนี้">
           <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
@@ -186,7 +190,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
 
       <div className="calendar-demo-notice" role="status">
         <Info size={17} aria-hidden="true" />
-        <span>{live ? (assignmentError||(!assignmentReady?'กำลังโหลดงาน...':holidayData?.year === year ? holidayData.status : 'กำลังโหลดวันหยุดบริษัท...')) : 'กำหนดการตัวอย่าง · ยังไม่เชื่อมข้อมูลงานจริง'}</span>
+        <span>{live ? (assignmentError||(companyJobs.error?'ปฏิทินบริษัทยังไม่พร้อม · แสดงงานเดิม':!assignmentReady?'กำลังโหลดงาน...':holidayData?.year === year ? holidayData.status : 'กำลังโหลดวันหยุดบริษัท...')) : 'กำหนดการตัวอย่าง · ยังไม่เชื่อมข้อมูลงานจริง'}</span>
       </div>
 
       <section className="calendar-month-card" aria-label="ปฏิทินกำหนดการรายเดือน">

@@ -166,3 +166,68 @@ exports.resetDevTestData=onCall({region,timeoutSeconds:60},async request=>{
   }
   return {attendance:cleared.attendance,leaves:cleared.leaves,states:cleared.states,assignments:cleared.assignments,tests:cleared.tests,attachmentErrors};
 });
+
+/* Engineer job management. Server-side only: no HR document access for engineers. */
+const {Timestamp}=require("firebase-admin/firestore");
+const jt=require("./job-teams");
+exports.manageCompanyJobs=onCall({region,timeoutSeconds:90},async request=>{
+ const uid=request.auth?.uid;
+ if(!uid||request.auth.token.email_verified!==true||request.auth.token.firebase?.sign_in_provider!=="google.com")throw new HttpsError("unauthenticated","กรุณาเข้าสู่ระบบ");
+ const {op,jobId,date,revision:expected,employeeIds,acknowledge,fields}=request.data??{};
+ if(!["team","saveTeam","edit","cancel"].includes(op)||typeof jobId!=="string"||! /^[A-Za-z0-9_-]{1,128}$/.test(jobId))throw new HttpsError("invalid-argument","ข้อมูลคำขอไม่ถูกต้อง");
+ const invalid=e=>new HttpsError("invalid-argument",e.message);
+ if(op==="team"||op==="saveTeam"){try{jt.dayStart(date);}catch(e){throw invalid(e);}}
+ let changes;
+ if(op==="edit"){try{changes=jt.validateFields(fields);}catch(e){throw invalid(e);}}
+ if(op==="saveTeam"&&(!Array.isArray(employeeIds)||employeeIds.length>100||employeeIds.some(x=>typeof x!=="string"||!x||x.length>128||x.includes("/"))||new Set(employeeIds).size!==employeeIds.length))throw new HttpsError("invalid-argument","เลือกช่างไม่ถูกต้อง");
+ return db.runTransaction(async tx=>{
+  const actor=(await tx.get(db.doc("users/"+uid))).data();
+  if(actor?.active!==true||!["engineer","dev"].includes(actor.role)||typeof actor.code!=="string"||! /^[A-Z0-9_-]{1,50}$/.test(actor.code))throw new HttpsError("permission-denied","เฉพาะ Engineer และ Dev");
+  const ref=db.doc("companyJobs/"+jobId),snap=await tx.get(ref),job=snap.data();
+  if(!job||job.status==="cancelled")throw new HttpsError("failed-precondition","ไม่พบงานที่เปิดใช้งาน");
+  const rev=jt.revision(job.updatedAt);
+  if(op!=="team"&&expected!==rev)throw new HttpsError("aborted","กำหนดการหรือทีมถูกแก้ไขแล้ว กรุณาเปิดรายการใหม่");
+  const linked=await tx.get(db.collection("assignments").where("jobId","==",jobId).limit(1501));
+  if(linked.size>1500)throw new HttpsError("resource-exhausted","ประวัติงานมากเกินไป กรุณาติดต่อ Dev");
+  const active=linked.docs.filter(x=>x.data().status==="assigned");
+  if(active.length>jt.MAX_ACTIVE)throw new HttpsError("resource-exhausted","จำนวนการมอบหมายเกินขอบเขต");
+  const meta={updatedAt:FieldValue.serverTimestamp(),updatedBy:uid};
+  if(op==="edit"||op==="cancel"){
+   if(op==="cancel"){
+    for(const a of active)tx.update(a.ref,{status:"cancelled",...meta});
+    tx.update(ref,{status:"cancelled",...meta});return {ok:true};
+   }
+   const moved=changes.startsAt!==job.startsAt.toMillis()||changes.endsAt!==job.endsAt.toMillis();
+   if(moved&&active.length)throw new HttpsError("failed-precondition","งานนี้จัดทีมแล้ว กรุณาเอาทีมออกทุกวันก่อนเปลี่ยนวันหรือเวลา เพื่อไม่ให้งานช่างเปลี่ยนโดยไม่ตรวจสอบ");
+   const next={...changes,startsAt:Timestamp.fromMillis(changes.startsAt),endsAt:Timestamp.fromMillis(changes.endsAt),status:jt.nextStatus(changes.status,active.length)};
+   for(const a of active){const details=jt.assignmentDetails(next,a.data().date);if(a.data().title!==next.title||a.data().details!==details)tx.update(a.ref,{title:next.title,details,...meta});}
+   tx.update(ref,{...next,...meta});return {ok:true};
+  }
+  if(!jt.onDay(job,date))throw new HttpsError("invalid-argument","วันที่อยู่นอกกำหนดการ");
+  const [people,dayRows,leaveRows]=await Promise.all([tx.get(db.collection("users").where("active","==",true)),tx.get(db.collection("assignments").where("date","==",date)),tx.get(db.collection("leaveRequests").where("endDate",">=",date))]);
+  const current=active.filter(a=>a.data().date===date);
+  const previous=jt.dateOf(jt.dayStart(date)-jt.DAY);
+  const currentIds=[...new Set(current.map(a=>a.data().employeeId))];
+  const roster=people.docs.filter(p=>jt.eligible(p.data())).map(p=>({id:p.id,code:p.data().code,name:[p.data().firstName,p.data().lastName].filter(Boolean).join(" "),nickname:p.data().nickname??"",warnings:jt.warnings(p.id,date,jobId,dayRows.docs.map(a=>a.data()),leaveRows.docs.map(a=>a.data()))})).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
+  const valid=new Set(roster.map(p=>p.id));
+  if(op==="team"){
+   // Do not expose HR reasons, leave types, emails, or documents.
+   const unavailable=currentIds.filter(id=>!valid.has(id));
+   const extra=await Promise.all(unavailable.map(id=>tx.get(db.doc("users/"+id))));
+   return {revision:rev,selected:currentIds,previous:[...new Set(active.filter(a=>a.data().date===previous).map(a=>a.data().employeeId))].filter(id=>valid.has(id)),people:[...roster,...extra.map(p=>({id:p.id,code:String(p.data()?.code??""),name:[p.data()?.firstName,p.data()?.lastName].filter(Boolean).join(" ")||"บัญชีเดิม",nickname:"",warnings:["ไม่พร้อมรับงานใหม่"],unavailable:true}))]};
+  }
+  if(employeeIds.some(id=>!valid.has(id)))throw new HttpsError("failed-precondition","มีพนักงานที่ไม่พร้อมรับงาน กรุณาโหลดทีมใหม่");
+  const selected=new Set(employeeIds);
+  if(roster.some(p=>selected.has(p.id)&&p.warnings.length)&&acknowledge!==true)throw new HttpsError("failed-precondition","พบงานซ้อนหรือวันลา กรุณาตรวจสอบและยืนยัน");
+  const count=active.length-current.length+selected.size;
+  if(count>jt.MAX_ACTIVE)throw new HttpsError("resource-exhausted","งานหนึ่งมีการมอบหมายได้สูงสุด 400 คน-วัน");
+  const kept=new Set();
+  for(const a of current){
+   const id=a.data().employeeId;
+   if(!selected.has(id)||kept.has(id))tx.update(a.ref,{status:"cancelled",...meta});else kept.add(id);
+  }
+  for(const id of selected)if(!kept.has(id))tx.set(db.collection("assignments").doc(),{jobId,employeeId:id,date,title:job.title,details:jt.assignmentDetails(job,date),status:"assigned",createdAt:FieldValue.serverTimestamp(),createdBy:uid,...meta});
+  tx.update(ref,{status:jt.nextStatus(job.status,count),...meta});
+  return {ok:true,count:selected.size};
+ });
+});

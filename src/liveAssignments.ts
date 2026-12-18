@@ -3,7 +3,7 @@ import { collection, doc, onSnapshot, query, runTransaction, serverTimestamp, wh
 import { db } from './liveAccount';
 import { parseDate } from './domain/attendanceRules';
 
-export type Assignment={id:string;employeeId:string;date:string;title:string;details:string;status:'assigned'|'cancelled'};
+export type Assignment={id:string;jobId?:string;employeeId:string;date:string;title:string;details:string;status:'assigned'|'cancelled'};
 export function useAssignments(enabled:boolean,uid?:string,date?:string){
   const [rows,setRows]=useState<Assignment[]>([]);
   const [ready,setReady]=useState(false);

@@ -19,7 +19,7 @@ try{
  await assertSucceeds(getDoc(doc(dev,'companyJobs','job1')));
  await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(),'companyJobs')));
  for(const uid of ['emp','admin','inactive','nocode']){
-  await assertFails(getDoc(doc(db(uid),'companyJobs','job1')));
+  if(['emp','admin'].includes(uid))await assertSucceeds(getDoc(doc(db(uid),'companyJobs','job1')));else await assertFails(getDoc(doc(db(uid),'companyJobs','job1')));
   await assertFails(setDoc(doc(db(uid),'companyJobs',uid),{...valid,createdBy:uid,updatedBy:uid}));
   await assertFails(updateDoc(doc(db(uid),'companyJobs','job1'),{title:'bad',updatedAt:serverTimestamp(),updatedBy:uid}));
  }
@@ -35,10 +35,10 @@ try{
  await assertFails(updateDoc(ref,{...update,updatedBy:'dev'}));
  await assertFails(updateDoc(ref,{...update,updatedAt:Timestamp.fromMillis(0)}));
  await assertFails(updateDoc(ref,{...update,status:'assigned'}));
- await assertSucceeds(updateDoc(doc(dev,'companyJobs','job1'),{status:'in_progress',updatedAt:serverTimestamp(),updatedBy:'dev'}));
- await assertSucceeds(updateDoc(ref,{...update,status:'completed'}));
+ await assertFails(updateDoc(doc(dev,'companyJobs','job1'),{status:'in_progress',updatedAt:serverTimestamp(),updatedBy:'dev'}));
+ await assertFails(updateDoc(ref,{...update,status:'completed'}));
  await assertFails(updateDoc(ref,{...update,status:'cancelled',title:'changed'}));
- await assertSucceeds(updateDoc(ref,{...update,status:'cancelled'}));
+ await assertFails(updateDoc(ref,{...update,status:'cancelled'}));
  await assertFails(updateDoc(ref,{...update,status:'unassigned'}));
  await assertFails(deleteDoc(ref));
  await assertFails(getDocs(collection(eng,'leaveRequests')));
