@@ -1,4 +1,10 @@
-import {JOB_DAY_MS,jobInstant,jobTime,jobDate,type CalendarJob} from './jobCalendar.ts';
+import type {CalendarJob} from './jobCalendar';
+// Bangkok dates have a fixed UTC+07:00 offset.
+const JOB_DAY_MS=86400000;
+const localIso=(ms:number)=>new Date(ms+7*3600000).toISOString();
+const jobDate=(ms:number)=>localIso(ms).slice(0,10);
+const jobTime=(ms:number)=>localIso(ms).slice(11,16);
+const jobInstant=(date:string)=>Date.parse(date+'T00:00:00+07:00');
 import type {Assignment} from '../liveAssignments';
 
 export type WorkDetails={title:string;time:string;project:string;location:string;details:string;range:string};
