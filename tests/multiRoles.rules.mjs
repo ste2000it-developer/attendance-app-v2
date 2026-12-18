@@ -1,0 +1,34 @@
+import fs from 'node:fs';
+import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
+import {doc,setDoc,updateDoc,getDoc,getDocs,collection,serverTimestamp,Timestamp} from 'firebase/firestore';
+const env=await initializeTestEnvironment({projectId:'demo-ste-roles',firestore:{rules:fs.readFileSync('firestore.rules','utf8')}});
+const base={active:true,firstName:'Test',lastName:'Role',nickname:'',department:'Field',position:'Tech',startDate:'2026-01-01',workPattern:'field'};
+const users={dev:{role:'dev'},admin:{role:'admin'},worker:{role:'employee'},eng:{role:'engineer'},other:{role:'employee'},disabled:{role:'employee',roles:['employee','engineer','admin'],active:false}};
+const token={email_verified:true,firebase:{sign_in_provider:'google.com'}};
+const db=id=>env.authenticatedContext(id,token).firestore(),ref=(actor,target)=>doc(db(actor),'users',target);
+try{
+ await env.clearFirestore();
+ await env.withSecurityRulesDisabled(async c=>{for(const [id,p] of Object.entries(users))await setDoc(doc(c.firestore(),'users',id),{...base,code:id.toUpperCase(),...p});});
+ const both={role:'employee',roles:['employee','engineer','admin']};
+ await assertFails(updateDoc(ref('worker','worker'),both));
+ await assertFails(updateDoc(ref('eng','eng'),both));
+ await assertFails(updateDoc(ref('admin','worker'),both));
+ await assertFails(updateDoc(ref('dev','worker'),{role:'employee',roles:['employee','dev']}));
+ await assertFails(updateDoc(ref('dev','worker'),{role:'employee',roles:['employee','employee']}));
+ await assertFails(updateDoc(ref('dev','worker'),{role:'employee',roles:['admin']}));
+ await assertFails(updateDoc(ref('dev','dev'),both));
+ await assertSucceeds(updateDoc(ref('admin','worker'),{role:'employee',roles:['employee','engineer']}));
+ await assertFails(getDocs(collection(db('worker'),'users')));
+ const time=Timestamp.fromMillis(Date.parse('2026-12-18T01:00:00Z'));
+ await assertSucceeds(setDoc(doc(db('worker'),'companyJobs','qa'),{title:'QA',project:'',location:'',details:'',startsAt:time,endsAt:Timestamp.fromMillis(time.toMillis()+3600000),status:'unassigned',createdBy:'worker',updatedBy:'worker',createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+ await assertSucceeds(updateDoc(ref('dev','worker'),both));
+ await assertSucceeds(getDocs(collection(db('worker'),'users')));
+ await assertSucceeds(getDoc(ref('worker','worker')));
+ await assertFails(updateDoc(ref('worker','other'),both));
+ await assertFails(updateDoc(ref('admin','worker'),{role:'employee',roles:['employee']}));
+ await assertFails(updateDoc(ref('admin','worker'),{active:false}));
+ await assertFails(getDocs(collection(db('disabled'),'users')));
+ await assertSucceeds(updateDoc(ref('dev','worker'),{role:'employee',roles:['employee']}));
+ await assertFails(getDocs(collection(db('worker'),'users')));
+ console.log('Multi-role authorization checks passed');
+}finally{await env.cleanup();}

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGoogleAuth } from './useGoogleAuth';
 import type { LiveAccount } from './liveAccount';
+import {canSwitchToAdmin,canAccessEngineer} from './domain/adminAccess';
 import { useAttendance, useSites, punch, useForegroundLocation } from './liveAttendance';
 import { useAssignments } from './liveAssignments';
 import { listenEmployeePush } from './employeePush';
@@ -484,8 +485,8 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
             authError={sandbox?null:authError}
             sandbox={sandbox}
             onEnterSandbox={onEnterSandbox}
-            onOpenAdmin={account?.active===true&&account.role==='dev'&&!sandbox?onOpenAdmin:undefined}
-            onOpenEngineer={account?.active===true&&['engineer','dev'].includes(account.role)&&!sandbox?onOpenEngineer:undefined}
+            onOpenAdmin={canSwitchToAdmin(account)&&!sandbox?onOpenAdmin:undefined}
+            onOpenEngineer={canAccessEngineer(account)&&!sandbox?onOpenEngineer:undefined}
             onGpsDiagnostics={account?.role==='dev'&&!sandbox?()=>openInfo('ตรวจสอบ GPS',[
               'Build: '+(import.meta.env.VITE_BUILD_ID||'local').slice(0,12),
               'Mode: '+(window.matchMedia('(display-mode: standalone)').matches?'standalone':'browser'),
@@ -629,5 +630,5 @@ export default function App({account,onOpenAdmin,onOpenEngineer}:{account?:LiveA
   // The real account is never passed into the simulation screen. Remount on
   // entry/exit to discard simulated state and recreate live subscriptions.
   if(test&&allowed)return <AppScreen key="sandbox" sandbox onExitSandbox={()=>setTest(false)}/>;
-  return <AppScreen key="real" account={account} onEnterSandbox={allowed?()=>setTest(true):undefined} onOpenAdmin={allowed?onOpenAdmin:undefined} onOpenEngineer={onOpenEngineer}/>;
+  return <AppScreen key="real" account={account} onEnterSandbox={allowed?()=>setTest(true):undefined} onOpenAdmin={canSwitchToAdmin(account)?onOpenAdmin:undefined} onOpenEngineer={onOpenEngineer}/>;
 }

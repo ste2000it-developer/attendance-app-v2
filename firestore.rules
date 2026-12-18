@@ -15,8 +15,16 @@ service cloud.firestore {
     function account() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
+    // Only canonical employee accounts may hold additional roles.
+    function extraRole(d, role) {
+      return d.role == 'employee' && d.keys().hasAny(['roles']) && d.roles is list
+        && d.roles.hasAll(['employee']) && d.roles.hasOnly(['employee','engineer','admin'])
+        && d.roles.hasAny([role]);
+    }
+    function adminRole(d) { return d.role in ['admin','dev'] || extraRole(d,'admin'); }
+    function engineerRole(d) { return d.role in ['engineer','dev'] || extraRole(d,'engineer'); }
     function isAdmin() {
-      return googleUser() && account().role in ['admin', 'dev'] && account().active == true;
+      return googleUser() && account().active == true && adminRole(account());
     }
     function isDev() {
       return googleUser() && account().role == 'dev' && account().active == true;
@@ -68,6 +76,7 @@ service cloud.firestore {
         && profileValid(request.resource.data);
       allow update: if (
         isAdmin() && resource.data.role in ['employee','engineer','dev']
+        && (isDev() || !adminRole(resource.data))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','code','firstName','lastName','nickname','department','position','startDate','workPattern','scheduleType'])
         && request.resource.data.active is bool
         && (!request.resource.data.keys().hasAny(['scheduleType']) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['scheduleType']))
@@ -86,11 +95,17 @@ service cloud.firestore {
         && !request.resource.data.keys().hasAny(['scheduleType'])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['scheduleType'])
       );
-      // Only Admin/Dev may grant or revoke the non-HR Engineer role. Never change Dev/Admin roles.
+      // Preserve Employee as the base. Dev may grant Admin/Engineer; Admin may
+      // manage Engineer only on non-Admin employees. No UI grant/revoke of Dev.
       allow update: if isAdmin()
         && resource.data.role in ['employee','engineer']
-        && request.resource.data.role in ['employee','engineer']
-        && resource.data.diff(request.resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role == 'employee'
+        && request.resource.data.roles is list
+        && request.resource.data.roles.hasAll(['employee'])
+        && request.resource.data.roles.hasOnly(['employee','engineer','admin'])
+        && request.resource.data.roles.size() == request.resource.data.roles.toSet().size()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','roles'])
+        && (isDev() || (!adminRole(resource.data) && !adminRole(request.resource.data)))
         && validCode(resource.data.code) && profileValid(resource.data);
       allow delete: if false;
     }
@@ -364,7 +379,7 @@ service cloud.firestore {
     }
     function canManageCompanyJobs() {
       return googleUser() && account().active == true
-        && account().role in ['engineer','dev'] && validCode(account().code);
+        && engineerRole(account()) && validCode(account().code);
     }
     function companyJobValid(d) {
       let fields = ['title','project','location','details','startsAt','endsAt','status',

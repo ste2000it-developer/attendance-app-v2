@@ -13,8 +13,12 @@ service firebase.storage {
       return googleUser() && request.auth.uid == uid && account().active == true
         && account().role in ['employee','engineer','dev'];
     }
+    function adminRole(d) {
+      return d.role in ['admin', 'dev'] || (d.role == 'employee' && d.keys().hasAny(['roles']) && d.roles is list
+        && d.roles.hasAll(['employee']) && d.roles.hasOnly(['employee','engineer','admin']) && d.roles.hasAny(['admin']));
+    }
     function admin() {
-      return googleUser() && account().active == true && account().role in ['admin', 'dev'];
+      return googleUser() && account().active == true && adminRole(account());
     }
     function linked(uid, id) {
       let d = firestore.get(/databases/(default)/documents/leaveRequests/$(id)).data;

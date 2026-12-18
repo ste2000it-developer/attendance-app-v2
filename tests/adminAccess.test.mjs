@@ -1,38 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { canAccessAdmin, canSwitchToAdmin, canAccessEngineer } from '../src/domain/adminAccess.ts';
-
-test('only active Admin and Dev can use the admin interface',()=>{
-  for (const role of ['employee','engineer','admin','dev','unknown']) {
-    assert.equal(canAccessAdmin({role,active:true}),role==='admin'||role==='dev');
-    assert.equal(canAccessAdmin({role,active:false}),false);
-    assert.equal(canSwitchToAdmin({role,active:true,code:'QA'}),role==='dev');
-    assert.equal(canSwitchToAdmin({role,active:false,code:'QA'}),false);
-  }
-  assert.equal(canAccessAdmin(null),false);
-  assert.equal(canSwitchToAdmin({role:'dev',active:true}),false);
-});
-
-test('server gates admit Admin and Dev but require verified active accounts',()=>{
-  const firestore=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
-  const storage=readFileSync(new URL('../storage.rules',import.meta.url),'utf8');
-  assert.match(firestore,/function isAdmin\(\)\s*\{\s*return googleUser\(\) && account\(\)\.role in \['admin', 'dev'\] && account\(\)\.active == true;/);
-  assert.match(storage,/function admin\(\)\s*\{\s*return googleUser\(\) && account\(\)\.active == true && account\(\)\.role in \['admin', 'dev'\];/);
-  assert.match(firestore,/request\.auth\.token\.email_verified == true/);
-  assert.match(storage,/request\.auth\.token\.email_verified == true/);
-  assert.match(firestore,/request\.resource\.data\.role == 'employee'/);
-  assert.match(storage,/allow get: if \(employeeOwner\(uid\) \|\| admin\(\)\) && linked\(uid,id\);/);
-});
-
-test('Engineer workspace is separate from HR, requires active account and employee code',()=>{
+import {readFileSync} from 'node:fs';
+import {canAccessAdmin,canSwitchToAdmin,canAccessEngineer,effectiveRoles,canEditEmployeeRoles,employeeRoleSelection} from '../src/domain/adminAccess.ts';
+import backend from '../functions/account-roles.js';
+test('legacy roles and inactive accounts retain existing access',()=>{
  for(const role of ['employee','engineer','admin','dev','unknown']){
-  assert.equal(canAccessEngineer({role,active:true,code:'QA'}),role==='engineer'||role==='dev');
-  assert.equal(canAccessEngineer({role,active:false,code:'QA'}),false);
-  assert.equal(canAccessEngineer({role,active:true}),false);
+  const a={role,active:true,code:'QA'};
+  assert.equal(canAccessAdmin(a),role==='admin'||role==='dev');
+  assert.equal(canSwitchToAdmin(a),role==='dev');
+  assert.equal(canAccessEngineer(a),role==='engineer'||role==='dev');
+  assert.equal(backend.canEngineer(a),canAccessEngineer(a));
+  assert.equal(canAccessAdmin({...a,active:false}),false);
+  assert.equal(canAccessEngineer({...a,active:false}),false);
  }
- assert.equal(canAccessEngineer(null),false);
- const rules=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
- assert.match(rules,/allow update: if isAdmin\(\)\s*&& resource.data.role in \['employee','engineer'\]\s*&& request.resource.data.role in \['employee','engineer'\]/);
- assert.match(rules,/affectedKeys\(\).hasOnly\(\['role'\]\)/);
+ assert.equal(canAccessAdmin(null),false);assert.equal(canAccessEngineer(null),false);
+});
+test('employee can hold independent Engineer and Admin roles',()=>{
+ const a={role:'employee',roles:['employee','engineer','admin'],active:true,code:'QA'};
+ assert.equal(canAccessAdmin(a),true);assert.equal(canSwitchToAdmin(a),true);assert.equal(canAccessEngineer(a),true);assert.equal(backend.canEngineer(a),true);
+ assert.equal(canAccessEngineer({...a,roles:['employee','admin']}),false);
+ assert.equal(canAccessAdmin({...a,roles:['employee','engineer']}),false);
+ assert.equal(canSwitchToAdmin({...a,code:''}),false);
+ assert.equal(canAccessEngineer({...a,code:''}),false);
+ assert.equal(canEditEmployeeRoles(a,false),false);assert.equal(canEditEmployeeRoles(a,true),true);
+ assert.equal(canEditEmployeeRoles({role:'dev'},true),false);
+ assert.deepEqual(effectiveRoles({role:'employee',roles:['dev','employee']}),['employee']);
+ assert.deepEqual(employeeRoleSelection(['admin','employee','engineer']),['employee','engineer','admin']);
+ for(const invalid of [['admin'],['employee','dev'],['employee','employee']])assert.throws(()=>employeeRoleSelection(invalid));
+});
+test('rules protect role writes and verify active authenticated accounts',()=>{
+ const f=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8'),s=readFileSync(new URL('../storage.rules',import.meta.url),'utf8');
+ assert.match(f,/isAdmin\(\)\s*\{\s*return googleUser\(\) && account\(\)\.active == true && adminRole\(account\(\)\)/);
+ assert.match(s,/admin\(\)\s*\{\s*return googleUser\(\) && account\(\)\.active == true && adminRole\(account\(\)\)/);
+ assert.match(f,/affectedKeys\(\).hasOnly\(\['role','roles'\]\)/);
+ assert.match(f,/isDev\(\) \|\| \(!adminRole\(resource.data\) && !adminRole\(request.resource.data\)\)/);
+ assert.match(f,/roles\.hasOnly\(\['employee','engineer','admin'\]\)/);
+ assert.match(f,/request\.auth\.token\.email_verified == true/);assert.match(s,/request\.auth\.token\.email_verified == true/);
+ assert.match(f,/request\.resource\.data\.role == 'employee'/);
+ assert.match(s,/allow get: if \(employeeOwner\(uid\) \|\| admin\(\)\) && linked\(uid,id\);/);
 });

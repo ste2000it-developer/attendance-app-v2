@@ -28,12 +28,14 @@ import './hr-leave-native.css';
 import './hr-desktop-blue.css';
 import AdminEmployeeAvatar from './AdminEmployeeAvatar';
 import './hr-employees-compact.css';
+import EmployeeRoleEditor from './EmployeeRoleEditor';
+import {effectiveRoles,ROLE_LABEL,canEditEmployeeRoles,type EmployeeRole} from './domain/adminAccess';
 import { getBangkokPeriod } from './theme';
 import { useAdminTouchLayout } from './useAdminTouchLayout';
 
 type Tab = 'overview' | 'employees' | 'schedules' | 'holidays' | 'leave' | 'reports' | 'sites';
-export type DemoEmployee = Employee & { googleEmail: string; role?: 'employee'|'engineer'|'dev'|'admin' };
-export type LiveHR = { employees: DemoEmployee[]; loaded:boolean; error:string; email:string; busy:boolean; signOut:()=>void; onBackToEmployee?:()=>void; canManageSites:boolean; save:(employee:DemoEmployee)=>Promise<void>; setActive:(id:string,active:boolean)=>Promise<void>; setRole?:(id:string,role:'employee'|'engineer')=>Promise<void> };
+export type DemoEmployee = Employee & { googleEmail: string; role?: 'employee'|'engineer'|'dev'|'admin'; roles?:EmployeeRole[] };
+export type LiveHR = { employees: DemoEmployee[]; loaded:boolean; error:string; email:string; busy:boolean; signOut:()=>void; onBackToEmployee?:()=>void; canManageSites:boolean; save:(employee:DemoEmployee)=>Promise<void>; setActive:(id:string,active:boolean)=>Promise<void>; setRoles?:(id:string,roles:EmployeeRole[],expected:string[])=>Promise<void> };
 type DemoLeave = LeaveRequest & { id: string; reviewedAt?: string; attachmentName?:string };
 // Opt-in preview data only: never passed to the authenticated admin workspace.
 const previewEmployees: DemoEmployee[] = [
@@ -510,12 +512,15 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               <div><span>วันเริ่มงาน</span><strong>{prettyDate(focusedEmployee.startDate)}</strong></div>
               <div><span>ลักษณะงาน</span><strong>{focusedEmployee.workPattern === 'office' ? 'สำนักงาน · จันทร์–ศุกร์' : 'ภาคสนาม · จันทร์–เสาร์'}</strong></div>
               <div><span>เวลาทำงาน</span><strong>08:00–17:00 น.</strong></div>
-              {live&&<div><span>สิทธิ์ระบบ</span><strong>{focusedEmployee.role==='engineer'?'Engineer':focusedEmployee.role==='dev'?'Dev':'Employee'}</strong></div>}
+              {(live||samplePreview)&&<div><span>สิทธิ์ระบบ</span><strong>{effectiveRoles({...focusedEmployee,role:focusedEmployee.role??'employee'}).map(r=>ROLE_LABEL[r]).join(' · ')}</strong></div>}
             </div>
             <div className="hr-employee-account"><ShieldCheck size={20} aria-hidden="true"/><div><strong>บัญชี Google</strong><span>{focusedEmployee.googleEmail}</span><small>{live?(focusedEmployee.active?'บัญชีเปิดใช้งาน':'ระงับสิทธิ์แล้ว'):(focusedEmployee.active ? 'กำหนดบัญชีแล้ว · ยังไม่เปิดสิทธิ์จริง' : 'ระงับสิทธิ์ในโหมดทดลอง')}</small></div></div>
+            {(live?.setRoles||samplePreview)&&canEditEmployeeRoles({...focusedEmployee,role:focusedEmployee.role??'employee'},live?live.canManageSites:previewParams?.get('hr-role')!=='admin')&&<EmployeeRoleEditor key={focusedEmployee.id+':'+effectiveRoles({...focusedEmployee,role:focusedEmployee.role??'employee'}).join(',')} account={{...focusedEmployee,role:focusedEmployee.role??'employee'}} allowAdmin={live?live.canManageSites:previewParams?.get('hr-role')!=='admin'} disabled={employeeBusy||!focusedEmployee.code} preview={!live} onSave={async(roles,expected)=>{
+                setEmployeeBusy(true);try{if(live?.setRoles)await live.setRoles(focusedEmployee.id,roles,expected);else if(!live)setEmployees(old=>old.map(p=>p.id===focusedEmployee.id?{...p,role:'employee',roles}:p));setNotice(live?'บันทึกสิทธิ์เรียบร้อย':'บันทึกสิทธิ์ทดลองแล้ว · ไม่ได้แก้ข้อมูลจริง');}finally{setEmployeeBusy(false);}
+              }}/>}
             <div className="hr-inline-actions">
               <button type="button" className="hr-secondary" onClick={() => openEmployeeForm(focusedEmployee.id)}>แก้ไขข้อมูล</button>
-              {live?.setRole&&['employee','engineer'].includes(focusedEmployee.role??'')&&<button type="button" className="hr-secondary" disabled={employeeBusy||!focusedEmployee.code} onClick={async()=>{const next=focusedEmployee.role==='engineer'?'employee':'engineer';if(!window.confirm('ยืนยันเปลี่ยนสิทธิ์ '+focusedEmployee.firstName+' เป็น '+(next==='engineer'?'Engineer':'Employee')+'?'))return;setEmployeeBusy(true);try{await live.setRole?.(focusedEmployee.id,next);setNotice('เปลี่ยนสิทธิ์เรียบร้อย');}catch(e){setNotice(e instanceof Error?e.message:'เปลี่ยนสิทธิ์ไม่สำเร็จ');}finally{setEmployeeBusy(false);}}}>{focusedEmployee.role==='engineer'?'คืนสิทธิ์ Employee':'กำหนดเป็น Engineer'}</button>}
+
               <button type="button" className="hr-primary" disabled={!focusedEmployee.active} onClick={() => {
                 navigate('schedules'); setSelectedEmployee(focusedEmployee.id);
               }}><CalendarDays size={18} /> จัดตารางงาน</button>

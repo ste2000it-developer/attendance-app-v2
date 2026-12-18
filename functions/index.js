@@ -182,7 +182,7 @@ exports.manageCompanyJobs=onCall({region,timeoutSeconds:90},async request=>{
  if(op==="saveTeam"&&(!Array.isArray(employeeIds)||employeeIds.length>100||employeeIds.some(x=>typeof x!=="string"||!x||x.length>128||x.includes("/"))||new Set(employeeIds).size!==employeeIds.length))throw new HttpsError("invalid-argument","เลือกช่างไม่ถูกต้อง");
  return db.runTransaction(async tx=>{
   const actor=(await tx.get(db.doc("users/"+uid))).data();
-  if(actor?.active!==true||!["engineer","dev"].includes(actor.role)||typeof actor.code!=="string"||! /^[A-Z0-9_-]{1,50}$/.test(actor.code))throw new HttpsError("permission-denied","เฉพาะ Engineer และ Dev");
+  if(actor?.active!==true||!require('./account-roles').canEngineer(actor)||typeof actor.code!=="string"||! /^[A-Z0-9_-]{1,50}$/.test(actor.code))throw new HttpsError("permission-denied","เฉพาะ Engineer และ Dev");
   const ref=db.doc("companyJobs/"+jobId),snap=await tx.get(ref),job=snap.data();
   if(!job||job.status==="cancelled")throw new HttpsError("failed-precondition","ไม่พบงานที่เปิดใช้งาน");
   const rev=jt.revision(job.updatedAt);
