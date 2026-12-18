@@ -29,7 +29,7 @@ import './hr-desktop-blue.css';
 import AdminEmployeeAvatar from './AdminEmployeeAvatar';
 import './hr-employees-compact.css';
 import EmployeeRoleEditor from './EmployeeRoleEditor';
-import {effectiveRoles,ROLE_LABEL,canEditEmployeeRoles,type EmployeeRole} from './domain/adminAccess';
+import {effectiveRoles,ROLE_LABEL,type EmployeeRole} from './domain/adminAccess';
 import { getBangkokPeriod } from './theme';
 import { useAdminTouchLayout } from './useAdminTouchLayout';
 
@@ -97,7 +97,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   const samplePreview = previewParams?.get('hr-sample') === '1';
   const overrideTheme = previewParams?.get('hr-theme');
   const touchLayout = useAdminTouchLayout();
-  const [tab, setTab] = useState<Tab>(() => previewParams?.get('hr-page') === 'leave' ? 'leave' : previewParams?.get('hr-page') === 'sites' ? 'sites' : 'overview');
+  const [tab, setTab] = useState<Tab>(() => previewParams?.get('hr-page') === 'leave' ? 'leave' : previewParams?.get('hr-page') === 'sites' ? 'sites' : previewParams?.get('hr-page') === 'employees' ? 'employees' : 'overview');
   const [night, setNight] = useState(() => getBangkokPeriod(new Date()) === 'night');
   useEffect(() => {
     if (tab !== 'leave' || !touchLayout) return;
@@ -166,7 +166,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
     setShowPunchForm(false);
     window.scrollTo({ top: 0 });
   };
-  const [demoEmployees, setEmployees] = useState<DemoEmployee[]>(() => samplePreview ? previewEmployees : []);
+  const [demoEmployees, setEmployees] = useState<DemoEmployee[]>(() => samplePreview ? (previewParams?.get('hr-role-sample')==='1'?[...previewEmployees,{...previewEmployees[0],id:'preview-dev',code:'DEMO03',firstName:'Dev',lastName:'ตัวอย่าง',role:'dev',googleEmail:'demo03@example.invalid'},{...previewEmployees[1],id:'preview-admin',code:'DEMO04',firstName:'Admin',lastName:'ตัวอย่าง',role:'employee',roles:['employee','admin'],googleEmail:'demo04@example.invalid'}]:previewEmployees) : []);
   const employeeSource=live?.employees??demoEmployees;
   const employees=useMemo(()=>sortEmployeesByCode(employeeSource),[employeeSource]);
   const [employeeBusy,setEmployeeBusy]=useState(false);
@@ -515,7 +515,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               {(live||samplePreview)&&<div><span>สิทธิ์ระบบ</span><strong>{effectiveRoles({...focusedEmployee,role:focusedEmployee.role??'employee'}).map(r=>ROLE_LABEL[r]).join(' · ')}</strong></div>}
             </div>
             <div className="hr-employee-account"><ShieldCheck size={20} aria-hidden="true"/><div><strong>บัญชี Google</strong><span>{focusedEmployee.googleEmail}</span><small>{live?(focusedEmployee.active?'บัญชีเปิดใช้งาน':'ระงับสิทธิ์แล้ว'):(focusedEmployee.active ? 'กำหนดบัญชีแล้ว · ยังไม่เปิดสิทธิ์จริง' : 'ระงับสิทธิ์ในโหมดทดลอง')}</small></div></div>
-            {(live?.setRoles||samplePreview)&&canEditEmployeeRoles({...focusedEmployee,role:focusedEmployee.role??'employee'},live?live.canManageSites:previewParams?.get('hr-role')!=='admin')&&<EmployeeRoleEditor key={focusedEmployee.id+':'+effectiveRoles({...focusedEmployee,role:focusedEmployee.role??'employee'}).join(',')} account={{...focusedEmployee,role:focusedEmployee.role??'employee'}} allowAdmin={live?live.canManageSites:previewParams?.get('hr-role')!=='admin'} disabled={employeeBusy||!focusedEmployee.code} preview={!live} onSave={async(roles,expected)=>{
+            {(live||samplePreview)&&<EmployeeRoleEditor key={focusedEmployee.id+':'+effectiveRoles({...focusedEmployee,role:focusedEmployee.role??'employee'}).join(',')} account={{...focusedEmployee,role:focusedEmployee.role??'employee'}} allowAdmin={live?live.canManageSites:previewParams?.get('hr-role')!=='admin'} disabled={employeeBusy||!!live&&!live.setRoles} preview={!live} onSave={async(roles,expected)=>{
                 setEmployeeBusy(true);try{if(live?.setRoles)await live.setRoles(focusedEmployee.id,roles,expected);else if(!live)setEmployees(old=>old.map(p=>p.id===focusedEmployee.id?{...p,role:'employee',roles}:p));setNotice(live?'บันทึกสิทธิ์เรียบร้อย':'บันทึกสิทธิ์ทดลองแล้ว · ไม่ได้แก้ข้อมูลจริง');}finally{setEmployeeBusy(false);}
               }}/>}
             <div className="hr-inline-actions">

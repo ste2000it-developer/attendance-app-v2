@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {canAccessAdmin,canSwitchToAdmin,canAccessEngineer,effectiveRoles,canEditEmployeeRoles,employeeRoleSelection} from '../src/domain/adminAccess.ts';
+import {canAccessAdmin,canSwitchToAdmin,canAccessEngineer,effectiveRoles,canEditEmployeeRoles,employeeRoleSelection,roleEditBlockReason} from '../src/domain/adminAccess.ts';
 import backend from '../functions/account-roles.js';
 test('legacy roles and inactive accounts retain existing access',()=>{
  for(const role of ['employee','engineer','admin','dev','unknown']){
@@ -38,4 +38,12 @@ test('rules protect role writes and verify active authenticated accounts',()=>{
  assert.match(f,/request\.auth\.token\.email_verified == true/);assert.match(s,/request\.auth\.token\.email_verified == true/);
  assert.match(f,/request\.resource\.data\.role == 'employee'/);
  assert.match(s,/allow get: if \(employeeOwner\(uid\) \|\| admin\(\)\) && linked\(uid,id\);/);
+});
+
+test('protected accounts explain why their visible role controls are read only',()=>{
+ assert.equal(roleEditBlockReason({role:'employee',code:'QA'},false),'');
+ assert.equal(roleEditBlockReason({role:'employee',roles:['employee','admin'],code:'QA'},true),'');
+ assert.match(roleEditBlockReason({role:'employee',roles:['employee','admin'],code:'QA'},false),/เฉพาะ Dev/);
+ assert.match(roleEditBlockReason({role:'dev',code:'QA'},true),/สิทธิ์ครบทุกระบบ/);
+ assert.match(roleEditBlockReason({role:'employee'},true),/รหัสพนักงาน/);
 });

@@ -27,3 +27,12 @@ export function employeeRoleSelection(roles:readonly string[]):EmployeeRole[]{
 export function canEditEmployeeRoles(target:AccountRoles,actorIsDev:boolean){
  return (target.role==='employee'||target.role==='engineer')&&(actorIsDev||!hasRole(target,'admin'));
 }
+
+/** Every employee detail displays the same role panel, even when protected. */
+export function roleEditBlockReason(target:AccountRoles&{code?:string},actorIsDev:boolean):string{
+ if(target.role==='dev')return 'บัญชี Dev มีสิทธิ์ครบทุกระบบอยู่แล้ว · ไม่สามารถเปลี่ยนสิทธิ์ Dev จากหน้านี้';
+ if(target.role==='admin')return 'บัญชี Admin แบบเดิม · ไม่สามารถเปลี่ยนสิทธิ์จากหน้านี้';
+ if(!canEditEmployeeRoles(target,actorIsDev))return 'บัญชีนี้มีสิทธิ์ Admin · เฉพาะ Dev เท่านั้นที่จัดการสิทธิ์ได้';
+ if(!target.code)return 'กรุณากำหนดรหัสพนักงานก่อนจัดการสิทธิ์';
+ return '';
+}

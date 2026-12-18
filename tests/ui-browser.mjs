@@ -22,6 +22,32 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   // Fixtures must never read or write Firebase.
   await context.route('**/*',route=>{const url=new URL(route.request().url());return url.hostname==='127.0.0.1'?route.continue():route.abort();});
   const page=await context.newPage();
+  // Multi-role list layout and protected accounts, without Firebase.
+  await page.goto(base+'?hr-preview=1&hr-sample=1&hr-role-sample=1&hr-page=employees');
+  const rolePanel=page.getByRole('region',{name:'จัดการสิทธิ์'});
+  const roleRow=page.locator('.hr-employee-directory-row');
+  await roleRow.filter({hasText:'DEMO01'}).click();
+  await rolePanel.waitFor();
+  for(const role of ['employee','engineer','admin']){
+   const row=rolePanel.locator('[data-role='+role+']');
+   const geometry=await row.evaluate(el=>{const i=el.querySelector('input').getBoundingClientRect(),t=el.querySelector('.hr-role-option__text').getBoundingClientRect();return {left:i.right<=t.left,aligned:Math.abs(i.y+i.height/2-t.y-t.height/2)<3,display:getComputedStyle(el).display};});
+   assert.equal(geometry.display,'grid');assert(geometry.left&&geometry.aligned,'Role checkbox must align left of text');
+  }
+  await rolePanel.getByRole('checkbox',{name:'Engineer',exact:true}).check();
+  await rolePanel.getByRole('checkbox',{name:'Admin',exact:true}).check();
+  await rolePanel.getByRole('button',{name:'บันทึกสิทธิ์'}).click();
+  await page.getByText('บันทึกสิทธิ์ทดลองแล้ว · ไม่ได้แก้ข้อมูลจริง',{exact:true}).waitFor();
+  assert(await rolePanel.getByRole('checkbox',{name:'Admin',exact:true}).isChecked());
+  await page.getByRole('button',{name:'กลับรายชื่อ',exact:true}).click();
+  await roleRow.filter({hasText:'DEMO03'}).click();
+  await rolePanel.getByText(/บัญชี Dev มีสิทธิ์ครบทุกระบบ/).waitFor();
+  assert.equal(await rolePanel.getByRole('checkbox').count(),4);
+  assert(await rolePanel.getByRole('checkbox',{name:'Dev',exact:true}).isDisabled());
+  await page.goto(base+'?hr-preview=1&hr-sample=1&hr-role-sample=1&hr-page=employees&hr-role=admin');
+  await roleRow.filter({hasText:'DEMO04'}).click();
+  await rolePanel.getByText(/เฉพาะ Dev เท่านั้นที่จัดการสิทธิ์ได้/).waitFor();
+  assert(await rolePanel.getByRole('checkbox',{name:'Engineer',exact:true}).isDisabled());
+  console.log('PASS role rows and protected accounts '+engine+' '+viewport.width+'x'+viewport.height);
   // Read-only avatar sync: same revision does not download again; replacing and deleting
   // the employee's image updates the existing admin component without navigation.
   await page.goto(base+'tests/ui-harness.html?avatar-sync=1');
