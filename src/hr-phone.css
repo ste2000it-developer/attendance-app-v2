@@ -65,3 +65,13 @@
   .hr-page[data-hr-view=overview] .daily-row-end {grid-column:2;display:flex;flex-wrap:wrap;gap:5px;align-items:center;max-width:none}
   .hr-page[data-hr-view=overview] .daily-chevron {grid-column:3;grid-row:1/3}
 }
+
+/* Focus the complete rounded search control, including the search icon. */
+.hr-page[data-hr-view] :is(.daily-search,.company-search,.hr-leave-search) input[type=search]:focus {
+  outline:none;
+  box-shadow:none !important;
+}
+.hr-page[data-hr-view] label:is(.daily-search,.company-search,.hr-leave-search):focus-within {
+  outline:none;
+  box-shadow:inset 0 0 0 2px var(--la-blue,#527acd);
+}

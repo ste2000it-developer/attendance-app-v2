@@ -194,7 +194,7 @@ export default function AdminLeavePanel({ leaves, employees, photosEnabled=false
       </button>)}
     </div>
     <div className="hr-leave-toolbar">
-      <label className="hr-leave-search"><Search size={20} aria-hidden="true" /><input type="search" aria-label="ค้นหาพนักงานหรือประเภทการลา" placeholder="ค้นหาชื่อ รหัสพนักงาน หรือประเภทการลา" value={query} onChange={e => { setQuery(e.target.value); setExpanded(null); }} /></label>
+      <label className="hr-leave-search"><Search size={20} aria-hidden="true" /><input type="search" name="q" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing)e.currentTarget.blur();}} aria-label="ค้นหาพนักงานหรือประเภทการลา" placeholder="ค้นหาชื่อ รหัสพนักงาน หรือประเภทการลา" value={query} onChange={e => { setQuery(e.target.value); setExpanded(null); }} /></label>
       <span className="hr-leave-result" aria-live="polite">{ready && !error ? filtered.length + ' รายการ' : ''}</span>
     </div>
     {notice && <div className="hr-leave-notice" role="status"><span>{notice}</span><button type="button" aria-label="ปิดข้อความ" onClick={() => setNotice('')}><X size={18} /></button></div>}
