@@ -214,7 +214,8 @@
   font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums;
 }
 .history-timecard__date small { font-size: 11px; color: var(--history-card-muted); }
-.history-timecard__stamp {
+.history-timecard__stamp,
+.history-timecard__row--holiday .history-timecard__special {
   font-family: 'Oxanium', 'Noto Sans Thai', monospace;
   font-weight: 750; letter-spacing: -.2px; font-size: 15px;
   font-variant-numeric: tabular-nums; color: var(--history-accent);
@@ -362,7 +363,8 @@
   .history-page { padding-left: 11px; padding-right: 11px; }
   .history-heading__icon { display: none; }
   .history-timecard { padding-right: 9px; padding-left: 20px; }
-  .history-timecard__stamp { font-size: 13px; }
+  .history-timecard__stamp,
+.history-timecard__row--holiday .history-timecard__special { font-size: 13px; }
   .history-timecard__date { gap: 4px; }
   .history-timecard__date strong { font-size: 13px; }
   .history-timecard__summary strong { font-size: 16px; }
@@ -427,4 +429,4 @@
 
 .history-timecard__special{overflow-wrap:anywhere;white-space:normal;line-height:1.4}
 
-.history-timecard__row--holiday .history-timecard__special { color: inherit; font-weight: 600; }
+.history-timecard__row--holiday .history-timecard__special { color: inherit; }
