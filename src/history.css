@@ -290,10 +290,10 @@
 }
 .history-popup__status {
   display: flex; align-items: center; gap: 8px; margin-bottom: 16px;
-  font-size: 14px; font-weight: 750;
+  font-size: 14px; font-weight: 750; overflow-wrap: anywhere;
 }
 .history-popup__status-dot {
-  background: #a4b2b6; width: 10px; height: 10px; border-radius: 50%;
+  flex: none; background: #a4b2b6; width: 10px; height: 10px; border-radius: 50%;
 }
 .history-popup__status--work .history-popup__status-dot { background: #168973; }
 .history-popup__status--leave .history-popup__status-dot { background: var(--history-leave-fill); }

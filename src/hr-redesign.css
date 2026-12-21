@@ -305,13 +305,15 @@ body.hr-admin-active, body.hr-admin-active #root { background: #f7faf8 !importan
 .hr-coordinate-details[open] summary svg:last-child { transform: rotate(180deg); }
 .hr-coordinate-details .hr-form-grid { margin: 10px 0; }
 .hr-coordinate-details .hr-secondary { min-height: 42px; }
-.hr-holiday-list { display: grid; gap: 8px; }
+.hr-holiday-list { display: flex; flex-direction: column; gap: 8px; }
 .hr-holiday-list > div {
   min-height: 60px; display: flex; align-items: center; justify-content: space-between;
   gap: 10px; padding: 10px 13px; border: 1px solid #e3ece7; border-radius: 11px; background: #fafcfb;
 }
 .hr-holiday-list > div > span { display: inline-flex; align-items: center; gap: 9px; color: #305563; font-weight: 800; }
 .hr-holiday-list > div > span > svg { color: #0d8978; }
+.hr-holiday-list > div > strong { min-width: 0; overflow-wrap: anywhere; }
+.hr-holiday-list > div > button { flex: none; }
 .hr-filter-tabs { display: flex; align-items: center; gap: 6px; margin: 1px 0 18px; }
 .hr-filter-tabs button {
   min-height: 43px; display: inline-flex; align-items: center; gap: 9px;
