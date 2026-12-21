@@ -1,3 +1,4 @@
+import SelectAllAssignees from './SelectAllAssignees';
 import {useEffect,useId,useMemo,useRef,useState,type FormEvent} from 'react';
 import {createPortal} from 'react-dom';
 import {CalendarDays,ChevronDown,Search,Users,CheckCircle2} from 'lucide-react';
@@ -74,6 +75,7 @@ export default function CalendarJobComposer({date,onClose,onSaved,preview=false,
     <section className="cal-create-team" aria-label="ผู้รับผิดชอบ"><div className="cal-create-team-heading"><Users size={21}/><div><h3>ผู้รับผิดชอบ</h3><small>เลือกได้หลายคน · เลือกแล้ว {ids.length} คน</small></div></div>
      {dates.length>1&&<p className="cal-create-hint">ผู้ที่เลือกจะได้รับมอบหมายทุกวันที่งานครอบคลุม ({dates.length} วัน) สามารถแก้ผู้รับผิดชอบแยกรายวันได้ในปฏิทิน</p>}
      <div className="cal-create-search"><Search size={17}/><input aria-label="ค้นหาผู้รับผิดชอบ" placeholder="ชื่อ ชื่อเล่น หรือรหัส" value={search} disabled={busy||!loaded} onChange={e=>setSearch(e.target.value)}/></div>
+     {loaded&&<SelectAllAssignees people={filtered} ids={ids} disabled={busy} searching={!!search.trim()} onChange={next=>{setIds(next);setAck(false);setError("");}}/>}
      {loaded?<div className="cal-create-roster">{filtered.length?filtered.map(p=><label className="cal-create-person" key={p.id}><input type="checkbox" checked={ids.includes(p.id)} disabled={busy} onChange={()=>toggle(p.id)}/><span><strong>{p.name||p.code}{p.nickname?' ('+p.nickname+')':''}</strong><small>{p.code} · {p.workPattern==='field'?'ภาคสนาม':'สำนักงาน'}</small>{p.warnings.length>0&&<small className="cal-create-warning">{p.warnings.join(' · ')}{p.conflictDays>1?' ('+p.conflictDays+' วัน)':''}</small>}</span></label>):<p className="cal-create-hint">ไม่พบพนักงาน</p>}</div>:<p className="cal-create-hint" role="status">{roster?.key===key&&roster.error?roster.error:dates.length?'กำลังโหลดรายชื่อ...':'เลือกช่วงวันเวลาก่อน'}</p>}
      {roster?.key===key&&roster.error&&<button type="button" disabled={busy} className="cal-create-secondary" onClick={()=>{setRetry(n=>n+1);setAck(false);}}>ลองโหลดใหม่</button>}
      {ids.length>0&&loaded&&selected.length!==ids.length&&<button type="button" disabled={busy} className="cal-create-secondary" onClick={()=>{setIds(selected.map(p=>p.id));setAck(false);}}>เอาบัญชีที่ไม่พร้อมรับงานออก</button>}

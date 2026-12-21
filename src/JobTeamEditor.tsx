@@ -1,3 +1,4 @@
+import SelectAllAssignees from './SelectAllAssignees';
 import {useEffect,useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Users,ChevronDown,Copy,Search} from 'lucide-react';
@@ -32,6 +33,7 @@ export default function JobTeamEditor({job,date,onClose,onSaved,provider=source}
   <div className="eng-form-scroll"><div className="eng-team-summary"><Users size={21}/><div><strong>{job.title}</strong><small>{date.split('-').reverse().join('/')} · เลือก {ids.length} คน</small></div></div>
   {data?<><div className="eng-team-search"><Search size={18}/><input aria-label="ค้นหาผู้รับผิดชอบ" placeholder="ชื่อ ชื่อเล่น หรือรหัส" value={search} onChange={e=>setSearch(e.target.value)}/></div>
    <button type="button" disabled={busy||!data.previous.length} onClick={()=>change([...data.previous])}><Copy size={16}/> ใช้ทีมจากวันก่อนหน้า ({data.previous.length} คน)</button>
+   <SelectAllAssignees people={filtered} ids={ids} disabled={busy} searching={!!search.trim()} onChange={change}/>
    <div className="eng-team-list">{filtered.length?filtered.map(p=><label key={p.id} className="eng-team-person"><input type="checkbox" disabled={busy||(!!p.unavailable&&!ids.includes(p.id))} checked={ids.includes(p.id)} onChange={e=>change(e.target.checked?[...ids,p.id]:ids.filter(id=>id!==p.id))}/><span><strong>{p.name}{p.nickname?' ('+p.nickname+')':''}</strong><small>{p.code}</small>{p.warnings.length>0?<small className="eng-team-warning">{p.warnings.join(' · ')}</small>:<small className="eng-team-free">ไม่มีงานอื่นหรือวันลาที่พบ</small>}</span></label>):<p>ไม่พบพนักงาน</p>}</div>
    {invalid&&<p className="eng-error">กรุณาเอาบัญชีที่ไม่พร้อมออก และเลือกไม่เกิน 100 คนต่อวัน</p>}
    {conflict&&<label className="eng-team-ack"><input type="checkbox" checked={ack} disabled={busy} onChange={e=>setAck(e.target.checked)}/> ตรวจสอบงานซ้อนและวันลาแล้ว ยืนยันมอบหมาย</label>}
