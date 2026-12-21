@@ -5,3 +5,7 @@
 .calendar-compose .job-color-options button[aria-pressed=true],.eng-dialog .job-color-options button[aria-pressed=true]{border-color:#1547b4;box-shadow:inset 0 0 0 1px #1547b4;background:#edf3ff}
 .job-color-swatch{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:white}
 .job-color-note{display:block;color:#68798b;margin-top:7px;font-size:12px}
+
+label.job-holiday-check{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;grid-column:1/-1;min-height:46px;cursor:pointer}
+label.job-holiday-check input[type=checkbox]{width:20px;height:20px;min-height:0;flex:none;margin:0;padding:0;appearance:auto;accent-color:#234fc0}
+label.job-holiday-check small{display:block;font-weight:400;white-space:normal;line-height:1.5}

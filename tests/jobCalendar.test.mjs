@@ -40,3 +40,23 @@ test('calendar assignment dates exclude an exact midnight end',()=>{const start=
 test('holiday color is reserved and legacy jobs have a safe default',()=>{const draft={...blankJob('2026-12-18'),title:'QA'};assert.equal(validateJob({...draft,color:'purple'}).color,'purple');assert.equal(jobDraft({...validateJob(draft),color:undefined}).color,'blue');assert.throws(()=>validateJob({...draft,color:'red'}));assert.equal(calendarEventColor(true,'purple'),HOLIDAY_COLOR);assert.equal(calendarEventColor(false,'red'),JOB_COLORS.blue.hex);for(const c of Object.keys(JOB_COLORS))assert.notEqual(calendarEventColor(false,c),HOLIDAY_COLOR);assert.equal(holidayTitle('2026-12-31',{'2026-12-31':'วันสิ้นปี'}),'วันสิ้นปี');assert.equal(holidayTitle('2026-12-31',{}, {'2026-12-31':'วันสิ้นปี'}),'วันสิ้นปี');assert.match(holidayTitle('2027-01-02',{}),/ยังไม่ได้ระบุชื่อ/);});
 
 test('yellow is removed from selection and legacy amber displays as orange',()=>{assert.equal(Object.keys(JOB_COLORS).length,5);assert.equal(Object.hasOwn(JOB_COLORS,'amber'),false);assert.equal(calendarEventColor(false,'amber'),JOB_COLORS.orange.hex);assert.equal(jobDraft({...validateJob({...blankJob('2026-12-18'),title:'QA'}),color:'amber'}).color,'orange');});
+
+import {eventHolidays} from '../src/domain/jobCalendar.ts';
+import {reportMonth} from '../src/domain/attendanceRules.ts';
+import jt from '../functions/job-teams.js';
+test('company outing applies to all patterns, excludes midnight end and follows edits',()=>{
+ const date='2026-12-21';
+ const job=jt.validateFields(validateJob({...blankJob(date),title:'Outing',holiday:true,endDate:'2026-12-23',endTime:'00:00'}));
+ assert.equal(jobDraft(job).holiday,true);
+ assert.throws(()=>jt.validateFields({...job,holiday:'false'}));
+ const dates=new Set(eventHolidays([job]).keys());
+ assert.deepEqual([...dates],[date,'2026-12-22']);
+ for(const workPattern of ['field','office']){
+  const rows=reportMonth({active:true,workPattern,startDate:'2026-01-01'},2026,12,[],[],dates,new Set([2026]),'2026-12-24');
+  assert.equal(rows.find(r=>r.date===date).absent,0);
+  assert.equal(rows.find(r=>r.date===date).status,'วันหยุด');
+  assert.equal(rows.find(r=>r.date==='2026-12-23').absent,1);
+ }
+ assert.equal(eventHolidays([{...job,status:'cancelled'},{...job,holiday:false}]).size,0);
+ assert.deepEqual([...eventHolidays([job,{...job,title:'Trip'}]).get(date)],['Outing','Trip']);
+});

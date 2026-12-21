@@ -31,11 +31,11 @@ export type JobDraft = {
   title: string; project: string; location: string; details: string;
   startDate: string; startTime: string; endDate: string; endTime: string;
   status: JobStatus;
-  color?: JobColor;
+  holiday?: boolean; color?: JobColor;
 };
 export type JobFields = {
   title: string; project: string; location: string; details: string;
-  startsAt: number; endsAt: number; status: JobStatus; color?:JobColor;
+  startsAt: number; endsAt: number; status: JobStatus; holiday?:boolean; color?:JobColor;
 };
 export type CalendarJob = JobFields & { id: string; revision: string };
 export function jobDate(instant: number): string {
@@ -79,7 +79,7 @@ export function blankJob(date: string): JobDraft {
 }
 export function jobDraft(job: JobFields): JobDraft {
   return { title: job.title, project: job.project, location: job.location, details: job.details,
-    startDate: jobDate(job.startsAt), startTime: jobTime(job.startsAt), endDate: jobDate(job.endsAt), endTime: jobTime(job.endsAt), status: job.status, color:normalizeJobColor(job.color) };
+    startDate: jobDate(job.startsAt), startTime: jobTime(job.startsAt), endDate: jobDate(job.endsAt), endTime: jobTime(job.endsAt), status: job.status, holiday:job.holiday===true, color:normalizeJobColor(job.color) };
 }
 export function validateJob(draft: JobDraft): JobFields {
   const {title, project, location, details} = Object.fromEntries(
@@ -93,7 +93,7 @@ export function validateJob(draft: JobDraft): JobFields {
   if (endsAt <= startsAt) throw new Error('วันและเวลาสิ้นสุดต้องหลังเวลาเริ่มงาน หากข้ามเที่ยงคืนให้เลือกวันที่ถัดไป');
   if (endsAt - startsAt > MAX_JOB_DAYS * JOB_DAY_MS) throw new Error('ระยะเวลาของงานต้องไม่เกิน 366 วัน');
   if(draft.color!==undefined&&(!Object.hasOwn(JOB_COLORS,draft.color)))throw new Error('สีนี้ไม่สามารถใช้กับกำหนดการได้');
-  return {title, project, location, details, startsAt, endsAt, status: draft.status,color:normalizeJobColor(draft.color)};
+  return {title, project, location, details, startsAt, endsAt, status: draft.status,...(draft.holiday ? {holiday:true} : {}),color:normalizeJobColor(draft.color)};
 }
 
 /** Every calendar date touched by the job, excluding an exact midnight end. */
@@ -101,4 +101,16 @@ export function jobAssignmentDates(startsAt:number,endsAt:number):string[]{
  if(!Number.isFinite(startsAt)||!Number.isFinite(endsAt)||endsAt<=startsAt||endsAt-startsAt>MAX_JOB_DAYS*JOB_DAY_MS)throw new Error('ช่วงวันและเวลาไม่ถูกต้อง');
  const first=jobInstant(jobDate(startsAt)),last=jobInstant(jobDate(endsAt-1));
  return Array.from({length:(last-first)/JOB_DAY_MS+1},(_,i)=>jobDate(first+i*JOB_DAY_MS));
+}
+
+export function eventHolidays(jobs:readonly Pick<JobFields,'startsAt'|'endsAt'|'status'|'title'|'holiday'>[]){
+ const names=new Map<string,Set<string>>();
+ for(const job of jobs){
+  if(!job.holiday||job.status==='cancelled')continue;
+  for(const date of jobAssignmentDates(job.startsAt,job.endsAt)){
+   if(!names.has(date))names.set(date,new Set());
+   names.get(date)!.add(job.title);
+  }
+ }
+ return names;
 }

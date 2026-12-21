@@ -4,18 +4,37 @@ import { db } from './liveAccount';
 import { decodeRecord } from './liveAttendance';
 import type { AttendanceRecord } from './domain/attendanceRules';
 
+import {holidayJobs,readHolidayJobs} from './eventHolidays';
+import {holidayTitle} from './domain/jobCalendar';
+import {COMPANY_HOLIDAYS_2026} from './domain/companyHolidays2026';
+import {isScheduledWorkday,type EmployeeWorkPattern} from './domain/attendanceRules';
+
 export function useReportHolidays(year:number,enabled=true){
-  const [data,setData]=useState<Record<number,{dates:string[];synced:boolean;error:boolean}>>({});
+  const [events,setEvents]=useState<Map<string,Set<string>>|null>();
+  useEffect(()=>{
+    setEvents(undefined);
+    if(enabled)return onSnapshot(holidayJobs(),snap=>setEvents(readHolidayJobs(snap)),()=>setEvents(null));
+  },[enabled]);
+  const [data,setData]=useState<Record<number,{dates:string[];names?:Record<string,string>;synced:boolean;error:boolean}>>({});
   useEffect(()=>{
     setData({});
     if(!enabled)return;
     const stops=[year-1,year].map(y=>onSnapshot(doc(db,'companyHolidays',String(y)),snap=>{
       const dates=snap.data()?.dates;
-      setData(old=>({...old,[y]:{dates:Array.isArray(dates)?dates.filter((x:unknown):x is string=>typeof x==='string'):[],synced:snap.exists()&&Array.isArray(dates),error:false}}));
+      setData(old=>({...old,[y]:{names:snap.data()?.names,dates:Array.isArray(dates)?dates.filter((x:unknown):x is string=>typeof x==='string'):[],synced:snap.exists()&&Array.isArray(dates),error:false}}));
     },()=>setData(old=>({...old,[y]:{dates:[],synced:false,error:true}}))));
     return ()=>stops.forEach(stop=>stop());
   },[year,enabled]);
-  return {dates:new Set(Object.values(data).flatMap(d=>d.dates)),synced:new Set(Object.keys(data).map(Number).filter(y=>data[y].synced)),ready:!!data[year-1]&&!!data[year],error:Object.values(data).some(d=>d.error)};
+  const dates=new Set(Object.values(data).flatMap(d=>d.dates));
+  for(const date of events?.keys()??[])dates.add(date);
+  function reason(date:string,pattern?:EmployeeWorkPattern){
+    const calendar=data[Number(date.slice(0,4))];
+    const titles=new Set(events?.get(date));
+    if(calendar?.dates.includes(date))titles.add(holidayTitle(date,calendar.names??{},COMPANY_HOLIDAYS_2026));
+    if(titles.size)return [...titles].join(' / ');
+    return pattern&&!isScheduledWorkday(date,pattern,dates)?'วันหยุดประจำสัปดาห์':'';
+  }
+  return {dates,reason,synced:new Set(Object.keys(data).map(Number).filter(y=>data[y].synced)),ready:events!==undefined&&!!data[year-1]&&!!data[year],error:events===null||Object.values(data).some(d=>d.error)};
 }
 /** The dashboard's exact record is displayed immediately while Firestore revalidates it. */
 export function useReportDay(uid:string,date:string|undefined,initialRecord?:AttendanceRecord|null,preview=false){

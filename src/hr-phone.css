@@ -75,3 +75,6 @@
   outline:none;
   box-shadow:inset 0 0 0 2px var(--la-blue,#527acd);
 }
+
+.hr-page .hr-report-timecard--live td.review-time{grid-column:1/-1;text-align:right;justify-content:flex-end}
+@media(max-width:700px){.hr-page .hr-report-timecard--live tbody td.review-time:empty{display:none}}

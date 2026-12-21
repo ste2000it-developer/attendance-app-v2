@@ -103,6 +103,8 @@ exports.employeeAttendanceReminders=onSchedule({region,schedule:"*/5 * * * *",ti
   const users=await db.collection("users").where("active","==",true).get();
   const holiday=(await db.doc("companyHolidays/"+date.slice(0,4)).get()).data();
   const known=Array.isArray(holiday?.dates);
+  const eventHoliday=slot&&known&&(await db.collection("companyJobs").where("holiday","==",true).get()).docs
+    .some(d=>d.data().status!=="cancelled"&&jt.onDay(d.data(),date));
   const weekday=local.getUTCDay();
   for(const user of users.docs){
     const person=user.data(),uid=user.id;
@@ -115,7 +117,7 @@ exports.employeeAttendanceReminders=onSchedule({region,schedule:"*/5 * * * *",ti
         if(row?.checkIn&&!row.checkOut)await once(uid,"ot-"+date+"-"+minute,"เตือนตอกบัตรออก","หากทำงานเสร็จแล้ว กรุณาตอกบัตรออก");
       }
     }
-    if(!slot||!known||holiday.dates.includes(date)||weekday===0||(person.workPattern==="office"&&weekday===6)||person.startDate>date)continue;
+    if(!slot||!known||eventHoliday||holiday.dates.includes(date)||weekday===0||(person.workPattern==="office"&&weekday===6)||person.startDate>date)continue;
     const leave=await db.collection("leaveRequests").where("employeeId","==",uid).get();
     const approved=leave.docs.map(d=>d.data()).filter(l=>l.status==="approved"&&l.startDate<=date&&l.endDate>=date);
     if(approved.some(l=>l.portion==="full"))continue;
@@ -176,8 +178,11 @@ exports.manageCompanyJobs=onCall({region,timeoutSeconds:90},async request=>{
  const {op:requestedOp,jobId,date,through,revision:expected,employeeIds,acknowledge,fields}=request.data??{};
  // Explicit versioned operations prevent an older deployed function from
  // accepting a color-bearing write while silently discarding the color.
- const op=requestedOp==="createWithTeamColor"?"createWithTeam":requestedOp==="editColor"?"edit":requestedOp;
- if(["createWithTeamColor","editColor"].includes(requestedOp)&&fields?.color===undefined)throw new HttpsError("invalid-argument","กรุณาเลือกสีกำหนดการ");
+ const holidayWrite=["createWithTeamColorHoliday","editColorHoliday"].includes(requestedOp);
+ if(holidayWrite&&typeof fields?.holiday!=="boolean")throw new HttpsError("invalid-argument","ข้อมูลวันหยุดไม่ถูกต้อง");
+ const action=holidayWrite?requestedOp.slice(0,-7):requestedOp;
+ const op=action==="createWithTeamColor"?"createWithTeam":action==="editColor"?"edit":action;
+ if(["createWithTeamColor","editColor"].includes(action)&&fields?.color===undefined)throw new HttpsError("invalid-argument","กรุณาเลือกสีกำหนดการ");
  if(!["dayOverview","creationRoster","createWithTeam","team","saveTeam","edit","cancel"].includes(op)||(!["dayOverview","creationRoster"].includes(op)&&(typeof jobId!=="string"||! /^[A-Za-z0-9_-]{1,128}$/.test(jobId))))throw new HttpsError("invalid-argument","ข้อมูลคำขอไม่ถูกต้อง");
  const invalid=e=>new HttpsError("invalid-argument",e.message);
  if(op==="dayOverview"||op==="team"||op==="saveTeam"){try{jt.dayStart(date);}catch(e){throw invalid(e);}}

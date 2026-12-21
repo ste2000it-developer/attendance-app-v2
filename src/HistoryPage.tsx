@@ -11,6 +11,7 @@ import {
 import './history.css';
 import { useSheetSwipe } from './useSheetSwipe';
 import type { LiveAccount } from './liveAccount';
+import {useReportHolidays} from './liveReports';
 import { saveBackfill } from './liveAttendance';
 import { bangkokInstant, fillEmptyPunch, attendanceCycleMonth, attendanceCycleBounds, cycleTimecard, toThaiDate, nextThaiDay, suggestCheckoutDate, type AttendanceRecord } from './domain/attendanceRules';
 
@@ -111,6 +112,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
   const year = monthDate.getUTCFullYear();
   const month = monthDate.getUTCMonth();
   const isSampleMonth = !account && !sandbox && year === 2026 && month === 9;
+  const holidays=useReportHolidays(year,!!account&&!sandbox);
   const bounds=attendanceCycleBounds(year,month+1);
   const days=cycleTimecard(year,month+1,[]).map(row=>row.date);
   const entries:Record<string,DayEntry>={};
@@ -137,7 +139,8 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
   const workedDays = allEntries.filter((entry) => entry.status === 'work').length;
   const totalMinutes = allEntries.reduce((sum, entry) => sum + (entry.minutes ?? 0), 0);
   const selectedEntry = selectedDay === null ? undefined : entries[selectedDay];
-  const selectedStatus = selectedEntry?.status ?? 'empty';
+  const selectedReason=account&&!sandbox&&selectedDay?holidays.reason(selectedDay,account.workPattern):'';
+  const selectedStatus = selectedEntry?.status ?? (selectedReason?'holiday':'empty');
   const selectedISO = selectedDay??'';
   const todayISO = today.year + '-' + String(today.month + 1).padStart(2, '0') + '-' + String(today.day).padStart(2, '0');
   const canEditSelected = Boolean(selectedISO && selectedISO <= todayISO && (!account || (!!uid&&!loading&&!error)));
@@ -281,10 +284,11 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
               const record = entries[day];
               const date = new Date(day+'T12:00:00Z');
               const isFuture = day > todayISO;
-              const status = record?.status ?? 'empty';
+              const reason=account&&!sandbox?holidays.reason(day,account.workPattern):'';
+              const status = record?.status ?? (reason?'holiday':'empty');
               const explanation = record
                 ? statusLabels[status as DayStatus]
-                : isFuture ? 'ยังไม่ถึงวัน' : 'ไม่มีข้อมูล';
+                : reason || (isFuture ? 'ยังไม่ถึงวัน' : 'ไม่มีข้อมูล');
               return (
                 <button
                   key={day}
@@ -298,7 +302,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
                     <strong>{day.slice(8,10)}/{day.slice(5,7)}</strong>
                     <small>{weekdays[date.getUTCDay()]}</small>
                   </span>
-                  {record?.status === 'holiday' || record?.status === 'leave' ? (
+                  {status === 'holiday' || status === 'leave' ? (
                     <span className="history-timecard__special">{explanation}</span>
                   ) : <>
                     <span className="history-timecard__stamp">{record?.manualIn&&<small aria-label="กรอกย้อนหลัง">*</small>}{record?.checkIn ?? (isFuture || (account&&(loading||!!error||!uid)) ? '—' : <Pencil size={16} aria-label="กรอกเวลาเข้าที่ว่าง" />)}</span>
@@ -360,7 +364,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
 
             <div className={'history-popup__status history-popup__status--' + selectedStatus}>
               <span className="history-popup__status-dot" aria-hidden="true" />
-              {selectedEntry ? (account&&selectedEntry.status==='work'&&(!selectedEntry.checkIn||!selectedEntry.checkOut)?'ข้อมูลเวลาไม่ครบ':statusLabels[selectedStatus as DayStatus]) : 'ยังไม่มีข้อมูล'}
+              {selectedEntry ? (account&&selectedEntry.status==='work'&&(!selectedEntry.checkIn||!selectedEntry.checkOut)?'ข้อมูลเวลาไม่ครบ':statusLabels[selectedStatus as DayStatus]) : selectedReason || 'ยังไม่มีข้อมูล'}
             </div>
 
             {selectedEntry?.checkIn || selectedEntry?.checkOut ? (

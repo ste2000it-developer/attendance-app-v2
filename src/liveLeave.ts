@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, getDoc, onSnapshot, query, runTransaction, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
+import {holidayJobs,readHolidayJobs} from './eventHolidays';
+import { getDocs, collection, doc, getDoc, onSnapshot, query, runTransaction, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
 import { db } from './liveAccount';
 import { firebaseApp } from './firebase';
 import { deleteObject, getBytes, getStorage, ref, uploadBytes } from 'firebase/storage';
@@ -76,7 +77,7 @@ export async function reviewLeave(id:string,uid:string,status:'approved'|'reject
 export async function countLeaveForExport(request:LeaveRequest,pattern:EmployeeWorkPattern){
   const from=Number(request.startDate.slice(0,4)),to=Number(request.endDate.slice(0,4));
   if(!Number.isInteger(from)||!Number.isInteger(to)||to<from||to-from>10)throw new Error('ช่วงวันที่ลาไม่ถูกต้อง');
-  const holidays=new Set<string>();let complete=true;
+  const holidays=new Set(readHolidayJobs(await getDocs(holidayJobs())).keys());let complete=true;
   for(let year=from;year<=to;year++){
     const snap=await getDoc(doc(db,'companyHolidays',String(year)));
     if(!snap.exists()){complete=false;continue;}

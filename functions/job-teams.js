@@ -31,7 +31,8 @@ function validateFields(input){
  if(!Number.isSafeInteger(startsAt)||!Number.isSafeInteger(endsAt)||startsAt%60000!==0||endsAt%60000!==0||startsAt<Date.parse("1900-01-01T00:00:00+07:00")||endsAt>Date.parse("2101-01-01T00:00:00+07:00")||endsAt<=startsAt||endsAt-startsAt>366*DAY)throw Error("ช่วงวันเวลาไม่ถูกต้อง");
  if(!["unassigned","assigned","in_progress","completed"].includes(status))throw Error("สถานะไม่ถูกต้อง");
  if(input.color!==undefined&&!JOB_COLORS.includes(input.color))throw Error('สีนี้ไม่สามารถใช้กับกำหนดการได้');
- return {...fields,startsAt,endsAt,status,...(input.color!==undefined?{color:input.color}:{})};
+ if(input.holiday!==undefined&&typeof input.holiday!=="boolean")throw Error("ข้อมูลวันหยุดไม่ถูกต้อง");
+ return {...fields,...(input.holiday!==undefined?{holiday:input.holiday}:{}),startsAt,endsAt,status,...(input.color!==undefined?{color:input.color}:{})};
 }
 function nextStatus(status,count){
  return ["assigned","unassigned"].includes(status)?(count?"assigned":"unassigned"):status;

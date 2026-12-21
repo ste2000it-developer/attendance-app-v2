@@ -433,3 +433,5 @@
 @media(prefers-reduced-motion:reduce){.history-popup-overlay,.history-popup,.history-popup-overlay.is-closing,.history-popup-overlay.is-closing .history-popup{animation:none}}
 
 .history-page .history-out-date{display:block;font-size:12px;line-height:1.5;color:var(--history-accent);font-weight:500;overflow-wrap:anywhere;margin:0}.app-shell[data-period=night] .history-page .history-out-date{color:#b0c9ff}
+
+.history-timecard__special{overflow-wrap:anywhere;white-space:normal;line-height:1.4}

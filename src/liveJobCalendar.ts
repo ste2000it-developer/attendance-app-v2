@@ -27,8 +27,8 @@ export function useJobCalendar(enabled:boolean, month:string, retry:number) {
     return onSnapshot(source,{includeMetadataChanges:true},snap=>{
       if(snap.metadata.hasPendingWrites) return;
       const rows = snap.docs.map(d=>{
-        const {title,project,location,details,startsAt,endsAt,status,updatedAt,color}=d.data();
-        return {id:d.id,title,project,location,details,startsAt:startsAt.toMillis(),endsAt:endsAt.toMillis(),status,color:normalizeJobColor(color),revision:revision(updatedAt)} as CalendarJob;
+        const {title,project,location,details,startsAt,endsAt,status,updatedAt,color,holiday}=d.data();
+        return {id:d.id,title,project,location,details,startsAt:startsAt.toMillis(),endsAt:endsAt.toMillis(),status,holiday:holiday===true,color:normalizeJobColor(color),revision:revision(updatedAt)} as CalendarJob;
       }).filter(j=>overlaps(j,from,until)).sort((a,b)=>a.startsAt-b.startsAt||a.title.localeCompare(b.title,'th')||a.id.localeCompare(b.id));
       setState({key,rows,ready:true,confirmed:!snap.metadata.fromCache,error:''});
     },()=>setState({...empty(key),ready:true,error:'โหลดปฏิทินงานไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตและสิทธิ์แล้วลองใหม่'}));
@@ -41,10 +41,11 @@ function actor(){
   return uid;
 }
 export async function saveColoredJob(input:Record<string,unknown>){
- try{return await jobAction(input);}
+ const holidayWrite=(input.fields as JobDraft)?.holiday!==undefined;
+ try{return await jobAction(holidayWrite?{...input,op:input.op+'Holiday'}:input);}
  catch(e){
   if(e&&typeof e==='object'&&'code' in e&&e.code==='functions/invalid-argument'&&'message' in e&&e.message==='ข้อมูลคำขอไม่ถูกต้อง')
-   throw new Error('เซิร์ฟเวอร์ยังไม่รองรับการบันทึกสี กรุณาให้ Dev อัปเดตระบบก่อนบันทึกใหม่');
+   throw new Error(holidayWrite?'ยังไม่บันทึก กรุณาอัปเดตระบบวันหยุดบน Firebase ก่อน':'เซิร์ฟเวอร์ยังไม่รองรับการบันทึกสี กรุณาให้ Dev อัปเดตระบบก่อนบันทึกใหม่');
   throw e;
  }
 }
@@ -52,7 +53,7 @@ export async function saveCompanyJob(draft:JobDraft, existing?:CalendarJob) {
   actor();
   const job=validateJob(draft);
   if(job.status==='cancelled')throw new Error('กรุณาใช้ปุ่มยกเลิกงาน');
-  if(existing){await saveColoredJob({op:'editColor',jobId:existing.id,revision:existing.revision,fields:job});return;}
+  if(existing){await saveColoredJob({op:'editColor',jobId:existing.id,revision:existing.revision,fields:existing.holiday&&!job.holiday?{...job,holiday:false}:job});return;}
   await saveColoredJob({op:'createWithTeamColor',jobId:crypto.randomUUID(),fields:{...job,status:'unassigned'},employeeIds:[],acknowledge:false});
 }
 export async function cancelCompanyJob(existing:CalendarJob) {

@@ -39,7 +39,11 @@ export default function CalendarJobEditor({initial,existing,canWrite,onDismiss,o
     <div className="eng-dialog-header" data-sheet-drag><div className="eng-handle"/><div><h2 id={heading}>{closed?'กำหนดการที่ยกเลิก':existing?'แก้ไขกำหนดการ':'สร้างกำหนดการ'}</h2><button className="eng-icon" type="button" disabled={busy||closing} onClick={dismiss} aria-label="ปิด"><ChevronDown size={23}/></button></div></div>
     <div className="eng-form-scroll">
      <label>ชื่องาน <span className="eng-required">*</span><input required maxLength={150} value={draft.title} disabled={disabled} onChange={e=>field('title',e.target.value)} placeholder="เช่น ตรวจระบบปรับอากาศ"/></label>
-     <JobColorPicker value={draft.color} onChange={color=>field('color',color)} disabled={disabled}/>
+     <label className="job-holiday-check">
+       <input type="checkbox" checked={!!draft.holiday} disabled={disabled} onChange={e=>field('holiday',e.currentTarget.checked)}/>
+       <span>วันหยุดบริษัท<small>ทุกคนหยุดเต็มวันตลอดช่วงงาน แม้ไม่ได้อยู่ในทีม</small></span>
+     </label>
+     {!draft.holiday&&<JobColorPicker value={draft.color} onChange={color=>field('color',color)} disabled={disabled}/> }
      <label>ลูกค้า / โครงการ<input maxLength={150} value={draft.project} disabled={disabled} onChange={e=>field('project',e.target.value)} placeholder="ชื่อบริษัทหรือโครงการ"/></label>
      <label>สถานที่<input maxLength={200} value={draft.location} disabled={disabled} onChange={e=>field('location',e.target.value)} placeholder="อาคารหรือไซต์งาน"/></label>
      <div className="eng-form-grid">
