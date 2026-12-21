@@ -201,16 +201,8 @@
   background: var(--history-leave-fill);
   color: #fff;
 }
-.history-timecard__row--holiday,
-.history-timecard__row--holiday:hover,
-.history-timecard__row--holiday:active {
-  background: var(--history-holiday-fill);
-  color: #fff;
-}
 .history-timecard__row--leave .history-timecard__date small,
-.history-timecard__row--holiday .history-timecard__date small,
-.history-timecard__row--leave .history-timecard__special,
-.history-timecard__row--holiday .history-timecard__special {
+.history-timecard__row--leave .history-timecard__special {
   color: #fff;
 }
 .history-timecard__row--future { opacity: .65; }
@@ -230,8 +222,7 @@
 .history-timecard__special {
   grid-column: 2 / 4; font-size: 12px; color: var(--history-card-muted);
 }
-.history-timecard__row--leave .history-timecard__special,
-.history-timecard__row--holiday .history-timecard__special {
+.history-timecard__row--leave .history-timecard__special {
   color: #fff;
   font-weight: 800;
 }
@@ -435,3 +426,5 @@
 .history-page .history-out-date{display:block;font-size:12px;line-height:1.5;color:var(--history-accent);font-weight:500;overflow-wrap:anywhere;margin:0}.app-shell[data-period=night] .history-page .history-out-date{color:#b0c9ff}
 
 .history-timecard__special{overflow-wrap:anywhere;white-space:normal;line-height:1.4}
+
+.history-timecard__row--holiday .history-timecard__special { color: inherit; font-weight: 600; }
