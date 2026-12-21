@@ -26,7 +26,7 @@
   .hr-page[data-hr-view=reports] :is(.company-heading,.hr-card-heading--actions,.company-bulk-review)>button {
     width:100%;min-width:0;margin:0;min-height:44px;
   }
-  .hr-page .company-period {grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;max-width:none}
+  .hr-page .company-period {grid-template-columns:44px minmax(0,1fr) 44px;max-width:none}
   .hr-page .company-period>button.hr-secondary {width:44px}
   .hr-page .company-overview>div {padding:8px 4px}
   .hr-page .company-tools {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}

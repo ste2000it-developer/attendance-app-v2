@@ -13,6 +13,31 @@
   -webkit-font-smoothing: antialiased;
 }
 * { box-sizing: border-box; }
+/* Native time controls sit in vertical flex or grid labels. Stretch the
+   outer box like its siblings so padding never adds to a 100% field width
+   on iOS. Override the shared full-width rules, including portalled forms. */
+label > input[type="time"] {
+  box-sizing: border-box;
+  width: auto !important;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline: 0;
+  align-self: stretch;
+  justify-self: stretch;
+}
+:is(.sandbox-controls,.cal-create-times) > label {
+  grid-template-columns: minmax(0, 1fr);
+}
+@supports (-webkit-touch-callout: none) {
+  label > input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input[type="time"]::-webkit-date-and-time-value {
+    min-width: 0;
+    text-align: center;
+  }
+}
 html { min-width: 320px; height: 100%; background-color: var(--device-canvas); overscroll-behavior: none; }
 body { margin: 0; min-width: 320px; min-height: 100%; background-color: var(--device-canvas); overscroll-behavior: none; }
 button { font: inherit; -webkit-tap-highlight-color: transparent; }

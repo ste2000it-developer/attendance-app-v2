@@ -7,6 +7,44 @@ const check=async(page,selector)=>{
   const b=await el.boundingBox();const v=page.viewportSize();
   assert(b&&b.x>=-1&&b.x+b.width<=v.width+1,selector+' horizontal overflow at '+v.width);
 };
+// A control can extend past the edge of a padded form and still fit the screen.
+const checkFields=async(page,selector,expectedTimes=0)=>{
+  const scope=page.locator(selector).first();
+  await scope.waitFor({state:'visible'});
+  const result=await scope.evaluate(root=>{
+    const errors=[];
+    const fields=[...root.querySelectorAll('input:not([type=hidden],[type=file],[type=checkbox],[type=radio]),textarea,select,.attendance-picker-trigger,.attendance-date-dropdown,.leave-simple-date')]
+      .filter(el=>el.getClientRects().length);
+    const times=fields.filter(el=>el.type==='time');
+    function measure(field,mode){
+      const parent=field.parentElement,style=getComputedStyle(parent);
+      const box=parent.getBoundingClientRect(),rect=field.getBoundingClientRect();
+      const left=box.left+parseFloat(style.paddingLeft)+parseFloat(style.borderLeftWidth);
+      const right=box.right-parseFloat(style.paddingRight)-parseFloat(style.borderRightWidth);
+      const id=field.getAttribute('aria-label')||field.name||field.className||field.type;
+      if(rect.left<left-1||rect.right>right+1||rect.left< -1||rect.right>innerWidth+1)
+        errors.push([mode,id,'outside field container',rect.left,rect.right,left,right]);
+      if(field.type==='time'){
+        const save=field.closest('.history-edit-preview__form')?.querySelector('button');
+        const target=save?.getBoundingClientRect()??{left,right};
+        if(Math.abs(rect.left-target.left)>1||Math.abs(rect.right-target.right)>1)
+          errors.push([mode,id,'misaligned time',rect.left,rect.right,target.left,target.right]);
+      }
+    }
+    for(const field of fields)measure(field,'normal');
+    // Model the native picker adding its padding outside the declared width.
+    for(const field of times){
+      const old=field.style.boxSizing;
+      try{field.style.boxSizing='content-box';measure(field,'content-box');}
+      finally{field.style.boxSizing=old;}
+    }
+    if(root.scrollWidth>root.clientWidth+1)errors.push(['form overflow',root.scrollWidth,root.clientWidth]);
+    return {fields:fields.length,times:times.length,errors};
+  });
+  assert(result.fields>0,selector+' missing form fields');
+  assert.equal(result.times,expectedTimes,selector+' time controls');
+  assert.deepEqual(result.errors,[],selector+' at '+page.viewportSize().width);
+};
 const focusCheck=async(page,selector)=>{
   await check(page,selector);const el=page.locator(selector).first();await el.focus();
   const s=await el.evaluate(e=>{const c=getComputedStyle(e);return {outline:c.outlineStyle,shadow:c.boxShadow,radius:c.borderRadius,font:parseFloat(c.fontSize),border:c.borderTopColor}});
@@ -19,8 +57,11 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
  const browser=await launcher.launch({headless:true});
  try{for(const viewport of sizes){
   const context=await browser.newContext({viewport,reducedMotion:'reduce',locale:'th-TH'});
-  // Fixtures must never read or write Firebase.
-  await context.route('**/*',route=>{const url=new URL(route.request().url());return url.hostname==='127.0.0.1'?route.continue():route.abort();});
+  // WebKit routes local object URLs through this hook too. Allow only the
+  // fixture server's origin (including its blobs), never Firebase.
+  const fixture=new URL(base);
+  assert.equal(fixture.hostname,'127.0.0.1');
+  await context.route('**/*',route=>new URL(route.request().url()).origin===fixture.origin?route.continue():route.abort());
   const page=await context.newPage();
   // Detailed work card: all assigned jobs are readable without moving the clock.
   await page.goto(base+'?employee-preview=1&work-preview=1');
@@ -42,6 +83,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.getByRole('button',{name:'เพิ่มกำหนดการ',exact:true}).click();
   const composer=page.getByRole('dialog',{name:'เพิ่มกำหนดการ',exact:true});
   await composer.getByLabel('ชื่องาน',{exact:true}).fill('QA direct calendar');
+  await checkFields(page,'.cal-create-scroll',2);
   assert.equal(await composer.locator('.job-color-options button').count(),5);
   assert.equal(await composer.locator('.job-color-options button small').count(),0);
   await composer.getByRole('button',{name:'สีม่วง',exact:true}).click();
@@ -64,6 +106,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await savedJob.getByRole('button',{name:'แก้ไขกำหนดการ',exact:true}).click();
   const jobEditor=page.getByRole('dialog',{name:'แก้ไขกำหนดการ',exact:true});
   await jobEditor.getByLabel('ชื่องาน',{exact:false}).fill('QA edited schedule');
+  await checkFields(page,'.eng-form-scroll',2);
   assert.equal(await jobEditor.getByRole('button',{name:'สีม่วง',exact:true}).getAttribute('aria-pressed'),'true');
   await jobEditor.getByRole('button',{name:'สีเขียว',exact:true}).click();
   await jobEditor.getByRole('button',{name:'บันทึกงาน',exact:true}).click();
@@ -181,6 +224,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   }
   await page.goto(base+'tests/ui-harness.html?form=1');
   await focusCheck(page,'#qa-name');
+  await checkFields(page,'.live-fields');
   const invalid=await focusCheck(page,'#qa-invalid');assert.equal(invalid.border,'rgb(180, 35, 24)');
   assert(await page.locator('#qa-disabled').isDisabled());
   await page.getByRole('button',{name:'ประเภทพื้นที่'}).click();
@@ -190,6 +234,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   assert((await page.getByRole('button',{name:'ประเภทพื้นที่'}).innerText()).includes('สำนักงาน'));
   await page.getByRole('button',{name:'วันที่เริ่มงาน'}).click();
   await check(page,'.attendance-picker-sheet');
+  await checkFields(page,'.attendance-date-parts');
   await page.locator('.attendance-date-dropdown').first().click();
   await check(page,'.attendance-date-options');
   await page.locator('.attendance-date-actions button').first().click();
@@ -201,6 +246,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   const editColors=await page.locator('.dev-site-edit').evaluate(e=>({background:getComputedStyle(e).backgroundColor,text:getComputedStyle(e).color}));
   assert.equal(editColors.background,'rgb(41, 69, 95)');assert.equal(editColors.text,'rgb(176, 201, 255)');
   await page.locator('.dev-site-edit').click();await focusCheck(page,'.dev-site-panel input[name=name]');
+  await checkFields(page,'.dev-site-panel');
   assert.equal(await page.locator('.dev-site-panel input[name=name]').inputValue(),'ศูนย์ทดสอบจุดตอกบัตรที่มีชื่อสถานที่ยาว');
   await page.locator('.dev-site-panel__back').click();
   // No Firebase actions are submitted by the fixture.
@@ -227,13 +273,17 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.getByRole('button',{name:'เดือนก่อนหน้า'}).click();
   await page.locator('.history-timecard__row--entry').first().click();await check(page,'.history-popup');
   const edit=page.locator('.history-edit-preview__actions button').first();
-  if(await edit.count()){await edit.click();await focusCheck(page,'.history-edit-preview__form input[type=time]');}
+  await edit.click();
+  await focusCheck(page,'.history-edit-preview__form input[type=time]');
+  await page.locator('.history-edit-preview__form input[type=time]').fill('08:00');
+  await checkFields(page,'.history-edit-preview__form',1);
   await page.locator('.history-popup__done').click();await page.locator('.history-popup').waitFor({state:'hidden'});
   // A technician entering midnight must see and save the following calendar date.
   await page.goto(base+'tests/ui-harness.html?overnight=1');
   await page.getByRole('button',{name:'กรอกเวลาออก',exact:false}).click();
   const outInput=page.locator('.history-edit-preview__form input[type=time]');
   await outInput.fill('00:00');
+  await checkFields(page,'.history-edit-preview__form',1);
   assert(await page.getByRole('checkbox',{name:'ออกงานวันถัดไป'}).isChecked());
   assert((await page.locator('.history-edit-preview__form .history-out-date').innerText()).includes('08/12/2026'));
   await outInput.fill('17:00');
@@ -248,6 +298,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.getByRole('button',{name:'การลา',exact:true}).click();await check(page,'.leave-page');
   await page.locator('.leave-new-request').click();await check(page,'.leave-modal');
   await focusCheck(page,'.leave-simple-reason');
+  await checkFields(page,'.leave-modal');
   // Verify the leave-only attachment limit without writing to Firebase.
   if(viewport.width===390){
     const input=page.getByLabel('เลือกเอกสารประกอบ');
@@ -314,6 +365,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   // reason and previous pair, and clears the manual review action.
   await dayDetails.getByRole('button',{name:'แก้ไขเวลาเข้า–ออก'}).click();
   await dayDetails.getByLabel('เวลาเข้าใหม่').fill('08:30');
+  await checkFields(page,'.hr-correction-form',2);
   await dayDetails.getByLabel('เหตุผลการแก้ไข').fill('เวลาทดลอง');
   await dayDetails.getByRole('button',{name:'บันทึกและยืนยันเวลา'}).click();
   await dayDetails.getByText('บันทึกตัวอย่างแล้ว · ไม่ได้เขียนข้อมูลจริง',{exact:true}).waitFor();
@@ -452,6 +504,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
       // Real demo forms and timecard rows, without accessing any production data.
       await touchNav.getByRole('button',{name:'พนักงาน',exact:true}).click();
       await page.getByRole('button',{name:'เพิ่มพนักงาน',exact:true}).click();
+      await checkFields(page,'.hr-edit-panel');
       for(const [field,value] of Object.entries({code:'QA012',googleEmail:'qa012@example.invalid',firstName:'ทดสอบ',lastName:'หน้าจอมือถือ',department:'สำนักงาน',position:'ธุรการ'})){
         await page.locator('.hr-edit-panel input[name='+field+']').fill(value);
       }
@@ -584,6 +637,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
    assert(await devBar.getByRole('button',{name:'ออกจากโหมด'}).isVisible());
   await page.getByRole('button',{name:'ตัวควบคุม',exact:true}).click();
   await page.locator('.sandbox-controls input[type=time]').fill('17:15');
+  await checkFields(page,'.sandbox-controls',1);
   await page.getByRole('button',{name:'ดูตัวอย่างหน้าจอ'}).click();
   await page.locator('.v1-main-action').click();
   await page.getByRole('heading',{name:'เข้างานสำเร็จ'}).waitFor();
