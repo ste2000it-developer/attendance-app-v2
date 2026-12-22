@@ -49,7 +49,7 @@ export default function AttendanceCorrection({uid,date,record,allowed,preview,bu
       {editing==='add'&&<p>กรอกเฉพาะเวลาที่ขาด ช่องที่ยังไม่ทราบปล่อยว่างได้</p>}
       <p>เวลาเดิม: {stamp(base?.checkIn??null)} → {stamp(base?.checkOut??null)}</p>
       <div className="hr-correction-fields">
-        <label>เวลาเข้า ({reportDate(date)})<input type="time" aria-label="เวลาเข้าใหม่" required={editing==='edit'} value={inClock} disabled={saving||editing==='add'&&!!base?.checkIn} onChange={e=>{setInClock(e.target.value);if(!outDateChosen&&outClock)setOutDate(suggestCheckoutDate(date,e.target.value,outClock));}}/></label>
+        <label>เวลาเข้า ({reportDate(date)})<input type="time" aria-label="เวลาเข้าใหม่" required={editing==='edit'} value={inClock} disabled={saving||editing==='add'&&!!base?.checkIn} onChange={e=>{setInClock(e.target.value);if(!outDateChosen&&outClock&&!(editing==='add'&&base?.checkOut))setOutDate(suggestCheckoutDate(date,e.target.value,outClock));}}/></label>
         <label>วันที่ออก<AttendanceDate aria-label="วันที่ออกใหม่" value={outDate} disabled={saving||editing==='add'&&(!!base?.checkOut||!outClock)} onChange={e=>{setOutDateChosen(true);setOutDate(e.target.value);}}/></label>
         <label>เวลาออก<input type="time" aria-label="เวลาออกใหม่" required={editing==='edit'} value={outClock} disabled={saving||editing==='add'&&!!base?.checkOut} onChange={e=>{setOutClock(e.target.value);if(!outDateChosen)setOutDate(suggestCheckoutDate(date,inClock,e.target.value));}}/></label>
       </div>

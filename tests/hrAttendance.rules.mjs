@@ -9,7 +9,8 @@ const ts=(d,t)=>Timestamp.fromMillis(bangkokInstant(d,t));
 const now=ts(today,'00:00'), past=ts(yesterday,'08:00'), pastOut=ts(yesterday,'17:00');
 const base={active:true,firstName:'Test',lastName:'Time',nickname:'',department:'Field',position:'Tech',startDate:'2020-01-01',workPattern:'field'};
 const people={hr:{role:'employee',roles:['employee','admin']},worker:{role:'employee'},other:{role:'employee'},pair:{role:'employee'},partial:{role:'employee'},blocked:{role:'employee'},inactive:{role:'admin',active:false}};
-const db=id=>env.authenticatedContext(id,{email:id+'@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}}).firestore();
+const instances=new Map();
+const db=id=>{if(!instances.has(id))instances.set(id,env.authenticatedContext(id,{email:id+'@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}}).firestore());return instances.get(id);};
 const row=(database,uid,date)=>doc(database,'attendance',uid,'days',date);
 const state=(database,uid)=>doc(database,'attendanceState',uid);
 const correction=(actor,uid,date,beforeIn,beforeOut,afterIn,afterOut,{open,close,skipAudit=false,reason='ลืมตอก',extra={},actorUid=actor,reviewed=!!afterIn&&!!afterOut,prevIn=false,prevOut=false,update=false}={})=>{
