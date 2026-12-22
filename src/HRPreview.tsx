@@ -29,6 +29,7 @@ import AdminEmployeeAvatar,{AdminAvatarCacheProvider} from './AdminEmployeeAvata
 import './hr-avatar-surfaces.css';
 import './hr-employees-compact.css';
 import './hr-phone.css';
+import './hr-excel.css';
 import EmployeeRoleEditor from './EmployeeRoleEditor';
 import {effectiveRoles,ROLE_LABEL,type EmployeeRole} from './domain/adminAccess';
 import { getBangkokPeriod } from './theme';

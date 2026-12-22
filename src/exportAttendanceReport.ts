@@ -10,7 +10,7 @@ export async function exportAttendanceReport(employee:Employee,period:string,row
   for(const [month,data] of groups)addV1AttendanceSheet(book,employee,data,sites,calendarComplete,false,groups.size>1?month:'');
   const color=['FF197D78','FF326A94','FF76529B','FF9D6B36','FF427C56'][Array.from(employee.id).reduce((s,c)=>s+c.charCodeAt(0),0)%5];
   const setup=(name:string,headers:string[],widths:number[])=>{
-    const sheet=book.addWorksheet(name,{views:[{state:'frozen',ySplit:3}]});
+    const sheet=book.addWorksheet(name);
     sheet.columns=widths.map(width=>({width}));
     sheet.mergeCells(1,1,1,headers.length);sheet.getCell('A1').value=employee.code+' — '+employee.firstName+' '+employee.lastName+' | '+period+(rows.length?' | '+reportDate(rows[0].date)+' – '+reportDate(rows[rows.length-1].date):'');
     sheet.getCell('A1').font={bold:true,size:15,color:{argb:'FFFFFFFF'}};sheet.getCell('A1').fill={type:'pattern',pattern:'solid',fgColor:{argb:color}};sheet.getRow(1).height=26;

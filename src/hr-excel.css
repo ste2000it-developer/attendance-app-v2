@@ -1,0 +1,13 @@
+/* Excel exports use their own green action color, without changing other buttons. */
+.hr-page .hr-primary.hr-excel-export,
+.hr-page .hr-leave-action.hr-excel-export {
+  background: #217346;
+  border-color: #217346;
+  color: #fff;
+}
+.hr-page .hr-primary.hr-excel-export:hover:not(:disabled),
+.hr-page .hr-leave-action.hr-excel-export:hover:not(:disabled) {
+  background: #185c37;
+  border-color: #185c37;
+  color: #fff;
+}

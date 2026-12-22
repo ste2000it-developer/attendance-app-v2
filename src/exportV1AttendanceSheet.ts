@@ -21,7 +21,7 @@ function uniqueName(book:Workbook,base:string){
 }
 export function addV1AttendanceSheet(book:Workbook,employee:Employee,rows:ReportRow[],siteNames:ReadonlyMap<string,string>,calendarComplete:boolean,preview=false,periodSuffix=''){
   const name=uniqueName(book,(employee.code||'')+'-'+employee.firstName+' '+employee.lastName+(periodSuffix?' '+periodSuffix:''));
-  const sheet=book.addWorksheet(name,{views:[{state:'frozen',ySplit:8,showGridLines:false}]});
+  const sheet=book.addWorksheet(name,{views:[{state:'normal',showGridLines:false}]});
   sheet.properties.defaultRowHeight=23;
   sheet.pageSetup={paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:1,horizontalCentered:true,verticalCentered:false,margins:{left:.3,right:.3,top:.4,bottom:.4,header:.15,footer:.15}};
   sheet.columns=[10,22,8,10,16,12,12,16].map(width=>({width}));

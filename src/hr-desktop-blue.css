@@ -25,8 +25,8 @@
  .hr-page .hr-report-breadcrumb button[aria-current=step],.hr-page .hr-filter-tabs button.active{background:var(--hr-soft);color:var(--hr-accent);border-color:#9db5e8}
  .hr-page .hr-leave-filters button[aria-pressed=true]{background:var(--hr-soft);color:var(--hr-accent);border-color:var(--hr-accent)}
  .hr-page .hr-leave-filters button:hover,.hr-page .hr-leave-search:focus-within{border-color:var(--hr-accent);outline-color:var(--hr-accent)}
- .hr-page .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid){color:var(--hr-accent);border-color:#d4dce5;background:#fff}
- .hr-page .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid):hover{background:var(--hr-soft)}
+ .hr-page .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid):not(.hr-excel-export){color:var(--hr-accent);border-color:#d4dce5;background:#fff}
+ .hr-page .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid):not(.hr-excel-export):hover{background:var(--hr-soft)}
  .hr-page .hr-leave-detail{background:#f7f8fa;border-top-color:var(--hr-border)}
  .hr-page .hr-leave-summary:hover{background:#f1f5fc}
  .hr-page .hr-message{background:var(--hr-soft);border-color:#b4c8ef;color:#21417c}
@@ -68,7 +68,7 @@
 .hr-page:not([data-hr-dark=true]) :is(.hr-card input:not([type=checkbox]),.hr-card select,.hr-card textarea):focus {border-color:var(--hr-accent)}
 .hr-page :is(input[type=checkbox],input[type=radio]) {accent-color:var(--employee-primary,#1547b4)}
 .hr-page:not([data-hr-dark=true]) .hr-card :is(.hr-status-info:not(.hr-status-info--retry):not(.hr-status-info--outside),.hr-message) {background:var(--hr-soft);border-color:#b4c8ef;color:var(--hr-accent)}
-.hr-page:not([data-hr-dark=true]) .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid) {color:var(--hr-accent)}
+.hr-page:not([data-hr-dark=true]) .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid):not(.hr-excel-export) {color:var(--hr-accent)}
 /* The same semantic hues as employee leave status labels, with sufficient
    contrast for white lettering on the admin's solid tags. */
 .hr-page .hr-leave-action.hr-leave-approve,.hr-page .hr-leave-dialog .hr-leave-action.hr-leave-approve {background:#136b46;border-color:#136b46;color:#fff}

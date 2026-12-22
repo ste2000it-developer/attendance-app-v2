@@ -446,7 +446,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
 
   const exportButton=page.getByRole('button',{name:'Export Excel',exact:true});
   assert(await exportButton.isVisible());
-  assert.equal(await exportButton.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(21, 71, 180)');
+  assert.equal(await exportButton.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(33, 115, 70)');
   // Verify the actual downloaded workbook against the V1 print layout.
   if(engine==='chromium'&&viewport.width===1280){
     const downloadPromise=page.waitForEvent('download');
@@ -456,6 +456,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
     const book=new ExcelJS.Workbook();
     await book.xlsx.readFile(await download.path());
     assert.equal(book.worksheets.length,3);
+    for(const worksheet of book.worksheets)assert((worksheet.views??[]).every(view=>view.state==='normal'||view.state===undefined),'Exported worksheets must scroll freely');
     const sheet=book.worksheets[0];
     assert.equal(sheet.getCell('A1').value,'S.TUNTIVIVAT ENGINEERING 2000 CO.,LTD.');
     assert.equal(sheet.getCell('A8').value,'วันที่');
@@ -571,6 +572,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
     assert.equal(await firstLeave.locator('.hr-leave-status').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(161, 106, 0)');
     assert.equal(await firstLeave.locator('.hr-leave-summary').evaluate(e=>getComputedStyle(e).boxShadow),'none');
   }
+  assert.equal(await page.getByRole('button',{name:'Export Excel A5',exact:true}).evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(33, 115, 70)');
   await page.getByText('เหตุผลทดลองที่ต้องอ่านได้ครบทุกอุปกรณ์',{exact:true}).waitFor();
   await page.getByRole('button',{name:'ดูเอกสารแนบ',exact:true}).click();
   await check(page,'.hr-leave-image');

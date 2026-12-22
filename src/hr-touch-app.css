@@ -215,8 +215,8 @@
   .hr-page .hr-leave-person strong { font-weight: 750; }
   .hr-page .hr-leave-detail { background: #f7f8fa; border-color: var(--hr-border); border-radius: 0 0 11px 8px; }
   .hr-page .hr-leave-columns { background: #eef2f8; color: #46536b; }
-  .hr-page .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid) { border-color: #d5deee; background: #fff; color: var(--hr-accent); }
-  .hr-page .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid):hover { background: var(--hr-soft); }
+  .hr-page .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid):not(.hr-excel-export) { border-color: #d5deee; background: #fff; color: var(--hr-accent); }
+  .hr-page .hr-leave-action:not(.hr-leave-approve):not(.hr-leave-reject):not(.hr-leave-reject-solid):not(.hr-excel-export):hover { background: var(--hr-soft); }
   .hr-page .hr-leave-dialog { border-color: var(--hr-border); }
   .hr-page .hr-leave-confirm-summary { background: #f3f5f9; border-color: var(--hr-border); }
   /* AttendanceDate/Select already use native modal sheets. Palette only. */
