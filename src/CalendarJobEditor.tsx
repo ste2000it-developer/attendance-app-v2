@@ -53,6 +53,7 @@ export default function CalendarJobEditor({initial,existing,canWrite,onDismiss,o
       <label>เวลาสิ้นสุด<input aria-label="เวลาสิ้นสุด" type="time" required value={draft.endTime} disabled={disabled} onChange={e=>field('endTime',e.target.value)}/></label>
      </div>
      <small className="eng-hint">หากเลิกงานเที่ยงคืน ให้เลือกวันที่ถัดไปและเวลา 00:00</small>
+     {existing&&(draft.startDate!==initial.startDate||draft.endDate!==initial.endDate)&&<small className="eng-hint">ถ้าจำนวนวันเท่าเดิม ทีมจะเลื่อนตามงาน หากเพิ่มหรือลดวัน ทีมของวันที่ตัดออกจะถูกยกเลิก และวันใหม่จะได้ทีมเดิมเฉพาะเมื่อทุกวันใช้ทีมเดียวกัน</small>}
      <label>รายละเอียด<textarea rows={3} maxLength={2000} value={draft.details} disabled={disabled} onChange={e=>field('details',e.target.value)} placeholder="รายละเอียดที่ทีมงานควรทราบ"/></label>
      {existing&&!closed&&<label>สถานะ<select value={draft.status} disabled={disabled} onChange={e=>field('status',e.target.value as JobStatus)}>{(['unassigned','assigned','in_progress','completed'] as const).filter(s=>s!=='assigned'||existing.status==='assigned').map(s=><option key={s} value={s}>{JOB_STATUS[s]}</option>)}</select></label>}
      {closed&&<Status status="cancelled"/>}

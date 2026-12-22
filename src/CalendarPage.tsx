@@ -1,3 +1,4 @@
+import {planTeam} from '../functions/reschedule.mjs';
 import {toThaiDate} from './domain/attendanceRules';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -96,10 +97,19 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
   const editDemo=(draft:JobDraft,existing:CalendarJob|undefined,cancel:boolean)=>{
     if(!existing)return;
     if(cancel){setDemoJobs(old=>old.map(j=>j.id===existing.id?{...j,status:'cancelled'}:j));setDemoAssignments(old=>old.filter(a=>a.jobId!==existing.id));return;}
-    const fields=validateJob(draft),staffed=demoAssignments.some(a=>a.jobId===existing.id&&a.status==='assigned');
-    if(staffed&&(existing.startsAt!==fields.startsAt||existing.endsAt!==fields.endsAt))throw Error('งานนี้จัดทีมแล้ว กรุณาเอาผู้รับผิดชอบออกทุกวันก่อนเปลี่ยนวันหรือเวลา');
+    const fields=validateJob(draft);
+    const current=demoAssignments.filter(a=>a.jobId===existing.id&&a.status==='assigned');
+    const target=planTeam(jobAssignmentDates(existing.startsAt,existing.endsAt),jobAssignmentDates(fields.startsAt,fields.endsAt),current);
+    const staffed=target.length>0;
+    for(const row of target){
+      const matches=(a:Assignment)=>a.employeeId===row.employeeId&&a.date===row.date;
+      if(!current.some(matches)&&demoAssignments.some(a=>a.jobId!==existing.id&&a.status==='assigned'&&matches(a)))
+        throw Error('ติดงานอื่นในวันเดียวกัน '+row.date);
+    }
     setDemoJobs(old=>old.map(j=>j.id===existing.id?{...j,...fields,holiday:!!fields.holiday,status:fields.status==='assigned'||fields.status==='unassigned'?(staffed?'assigned':'unassigned'):fields.status}:j));
-    setDemoAssignments(old=>old.map(a=>a.jobId===existing.id?{...a,title:fields.title,details:fields.details}:a));
+    setDemoAssignments(old=>[...old.filter(a=>a.jobId!==existing.id),...target.map(row=>({
+      ...row,id:existing.id+':'+row.date+':'+row.employeeId,jobId:existing.id,title:fields.title,details:fields.details,status:'assigned' as const
+    }))]);
   };
   const closeDay = () => {
     if (!compose && !editing && !team && selectedDay !== null && !dayClosing) setDayClosing(true);

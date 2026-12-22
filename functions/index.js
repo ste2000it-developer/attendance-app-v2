@@ -254,9 +254,51 @@ exports.manageCompanyJobs=onCall({region,timeoutSeconds:90},async request=>{
     tx.update(ref,{status:"cancelled",...meta});return {ok:true};
    }
    const moved=changes.startsAt!==job.startsAt.toMillis()||changes.endsAt!==job.endsAt.toMillis();
-   if(moved&&active.length)throw new HttpsError("failed-precondition","งานนี้จัดทีมแล้ว กรุณาเอาทีมออกทุกวันก่อนเปลี่ยนวันหรือเวลา เพื่อไม่ให้งานช่างเปลี่ยนโดยไม่ตรวจสอบ");
    const next={...changes,startsAt:Timestamp.fromMillis(changes.startsAt),endsAt:Timestamp.fromMillis(changes.endsAt),status:jt.nextStatus(changes.status,active.length)};
-   for(const a of active){const details=jt.assignmentDetails(next,a.data().date);if(a.data().title!==next.title||a.data().details!==details)tx.update(a.ref,{title:next.title,details,...meta});}
+   const remaining=new Map(active.map(doc=>[doc.id,doc]));
+   const current=active.map(doc=>doc.data());
+   let target=current;
+   if(moved&&active.length){
+    const {planTeam}=await import("./reschedule.mjs");
+    const oldDays=jt.creationDates({startsAt:job.startsAt.toMillis(),endsAt:job.endsAt.toMillis()});
+    try{target=planTeam(oldDays,jt.creationDates(changes),current,jt.MAX_ACTIVE);}
+    catch(e){throw new HttpsError("failed-precondition",e.message);}
+   }
+   // Retain matching employee/day documents and previously acknowledged conflicts.
+   const added=[];
+   for(const row of target){
+    const doc=active.find(d=>remaining.has(d.id)&&d.data().date===row.date&&d.data().employeeId===row.employeeId);
+    if(doc)remaining.delete(doc.id);
+    else added.push(row);
+   }
+   if(added.length){
+    const days=added.map(r=>r.date).sort();
+    const [people,others,leaves]=await Promise.all([
+     tx.get(db.collection("users").where("active","==",true)),
+     tx.get(db.collection("assignments").where("date",">=",days[0]).where("date","<=",days.at(-1))),
+     tx.get(db.collection("leaveRequests").where("endDate",">=",days[0]))
+    ]);
+    const roster=new Map(people.docs.map(d=>[d.id,d.data()]));
+    const work=others.docs.map(d=>d.data()),leave=leaves.docs.map(d=>d.data());
+    for(const {employeeId,date} of added){
+     const person=roster.get(employeeId);
+     if(!jt.eligibleAssignee(person))throw new HttpsError("failed-precondition","มีพนักงานที่ไม่พร้อมรับงาน กรุณาตรวจสอบทีม");
+     const warnings=jt.warnings(employeeId,date,jobId,work,leave);
+     if(warnings.length)throw new HttpsError("failed-precondition",person.code+" วันที่ "+date.split("-").reverse().join("/")+" "+warnings.join(" และ ")+" กรุณาตรวจสอบทีมก่อนเลื่อนงาน");
+    }
+   }
+   for(const doc of active){
+    if(remaining.has(doc.id))continue;
+    const data=doc.data(),details=jt.assignmentDetails(next,data.date);
+    if(data.title!==next.title||data.details!==details)tx.update(doc.ref,{title:next.title,details,...meta});
+   }
+   for(const {employeeId,date} of added){
+    const data={jobId,employeeId,date,title:next.title,details:jt.assignmentDetails(next,date),status:"assigned",...meta};
+    const old=[...remaining.values()].find(d=>d.data().employeeId===employeeId);
+    if(old){remaining.delete(old.id);tx.update(old.ref,data);}
+    else tx.create(db.collection("assignments").doc(),{...data,createdAt:meta.updatedAt,createdBy:uid});
+   }
+   for(const doc of remaining.values())tx.update(doc.ref,{status:"cancelled",...meta});
    tx.update(ref,{...next,...meta});return {ok:true};
   }
   if(!jt.onDay(job,date))throw new HttpsError("invalid-argument","วันที่อยู่นอกกำหนดการ");
