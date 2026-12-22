@@ -3,10 +3,24 @@ import { createPortal } from 'react-dom';
 import { CalendarDays, ChevronDown, Check } from 'lucide-react';
 import { useSheetSwipe } from './useSheetSwipe';
 import './attendance-controls.css';
+import {CLOCK_24_PATTERN,formatClockEntry,isClock24} from './domain/clock24';
 
 type Change = { target: { value: string } };
 type FieldProps = { name?: string; value?: string; defaultValue?: string; onChange?: (event: Change) => void; required?: boolean; disabled?: boolean; 'aria-label'?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string };
 type Option = { value?: string; disabled?: boolean; children?: ReactNode };
+
+/** Unlike input[type=time], a text control cannot switch to AM/PM on iOS
+ * or Windows according to the device's regional time settings. */
+export function AttendanceTime({name,value,defaultValue,onChange,required,disabled,'aria-label':ariaLabel,'aria-invalid':invalid,'aria-describedby':describedBy}:FieldProps) {
+  const [local,setLocal]=useState(defaultValue??'');
+  const current=value??local;
+  const [touched,setTouched]=useState(false);
+  return <input className="attendance-time" type="text" inputMode="numeric" autoComplete="off" spellCheck={false}
+    name={name} value={current} pattern={CLOCK_24_PATTERN} placeholder="HH:mm" title="เวลาแบบ 24 ชั่วโมง (00:00–23:59)"
+    required={required} disabled={disabled} aria-label={ariaLabel} aria-invalid={invalid??(touched&&current!==''&&!isClock24(current))} aria-describedby={describedBy}
+    onBlur={()=>setTouched(true)} onChange={event=>{const next=formatClockEntry(event.currentTarget.value);if(value===undefined)setLocal(next);onChange?.({target:{value:next}});}}/>;
+}
+
 
 function Sheet({ title, children, onDismiss, onConfirm }: { title: string; children: (close: () => void) => ReactNode; onDismiss: () => void; onConfirm?: () => void }) {
   const ref=useRef<HTMLDialogElement>(null);

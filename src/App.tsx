@@ -1,3 +1,5 @@
+import {isClock24} from './domain/clock24';
+import {AttendanceTime} from './AttendanceControls';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGoogleAuth } from './useGoogleAuth';
 import type { LiveAccount } from './liveAccount';
@@ -94,7 +96,9 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
   const [sandboxTime,setSandboxTime]=useState('');
   const [sandboxGps,setSandboxGps]=useState<SandboxGps>('allowed');
   const [sandboxRecord,setSandboxRecord]=useState<AttendanceRecord|null>(null);
-  const now=sandbox&&sandboxTime?new Date(bangkokInstant(toThaiDate(realNow),sandboxTime)):realNow;
+  const sandboxTimeValid=!sandboxTime||isClock24(sandboxTime);
+  const fixedSandboxTime=sandbox&&isClock24(sandboxTime);
+  const now=fixedSandboxTime?new Date(bangkokInstant(toThaiDate(realNow),sandboxTime)):realNow;
   const [previewTheme, setPreviewTheme] = useState<ThemeSelection>(null);
   const [previewAttendance, setPreviewAttendance] = useState<AttendanceDisplayState | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -418,7 +422,7 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
           <section className="v1-home-shell" aria-label="บันทึกเวลาทำงาน">
             <div className="v1-time-card">
               <div className="v1-time-heading"><Clock3 size={27} strokeWidth={1.8}/><span>เวลาปัจจุบัน</span></div>
-              <V1Clock fixed={sandbox&&sandboxTime?now:undefined}/>
+              <V1Clock fixed={fixedSandboxTime?now:undefined}/>
               <div className="v1-time-divider"/>
               <p className="v1-date">{dateFormatter.format(now)}</p>
               <div className="v1-work-times">
@@ -586,14 +590,15 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
                   <button type="button" aria-pressed={(sandbox?state:previewAttendance)==='finished'} className={(sandbox?state:previewAttendance)==='finished'?'is-selected':''} onClick={()=>setExampleState('finished')}>เลิกงานแล้ว</button>
                 </div>
                 {sandbox?<div className="sandbox-controls">
-                  <label>เวลาจำลอง (ประเทศไทย)<input type="time" value={sandboxTime} onChange={e=>setSandboxTime(e.target.value)}/></label>
+                  <label>เวลาจำลอง (ประเทศไทย)<AttendanceTime value={sandboxTime} onChange={e=>setSandboxTime(e.target.value)}/></label>
+                  {!sandboxTimeValid&&<p className="preview-explanation" role="status">กรอกเวลาให้ครบในรูปแบบ 24 ชั่วโมง เช่น 17:30</p>}
                   <button type="button" className="sandbox-reset-time" onClick={()=>setSandboxTime('')}>ใช้เวลาปัจจุบัน</button>
                   <h3 className="preview-heading">จำลอง GPS / เซิร์ฟเวอร์</h3>
                   <div className="theme-options">{([['allowed','อยู่ในพื้นที่'],['outside','นอกพื้นที่'],['unavailable','GPS ไม่พร้อม'],['server-error','บันทึกไม่สำเร็จ']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={sandboxGps===value} className={sandboxGps===value?'is-selected':''} onClick={()=>setSandboxGps(value)}>{label}</button>)}</div>
                   <button type="button" className="sandbox-reset-time" onClick={()=>openInfo('แจ้งเตือนทดลอง','เตือนตอกบัตรเข้า · อีก 5 นาทีถึงเวลาเข้างาน (จำลองบนหน้าจอเท่านั้น)')}>จำลองการแจ้งเตือน</button>
                   <p className="preview-explanation">ข้อมูลทดลองอยู่ในหน่วยความจำ ไม่เขียน Firestore ไม่ส่ง Push จริง และไม่ใช้ GPS จริง</p>
                 </div>:<p className="preview-explanation">เวลาที่แสดงบนหน้าจอยังคงเป็นเวลาประเทศไทยจริง ส่วนเวลาตอกบัตรในโหมดสาธิตเป็นเพียงตัวอย่าง</p>}
-                <button className="dialog-primary" type="button" onClick={() => setDialog(null)}>ดูตัวอย่างหน้าจอ</button>
+                <button className="dialog-primary" type="button" disabled={sandbox&&!sandboxTimeValid} onClick={() => setDialog(null)}>ดูตัวอย่างหน้าจอ</button>
               </>
             ) : dialog.success ? (
               <PunchSuccess open={dialog.success.open} date={dialog.success.date}

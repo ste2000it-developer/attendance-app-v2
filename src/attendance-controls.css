@@ -31,3 +31,6 @@
 .attendance-date-part{min-width:0}
 .attendance-date-dropdown{min-width:0}
 @media(max-width:355px){.attendance-picker-inner{padding-inline:12px}.attendance-date-parts{gap:6px}.attendance-picker-sheet .attendance-date-dropdown{padding-inline:7px;font-size:16px}}
+
+/* The same HH:mm value and numeric keypad on every device. */
+input.attendance-time { text-align:center; font-variant-numeric:tabular-nums; min-width:0; max-width:100%; font-size:16px; }

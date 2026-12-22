@@ -1,7 +1,7 @@
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {createPortal} from 'react-dom';
 import {ChevronDown,TriangleAlert} from 'lucide-react';
-import {AttendanceDate} from './AttendanceControls';
+import {AttendanceDate, AttendanceTime} from './AttendanceControls';
 import JobColorPicker from './JobColorPicker';
 import {useSheetSwipe} from './useSheetSwipe';
 import {JOB_STATUS,type CalendarJob,type JobDraft,type JobStatus} from './domain/jobCalendar';
@@ -48,9 +48,9 @@ export default function CalendarJobEditor({initial,existing,canWrite,onDismiss,o
      <label>สถานที่<input maxLength={200} value={draft.location} disabled={disabled} onChange={e=>field('location',e.target.value)} placeholder="อาคารหรือไซต์งาน"/></label>
      <div className="eng-form-grid">
       <label>วันที่เริ่ม<AttendanceDate aria-label="วันที่เริ่ม" value={draft.startDate} disabled={disabled} onChange={e=>{const startDate=e.target.value;setDraft(old=>({...old,startDate,endDate:old.endDate<startDate?startDate:old.endDate}));setError('');setConfirmCancel(false);}}/></label>
-      <label>เวลาเริ่ม<input aria-label="เวลาเริ่ม" type="time" required value={draft.startTime} disabled={disabled} onChange={e=>field('startTime',e.target.value)}/></label>
+      <label>เวลาเริ่ม<AttendanceTime aria-label="เวลาเริ่ม" required value={draft.startTime} disabled={disabled} onChange={e=>field('startTime',e.target.value)}/></label>
       <label>วันที่สิ้นสุด<AttendanceDate aria-label="วันที่สิ้นสุด" value={draft.endDate} disabled={disabled} onChange={e=>field('endDate',e.target.value)}/></label>
-      <label>เวลาสิ้นสุด<input aria-label="เวลาสิ้นสุด" type="time" required value={draft.endTime} disabled={disabled} onChange={e=>field('endTime',e.target.value)}/></label>
+      <label>เวลาสิ้นสุด<AttendanceTime aria-label="เวลาสิ้นสุด" required value={draft.endTime} disabled={disabled} onChange={e=>field('endTime',e.target.value)}/></label>
      </div>
      <small className="eng-hint">หากเลิกงานเที่ยงคืน ให้เลือกวันที่ถัดไปและเวลา 00:00</small>
      {existing&&(draft.startDate!==initial.startDate||draft.endDate!==initial.endDate)&&<small className="eng-hint">ถ้าจำนวนวันเท่าเดิม ทีมจะเลื่อนตามงาน หากเพิ่มหรือลดวัน ทีมของวันที่ตัดออกจะถูกยกเลิก และวันใหม่จะได้ทีมเดิมเฉพาะเมื่อทุกวันใช้ทีมเดียวกัน</small>}

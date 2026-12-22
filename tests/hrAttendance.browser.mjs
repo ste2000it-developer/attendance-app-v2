@@ -4,7 +4,7 @@ const base=process.env.UI_BASE||'http://127.0.0.1:4175/attendance-app-v2/';
 const browser=await chromium.launch({headless:true});
 try{
  for(const width of [320,390,768,1280]){
-  const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',locale:'th-TH'});
+  const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',locale:width===390||width===1280?'en-US':'th-TH'});
   await context.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
   const page=await context.newPage();page.setDefaultTimeout(15000);
   await page.clock.setFixedTime(new Date('2026-12-22T03:00:00Z'));
@@ -18,7 +18,9 @@ try{
   const today=page.locator('.hr-report-timecard--live tbody tr').filter({hasText:'22/12/2026'});
   await today.getByRole('button',{name:'เพิ่มเวลา',exact:true}).click();
   await detail.getByRole('button',{name:'เพิ่มเวลาทำงาน'}).click();
-  await detail.getByLabel('เวลาเข้าใหม่').fill('08:00');
+  await detail.getByLabel('เวลาเข้าใหม่').fill('0800');
+  assert.equal(await detail.getByLabel('เวลาเข้าใหม่').inputValue(),'08:00');
+  assert.equal(await detail.getByLabel('เวลาเข้าใหม่').getAttribute('inputmode'),'numeric');
   const form=detail.locator('.hr-correction-form');
   assert(await form.evaluate(e=>{const b=e.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1&&[...e.querySelectorAll('input,textarea,button')].filter(x=>x.getClientRects().length).every(x=>{const q=x.getBoundingClientRect();return q.left>=b.left-1&&q.right<=b.right+1;});}));
   await detail.getByLabel('เหตุผลการแก้ไข').fill('HR เพิ่มเวลาเข้าวันนี้');
@@ -27,7 +29,8 @@ try{
   assert((await detail.innerText()).includes('08:00'));
   await detail.getByRole('button',{name:'เพิ่มเวลาทำงาน'}).click();
   assert(await detail.getByLabel('เวลาเข้าใหม่').isDisabled());
-  await detail.getByLabel('เวลาออกใหม่').fill('09:00');
+  await detail.getByLabel('เวลาออกใหม่').fill('0900');
+  assert.equal(await detail.getByLabel('เวลาออกใหม่').inputValue(),'09:00');
   await detail.getByLabel('เหตุผลการแก้ไข').fill('HR เพิ่มเวลาออกวันนี้');
   await detail.getByRole('button',{name:'บันทึกเวลา',exact:true}).click();
   await detail.getByText('บันทึกตัวอย่างแล้ว · ไม่ได้เขียนข้อมูลจริง',{exact:true}).waitFor();

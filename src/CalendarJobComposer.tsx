@@ -2,7 +2,7 @@ import SelectAllAssignees from './SelectAllAssignees';
 import {useEffect,useId,useMemo,useRef,useState,type FormEvent} from 'react';
 import {createPortal} from 'react-dom';
 import {CalendarDays,ChevronDown,Search,Users,CheckCircle2} from 'lucide-react';
-import {AttendanceDate} from './AttendanceControls';
+import {AttendanceDate, AttendanceTime} from './AttendanceControls';
 import JobColorPicker from './JobColorPicker';
 import {useSheetSwipe} from './useSheetSwipe';
 import {blankJob,jobInstant,jobAssignmentDates,validateJob,type JobDraft,type JobFields} from './domain/jobCalendar';
@@ -68,7 +68,7 @@ export default function CalendarJobComposer({date,onClose,onSaved,preview=false,
      {!draft.holiday&&<JobColorPicker value={draft.color} onChange={color=>field('color',color)} disabled={busy}/> }
     <label>ลูกค้า / โครงการ<input maxLength={150} value={draft.project} disabled={busy} onChange={e=>field('project',e.target.value)} placeholder="ชื่อโครงการ (ถ้ามี)"/></label>
     <label>สถานที่<input maxLength={200} value={draft.location} disabled={busy} onChange={e=>field('location',e.target.value)} placeholder="ระบุสถานที่"/></label>
-    <div className="cal-create-times"><label>เวลาเริ่ม<input required type="time" value={draft.startTime} disabled={busy} onChange={e=>field('startTime',e.target.value)}/></label><label>เวลาสิ้นสุด<input required type="time" value={draft.endTime} disabled={busy} onChange={e=>field('endTime',e.target.value)}/></label></div>
+    <div className="cal-create-times"><label>เวลาเริ่ม<AttendanceTime required value={draft.startTime} disabled={busy} onChange={e=>field('startTime',e.target.value)}/></label><label>เวลาสิ้นสุด<AttendanceTime required value={draft.endTime} disabled={busy} onChange={e=>field('endTime',e.target.value)}/></label></div>
     <label>วันที่สิ้นสุด<AttendanceDate aria-label="วันที่สิ้นสุด" value={draft.endDate} disabled={busy} onChange={e=>field('endDate',e.target.value)}/></label>
     {!dates.length&&<p className="cal-create-error" role="status">กรุณาตรวจสอบช่วงวันที่และเวลา หากข้ามเที่ยงคืนให้เลือกวันถัดไป</p>}
     <label>รายละเอียด<textarea rows={2} maxLength={2000} value={draft.details} disabled={busy} onChange={e=>field('details',e.target.value)} placeholder="รายละเอียดงาน (ถ้ามี)"/></label>

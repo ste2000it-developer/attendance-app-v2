@@ -199,7 +199,7 @@ body.hr-admin-active, body.hr-admin-active #root { background: #f7faf8 !importan
   background-size: 18px 18px;
   background-position: right 12px center;
 }
-.hr-card input[type="date"], .hr-card input[type="month"], .hr-card input[type="time"] {
+.hr-card input[type="date"], .hr-card input[type="month"], .hr-card input.attendance-time {
   color-scheme: light;
 }
 .hr-card input::placeholder { color: #95a8ab; }

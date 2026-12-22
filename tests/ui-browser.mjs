@@ -17,7 +17,8 @@ const checkFields=async(page,selector,expectedTimes=0)=>{
     const errors=[];
     const fields=[...root.querySelectorAll('input:not([type=hidden],[type=file],[type=checkbox],[type=radio]),textarea,select,.attendance-picker-trigger,.attendance-date-dropdown,.leave-simple-date')]
       .filter(el=>el.getClientRects().length);
-    const times=fields.filter(el=>el.type==='time');
+    const times=fields.filter(el=>el.classList.contains('attendance-time'));
+    for(const time of times)if(time.type!=='text'||time.inputMode!=='numeric'||!time.pattern)errors.push(['Clock entry must be locale-independent',time.type,time.inputMode]);
     function measure(field,mode){
       const parent=field.parentElement,style=getComputedStyle(parent);
       const box=parent.getBoundingClientRect(),rect=field.getBoundingClientRect();
@@ -26,7 +27,7 @@ const checkFields=async(page,selector,expectedTimes=0)=>{
       const id=field.getAttribute('aria-label')||field.name||field.className||field.type;
       if(rect.left<left-1||rect.right>right+1||rect.left< -1||rect.right>innerWidth+1)
         errors.push([mode,id,'outside field container',rect.left,rect.right,left,right]);
-      if(field.type==='time'){
+      if(field.classList.contains('attendance-time')){
         const save=field.closest('.history-edit-preview__form')?.querySelector('button');
         const target=save?.getBoundingClientRect()??{left,right};
         if(Math.abs(rect.left-target.left)>1||Math.abs(rect.right-target.right)>1)
@@ -34,7 +35,7 @@ const checkFields=async(page,selector,expectedTimes=0)=>{
       }
     }
     for(const field of fields)measure(field,'normal');
-    // Model the native picker adding its padding outside the declared width.
+    // Keep the previous box-sizing regression check for time entry fields.
     for(const field of times){
       const old=field.style.boxSizing;
       try{field.style.boxSizing='content-box';measure(field,'content-box');}
@@ -58,7 +59,7 @@ const focusCheck=async(page,selector)=>{
 for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
  const browser=await launcher.launch({headless:true});
  try{for(const viewport of sizes){
-  const context=await browser.newContext({viewport,reducedMotion:'reduce',locale:'th-TH'});
+  const context=await browser.newContext({viewport,reducedMotion:'reduce',locale:viewport.width===390?'en-US':'th-TH'});
   // WebKit routes local object URLs through this hook too. Allow only the
   // fixture server's origin (including its blobs), never Firebase.
   const fixture=new URL(base);
@@ -86,6 +87,13 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   const composer=page.getByRole('dialog',{name:'เพิ่มกำหนดการ',exact:true});
   await composer.getByLabel('ชื่องาน',{exact:true}).fill('QA direct calendar');
   await checkFields(page,'.cal-create-scroll',2);
+  const calendarStart=composer.getByLabel('เวลาเริ่ม',{exact:true});
+  const startBefore=await calendarStart.inputValue();
+  await calendarStart.fill('2400');
+  assert.equal(await calendarStart.inputValue(),'24:00');
+  assert.equal(await calendarStart.evaluate(e=>e.checkValidity()),false);
+  await calendarStart.fill(startBefore.replace(':',''));
+  assert.equal(await calendarStart.inputValue(),startBefore);
   assert.equal(await composer.locator('.job-color-options button').count(),5);
   assert.equal(await composer.locator('.job-color-options button small').count(),0);
   await composer.getByRole('button',{name:'สีม่วง',exact:true}).click();
@@ -276,15 +284,20 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('.history-timecard__row--entry').first().click();await check(page,'.history-popup');
   const edit=page.locator('.history-edit-preview__actions button').first();
   await edit.click();
-  await focusCheck(page,'.history-edit-preview__form input[type=time]');
-  await page.locator('.history-edit-preview__form input[type=time]').fill('08:00');
+  await focusCheck(page,'.history-edit-preview__form input.attendance-time');
+  await page.locator('.history-edit-preview__form input.attendance-time').fill('08:00');
   await checkFields(page,'.history-edit-preview__form',1);
   await page.locator('.history-popup__done').click();await page.locator('.history-popup').waitFor({state:'hidden'});
   // A technician entering midnight must see and save the following calendar date.
   await page.goto(base+'tests/ui-harness.html?overnight=1');
   await page.getByRole('button',{name:'กรอกเวลาออก',exact:false}).click();
-  const outInput=page.locator('.history-edit-preview__form input[type=time]');
-  await outInput.fill('00:00');
+  const outInput=page.locator('.history-edit-preview__form input.attendance-time');
+  await outInput.fill('2400');
+  assert.equal(await outInput.inputValue(),'24:00');
+  assert(await page.getByRole('button',{name:'บันทึกทดลอง',exact:true}).isDisabled());
+  await outInput.fill('');
+  await outInput.pressSequentially('0000');
+  assert.equal(await outInput.inputValue(),'00:00');
   await checkFields(page,'.history-edit-preview__form',1);
   assert(await page.getByRole('checkbox',{name:'ออกงานวันถัดไป'}).isChecked());
   assert((await page.locator('.history-edit-preview__form .history-out-date').innerText()).includes('08/12/2026'));
@@ -366,7 +379,8 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   // Isolated preview: correction changes only the selected time, records the
   // reason and previous pair, and clears the manual review action.
   await dayDetails.getByRole('button',{name:'แก้ไขเวลาเข้า–ออก'}).click();
-  await dayDetails.getByLabel('เวลาเข้าใหม่').fill('08:30');
+  await dayDetails.getByLabel('เวลาเข้าใหม่').fill('0830');
+  assert.equal(await dayDetails.getByLabel('เวลาเข้าใหม่').inputValue(),'08:30');
   await checkFields(page,'.hr-correction-form',2);
   await dayDetails.getByLabel('เหตุผลการแก้ไข').fill('เวลาทดลอง');
   await dayDetails.getByRole('button',{name:'บันทึกและยืนยันเวลา'}).click();
@@ -640,7 +654,11 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
    assert(devBounds&&devBounds.y>=(viewport.width<540?16:0)&&devBounds.x>=0&&devBounds.x+devBounds.width<=viewport.width+1,'Dev toolbar must clear status tint and fit viewport');
    assert(await devBar.getByRole('button',{name:'ออกจากโหมด'}).isVisible());
   await page.getByRole('button',{name:'ตัวควบคุม',exact:true}).click();
-  await page.locator('.sandbox-controls input[type=time]').fill('17:15');
+  const sandboxTime=page.locator('.sandbox-controls input.attendance-time');
+  await sandboxTime.fill('2360');
+  assert(await page.getByRole('button',{name:'ดูตัวอย่างหน้าจอ'}).isDisabled());
+  await sandboxTime.fill('1715');
+  assert.equal(await sandboxTime.inputValue(),'17:15');
   await checkFields(page,'.sandbox-controls',1);
   await page.getByRole('button',{name:'ดูตัวอย่างหน้าจอ'}).click();
   await page.locator('.v1-main-action').click();

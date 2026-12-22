@@ -16,7 +16,7 @@ import { getAuth } from 'firebase/auth';
 import { countLeaveForExport, reviewLeave, useLiveLeaves, readLeaveAttachment } from './liveLeave';
 import AdminLeavePanel, { type LeaveFilter } from './AdminLeavePanel';
 import { sortEmployeesByCode, validateEmployeeIdentity } from './domain/employeeIdentity';
-import { AttendanceDate, AttendanceSelect } from './AttendanceControls';
+import { AttendanceDate, AttendanceSelect, AttendanceTime } from './AttendanceControls';
 import { LiveSitesPanel, SandboxSitesPanel } from './LiveAttendanceAdmin';
 import LiveReportPanel from './LiveReportPanel';
 import CompanyReportPanel from './CompanyReportPanel';
@@ -754,8 +754,8 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               <form className="hr-form" onSubmit={addPunch}>
                 <div className="hr-form-grid">
                   <label>วันทำงาน<AttendanceDate name="date"  defaultValue={today} required /></label>
-                  <label>เวลาเข้า<input name="inTime" type="text" inputMode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:mm" /></label>
-                  <label>เวลาออก<input name="outTime" type="text" inputMode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:mm" /></label>
+                  <label>เวลาเข้า<AttendanceTime name="inTime" /></label>
+                  <label>เวลาออก<AttendanceTime name="outTime" /></label>
                   <label className="hr-check"><input name="nextDay" type="checkbox" /> เวลาออกเป็นวันถัดไป</label>
                   <label className="hr-check"><input name="manual" type="checkbox" /> พนักงานกรอกย้อนหลัง (รอ HR ตรวจ)</label>
                 </div>

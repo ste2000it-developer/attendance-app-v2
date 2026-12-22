@@ -13,10 +13,8 @@
   -webkit-font-smoothing: antialiased;
 }
 * { box-sizing: border-box; }
-/* Native time controls sit in vertical flex or grid labels. Stretch the
-   outer box like its siblings so padding never adds to a 100% field width
-   on iOS. Override the shared full-width rules, including portalled forms. */
-label > input[type="time"] {
+/* Keep 24-hour inputs within their flex/grid labels, including portalled forms. */
+label > input.attendance-time {
   box-sizing: border-box;
   width: auto !important;
   min-width: 0;
@@ -27,16 +25,6 @@ label > input[type="time"] {
 }
 :is(.sandbox-controls,.cal-create-times) > label {
   grid-template-columns: minmax(0, 1fr);
-}
-@supports (-webkit-touch-callout: none) {
-  label > input[type="time"] {
-    -webkit-appearance: none;
-    appearance: none;
-  }
-  input[type="time"]::-webkit-date-and-time-value {
-    min-width: 0;
-    text-align: center;
-  }
 }
 html { min-width: 320px; height: 100%; background-color: var(--device-canvas); overscroll-behavior: none; }
 body { margin: 0; min-width: 320px; min-height: 100%; background-color: var(--device-canvas); overscroll-behavior: none; }
@@ -1045,7 +1033,7 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
   border-radius:var(--ste-control-radius); background:var(--history-action);
 }
 .app-shell .history-edit-preview__form label { color:var(--history-text); font-weight:500; }
-.app-shell .history-edit-preview__form input[type="time"] {
+.app-shell .history-edit-preview__form input.attendance-time {
   background:var(--history-panel); color:var(--history-text);
   border-color:var(--history-panel-line); border-radius:var(--ste-control-radius);
 }
@@ -1110,7 +1098,7 @@ button:focus-visible { outline: 3px solid #f1ad30; outline-offset: 3px; }
 .app-shell .leave-simple-date span{padding-inline-end:17px}
 .app-shell .leave-request__arrow{flex:none}
 .app-shell .history-edit-preview__actions button{flex:1 1 125px;min-width:0;white-space:normal}
-.app-shell .history-edit-preview__form input[type=time]{min-width:0;font-size:16px}
+.app-shell .history-edit-preview__form input.attendance-time{min-width:0;font-size:16px}
 .app-shell .history-popup__times>div{min-width:0}
 .app-shell .history-popup__times strong{font-variant-numeric:tabular-nums}
 .app-shell[data-view=profile] .profile-heading__back{color:var(--employee-primary);background:#fff;border-color:#e1e5ed}

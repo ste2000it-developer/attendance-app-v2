@@ -1,3 +1,5 @@
+import {isClock24} from './domain/clock24';
+import {AttendanceTime} from './AttendanceControls';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -155,7 +157,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
     setEditing(field);setEditTime('');setEditError('');setOutNextDay(false);setOutDateChosen(false);
   };
   const saveManualTime = async () => {
-    if (!selectedDay || !editing || !editTime || !canEditSelected || saveLock.current) return;
+    if (!selectedDay || !editing || !isClock24(editTime) || !canEditSelected || saveLock.current) return;
     const row = selectedEntry;
     if (row?.[editing]) { setEditError('ช่องเวลานี้มีข้อมูลแล้ว ไม่สามารถแก้ไขได้'); return; }
     try {
@@ -401,7 +403,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
                 </div>
                 {editing && <div className="history-edit-preview__form">
                   <label>{editing === 'checkIn' ? 'เวลาเข้างาน' : 'เวลาออกงาน'}
-                    <input type="time" required value={editTime} onChange={event=>changeEditTime(event.target.value)} />
+                    <AttendanceTime required value={editTime} onChange={event=>changeEditTime(event.target.value)} />
                   </label>
                   {editing==='checkOut'&&<>
                     <label className="history-edit-preview__next">
@@ -409,7 +411,8 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
                     </label>
                     <p className="history-out-date" aria-live="polite">วันที่ออกจริง: {actualOutDate.split('-').reverse().join('/')}{editTime?' · '+editTime:''}{outNextDay?' (ข้ามวัน)':''}</p>
                   </>}
-                  <button type="button" disabled={!editTime||saving} onClick={()=>void saveManualTime()}>{saving?'กำลังบันทึก...':account?'บันทึก':'บันทึกทดลอง'}</button>
+                  {editTime&&!isClock24(editTime)&&<p className="history-edit-preview__feedback" role="status">กรอกเวลาให้ครบในรูปแบบ 24 ชั่วโมง (00:00–23:59)</p>}
+                  <button type="button" disabled={!isClock24(editTime)||saving} onClick={()=>void saveManualTime()}>{saving?'กำลังบันทึก...':account?'บันทึก':'บันทึกทดลอง'}</button>
                 </div>}
               </div>
             )}
