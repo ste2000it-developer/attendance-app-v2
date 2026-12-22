@@ -401,3 +401,34 @@ export function prepareAttendanceCorrection(date:string,old:Pick<AttendanceRecor
   if(oldIn&&oldOut&&inMs===parseInstant(oldIn)&&outMs===parseInstant(oldOut))throw new Error('เวลาไม่เปลี่ยนแปลง หากถูกต้องให้ใช้ปุ่มยืนยันเวลา');
   return {checkIn,checkOut,reason:why,changedIn:!oldIn||inMs!==parseInstant(oldIn),changedOut:!oldOut||outMs!==parseInstant(oldOut)};
 }
+
+/** HR can fill one or both blank fields; existing recorded times are never overwritten. */
+export function prepareAttendanceAddition(date:string,old:Pick<AttendanceRecord,'checkIn'|'checkOut'>|null,
+  inClock:string,outDate:string,outClock:string,reason:string,now=Date.now()){
+  const why=reason.trim();
+  if(!why||why.length>500)throw new Error('กรุณาระบุเหตุผล (ไม่เกิน 500 ตัวอักษร)');
+  parseDate(date);
+  if(date>toThaiDate(now))throw new Error('ไม่สามารถระบุเวลาในอนาคต');
+  const oldIn=old?.checkIn??null,oldOut=old?.checkOut??null;
+  const checkIn=oldIn??(inClock?new Date(bangkokInstant(date,inClock)).toISOString():null);
+  const checkOut=oldOut??(outClock?new Date(bangkokInstant(outDate,outClock)).toISOString():null);
+  const changedIn=checkIn!==oldIn,changedOut=checkOut!==oldOut;
+  if(!changedIn&&!changedOut)throw new Error('กรุณากรอกเวลาที่ขาดอย่างน้อยหนึ่งช่อง');
+  if((checkIn&&parseInstant(checkIn)>now)||(checkOut&&parseInstant(checkOut)>now))throw new Error('ไม่สามารถระบุเวลาในอนาคต');
+  if(checkOut&&toThaiDate(checkOut)<date)throw new Error('วันที่ออกต้องไม่ก่อนวันที่เริ่มงาน');
+  if(checkIn&&checkOut&&parseInstant(checkOut)<parseInstant(checkIn))throw new Error('เวลาออกต้องไม่ก่อนเวลาเข้า');
+  if(!checkIn&&checkOut&&toThaiDate(checkOut)>nextThaiDay(date,1))throw new Error('หากยังไม่มีเวลาเข้า เลือกวันที่ออกได้ไม่เกินวันถัดไป');
+  return {checkIn,checkOut,reason:why,changedIn,changedOut};
+}
+
+/** Plan the state document transition atomically with the HR attendance write. */
+export function hrAttendanceStateAction(date:string,today:string,state:{open?:boolean;date?:string}|undefined,
+  row:Pick<AttendanceRecord,'checkIn'|'checkOut'>):'open'|'close'|'none' {
+  if(date===today&&state?.open&&state.date!==date)throw new Error('พนักงานยังมีกะก่อนหน้าที่เปิดอยู่ กรุณาตรวจสอบกะนั้นก่อน');
+  if(state?.open&&state.date===date&&row.checkIn&&row.checkOut)return 'close';
+  if(date===today&&row.checkIn&&!row.checkOut){
+    if(state?.open)throw new Error('พนักงานมีกะที่เปิดอยู่แล้ว กรุณาตรวจสอบเวลาเดิม');
+    return 'open';
+  }
+  return 'none';
+}

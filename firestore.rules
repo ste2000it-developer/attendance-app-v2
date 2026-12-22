@@ -184,6 +184,8 @@ service cloud.firestore {
       allow update: if employeeOwner(uid) && newStateValid(uid)
         && ((resource.data.open == false && request.resource.data.open == true && request.resource.data.date != resource.data.date)
           || (resource.data.open == true && request.resource.data.open == false && request.resource.data.date == resource.data.date));
+      allow create: if isAdmin() && correctionOpensState(uid);
+      allow update: if isAdmin() && resource.data.open == false && correctionOpensState(uid);
       allow update: if isAdmin() && resource.data.open == true
         && request.resource.data.keys().hasOnly(['date','open'])
         && request.resource.data.open == false && request.resource.data.date == resource.data.date
@@ -233,17 +235,44 @@ service cloud.firestore {
       );
     }
 
-    // Admin corrections are complete pairs with an immutable, atomically linked audit record.
+    // Admin additions and corrections have an immutable, atomically linked audit record.
+    // A partial row may fill a missing timestamp, but may never erase an existing one.
+    // A same-day HR check-in without checkout must atomically open attendanceState.
     // Existing GPS evidence, employee flags and exemption metadata are not editable here.
     function correctionTarget(uid) {
       let person = get(/databases/$(database)/documents/users/$(uid)).data;
       return person.role in ['employee','engineer','dev'];
     }
-    function correctionStateValid(uid,date) {
+    function correctionStateValid(uid,date,row) {
       let path = /databases/$(database)/documents/attendanceState/$(uid);
-      return !exists(path) || get(path).data.open == false
-        || (get(path).data.date == date && stateAfter(uid,date,false))
-        || (get(path).data.date != date && date != bangkokDate());
+      let opensToday = date == bangkokDate() && row.checkIn != null && row.checkOut == null;
+      return (opensToday && stateBeforeAllowsIn(uid) && stateAfter(uid,date,true))
+        || (!opensToday && (!exists(path) || get(path).data.open == false
+          || (get(path).data.date == date && row.checkIn != null && row.checkOut != null && stateAfter(uid,date,false))
+          || (get(path).data.date != date && date != bangkokDate())));
+    }
+    function correctionPairValid(date,row,old) {
+      return row.keys().hasAll(['checkIn','checkOut'])
+        && (row.checkIn != null || row.checkOut != null)
+        && (row.checkIn == null || manualTimeValid(date,row.checkIn,false))
+        && (row.checkOut == null || (row.checkOut is timestamp && row.checkOut <= request.time))
+        && (
+          (row.checkIn is timestamp && row.checkOut is timestamp && row.checkOut >= row.checkIn)
+          || (row.checkOut == null && old.get('checkOut',null) == null && old.get('checkIn',null) == null)
+          || (row.checkIn == null && old.get('checkIn',null) == null && old.get('checkOut',null) == null
+              && manualTimeValid(date,row.checkOut,true))
+        );
+    }
+    function correctionOpensState(uid) {
+      let s = request.resource.data;
+      let p = /databases/$(database)/documents/attendance/$(uid)/days/$(s.date);
+      let row = getAfter(p).data;
+      return s.keys().hasOnly(['date','open']) && s.date == bangkokDate() && s.open == true
+        && row.checkIn is timestamp && row.checkOut == null && row.hrCorrectedIn == true
+        && row.hrReviewed == false && row.hrReviewedAt == request.time
+        && row.hrReviewedBy == request.auth.uid && row.correctionId is string
+        && (!exists(p) || (get(p).data.get('checkIn',null) == null
+          && get(p).data.get('correctionId','') != row.correctionId));
     }
     function correctionAuditMatches(uid,date,row,old) {
       let p = /databases/$(database)/documents/attendance/$(uid)/days/$(date)/corrections/$(row.correctionId);
@@ -257,13 +286,13 @@ service cloud.firestore {
     }
     function correctionValid(uid,date,row,old) {
       return correctionTarget(uid)
-        && manualTimeValid(date,row.checkIn,false)
-        && row.checkOut is timestamp && row.checkOut >= row.checkIn && row.checkOut <= request.time
+        && correctionPairValid(date,row,old)
         && (row.checkIn != old.get('checkIn',null) || row.checkOut != old.get('checkOut',null))
         && row.hrCorrectedIn == (old.get('hrCorrectedIn',false) || row.checkIn != old.get('checkIn',null))
         && row.hrCorrectedOut == (old.get('hrCorrectedOut',false) || row.checkOut != old.get('checkOut',null))
-        && row.hrReviewed == true && row.hrReviewedAt == request.time && row.hrReviewedBy == request.auth.uid
-        && correctionStateValid(uid,date) && correctionAuditMatches(uid,date,row,old);
+        && row.hrReviewed == (row.checkIn != null && row.checkOut != null)
+        && row.hrReviewedAt == request.time && row.hrReviewedBy == request.auth.uid
+        && correctionStateValid(uid,date,row) && correctionAuditMatches(uid,date,row,old);
     }
     function correctionClosesState(uid,date) {
       let p = /databases/$(database)/documents/attendance/$(uid)/days/$(date);
@@ -281,7 +310,7 @@ service cloud.firestore {
         && siteValid(request.resource.data.inSiteId,request.resource.data.inPoint,request.resource.data.inAccuracy,false)
         && stateBeforeAllowsIn(uid) && stateAfter(uid,date,true);
       allow create: if employeeOwner(uid) && manualCreate(uid,date);
-      allow create: if isAdmin() && date != bangkokDate()
+      allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(['checkIn','checkOut','hrCorrectedIn','hrCorrectedOut','hrReviewed','hrReviewedAt','hrReviewedBy','correctionId'])
         && correctionValid(uid,date,request.resource.data,{});
       allow update: if isAdmin()

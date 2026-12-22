@@ -9,3 +9,6 @@
 @media (max-width: 381px) {
   .hr-correction-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.hr-page .hr-add-time{display:flex;align-items:center;justify-content:flex-start;gap:3px;width:max-content;max-width:100%;min-height:36px;}
+.hr-page .hr-correction>.hr-inline-actions{flex-wrap:wrap;}

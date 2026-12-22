@@ -1,0 +1,28 @@
+name: HR attendance security checks
+on:
+  push:
+    branches: [main, feat/hr-attendance-add]
+    paths:
+      - 'firestore.rules'
+      - 'src/domain/attendanceRules.ts'
+      - 'src/liveAttendanceCorrection.ts'
+      - 'tests/hrAttendance.rules.mjs'
+      - '.github/workflows/hr-time-rules.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  firestore-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-save --package-lock=false --legacy-peer-deps @firebase/rules-unit-testing firebase-tools
+      - run: npx firebase emulators:exec --only firestore --project demo-ste-hr-time "node --experimental-strip-types tests/hrAttendance.rules.mjs"
