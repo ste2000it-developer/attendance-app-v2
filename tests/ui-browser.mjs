@@ -376,26 +376,6 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await dayDetails.locator('.hr-correction-history summary').click();
   assert((await dayDetails.locator('.hr-correction-history').innerText()).includes('เวลาทดลอง'));
   assert((await dayDetails.locator('.hr-correction-history').innerText()).includes('08:00'));
-  // HR can create a new entry today, and add checkout later without touching entry time.
-  await page.clock.setFixedTime(new Date('2026-12-22T03:00:00Z'));
-  await page.getByRole('button',{name:'กลับรายเดือน'}).click();
-  const blankToday=page.locator('.hr-report-timecard--live tbody tr').filter({hasText:'22/12/2026'});
-  await blankToday.getByRole('button',{name:'เพิ่มเวลา',exact:true}).click();
-  await dayDetails.getByRole('button',{name:'เพิ่มเวลาทำงาน'}).click();
-  await dayDetails.getByLabel('เวลาเข้าใหม่').fill('08:00');
-  await checkFields(page,'.hr-correction-form',2);
-  await dayDetails.getByLabel('เหตุผลการแก้ไข').fill('HR เพิ่มเวลาเข้าวันนี้');
-  await dayDetails.getByRole('button',{name:'บันทึกเวลา',exact:true}).click();
-  await dayDetails.getByText('บันทึกตัวอย่างแล้ว · ไม่ได้เขียนข้อมูลจริง',{exact:true}).waitFor();
-  assert((await dayDetails.innerText()).includes('08:00'));
-  await dayDetails.getByRole('button',{name:'เพิ่มเวลาทำงาน'}).click();
-  assert(await dayDetails.getByLabel('เวลาเข้าใหม่').isDisabled());
-  await dayDetails.getByLabel('เวลาออกใหม่').fill('09:00');
-  await dayDetails.getByLabel('เหตุผลการแก้ไข').fill('HR เพิ่มเวลาออกวันนี้');
-  await dayDetails.getByRole('button',{name:'บันทึกเวลา',exact:true}).click();
-  await dayDetails.getByText('บันทึกตัวอย่างแล้ว · ไม่ได้เขียนข้อมูลจริง',{exact:true}).waitFor();
-  assert.equal(await dayDetails.getByRole('button',{name:'เพิ่มเวลาทำงาน'}).count(),0);
-  assert((await dayDetails.innerText()).includes('09:00'));
   // The 25th belongs to the next month's cycle without opening a picker.
   await page.clock.setFixedTime(new Date('2026-12-26T03:00:00Z'));
   await page.goto(base+'?hr-preview=1&hr-sample=1');

@@ -7,6 +7,9 @@ on:
       - 'src/domain/attendanceRules.ts'
       - 'src/liveAttendanceCorrection.ts'
       - 'tests/hrAttendance.rules.mjs'
+      - 'tests/hrAttendance.browser.mjs'
+      - 'src/AttendanceCorrection.tsx'
+      - 'src/LiveReportPanel.tsx'
       - '.github/workflows/hr-time-rules.yml'
   workflow_dispatch:
 permissions:
@@ -19,10 +22,25 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - run: npm install --no-save --package-lock=false --legacy-peer-deps @firebase/rules-unit-testing firebase-tools
       - run: npx firebase emulators:exec --only firestore --project demo-ste-hr-time "node --experimental-strip-types tests/hrAttendance.rules.mjs"
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run dev -- --port 4175 > /tmp/ste-hr-ui.log 2>&1 &
+          for i in {1..60}; do curl -fsS http://127.0.0.1:4175/attendance-app-v2/ >/dev/null && break; sleep 1; done
+          node tests/hrAttendance.browser.mjs
