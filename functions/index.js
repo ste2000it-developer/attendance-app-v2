@@ -175,10 +175,18 @@ exports.resetDevTestData=onCall({region,timeoutSeconds:60},async request=>{
 /* Engineer job management. Server-side only: no HR document access for engineers. */
 const {Timestamp}=require("firebase-admin/firestore");
 const jt=require("./job-teams");
+// Fetch each linked job once in the same transaction. Old assignments need
+// no migration; their parent timestamps are used instead of flattened details.
+async function readAssignmentJobs(tx,assignments,exclude){
+ const ids=[...new Set(assignments.filter(a=>a.status==="assigned"&&a.jobId!==exclude&&typeof a.jobId==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(a.jobId)).map(a=>a.jobId))];
+ if(!ids.length)return new Map();
+ const snapshots=await tx.getAll(...ids.map(id=>db.doc("companyJobs/"+id)));
+ return new Map(snapshots.filter(s=>s.exists).map(s=>[s.id,s.data()]));
+}
 exports.manageCompanyJobs=onCall({region,timeoutSeconds:90},async request=>{
  const uid=request.auth?.uid;
  if(!uid||request.auth.token.email_verified!==true||request.auth.token.firebase?.sign_in_provider!=="google.com")throw new HttpsError("unauthenticated","กรุณาเข้าสู่ระบบ");
- const {op:requestedOp,jobId,date,through,revision:expected,employeeIds,acknowledge,fields}=request.data??{};
+ const {op:requestedOp,jobId,date,through,startsAt,endsAt,revision:expected,employeeIds,acknowledge,fields}=request.data??{};
  // Explicit versioned operations prevent an older deployed function from
  // accepting a color-bearing write while silently discarding the color.
  const holidayWrite=["createWithTeamColorHoliday","editColorHoliday"].includes(requestedOp);
@@ -191,8 +199,14 @@ exports.manageCompanyJobs=onCall({region,timeoutSeconds:90},async request=>{
  if(op==="dayOverview"||op==="team"||op==="saveTeam"){try{jt.dayStart(date);}catch(e){throw invalid(e);}}
  let changes;
  if(op==="edit"||op==="createWithTeam"){try{changes=jt.validateFields(fields);}catch(e){throw invalid(e);}}
- let dates;
- if(op==="creationRoster"||op==="createWithTeam"){try{dates=op==="creationRoster"?jt.datesBetween(date,through):jt.creationDates(changes);}catch(e){throw invalid(e);}}
+ let dates,proposed=changes;
+ if(op==="creationRoster"||op==="createWithTeam"){
+  try{
+   if(op==="creationRoster"&&(startsAt!==undefined||endsAt!==undefined))proposed=jt.validateRange(startsAt,endsAt);
+   dates=proposed?jt.creationDates(proposed):jt.datesBetween(date,through);
+   if(op==="creationRoster"&&proposed&&(dates[0]!==date||dates.at(-1)!==through))throw Error("ช่วงวันเวลาไม่ถูกต้อง");
+  }catch(e){throw invalid(e);}
+ }
  if(["saveTeam","createWithTeam"].includes(op)&&(!Array.isArray(employeeIds)||employeeIds.length>100||employeeIds.some(x=>typeof x!=="string"||!x||x.length>128||x.includes("/"))||new Set(employeeIds).size!==employeeIds.length))throw new HttpsError("invalid-argument","เลือกช่างไม่ถูกต้อง");
  return db.runTransaction(async tx=>{
   const actor=(await tx.get(db.doc("users/"+uid))).data();
@@ -217,7 +231,9 @@ exports.manageCompanyJobs=onCall({region,timeoutSeconds:90},async request=>{
      tx.get(db.collection("assignments").where("date",">=",dates[0]).where("date","<=",dates[dates.length-1])),
      tx.get(db.collection("leaveRequests").where("endDate",">=",dates[0]))
     ]);
-    roster=jt.creationRoster(dates,people.docs.map(p=>({...p.data(),id:p.id})),dayRows.docs.map(a=>a.data()),leaveRows.docs.map(l=>l.data()));
+    const work=dayRows.docs.map(a=>a.data());
+    const jobs=proposed?await readAssignmentJobs(tx,work):new Map();
+    roster=jt.creationRoster(dates,people.docs.map(p=>({...p.data(),id:p.id})),work,leaveRows.docs.map(l=>l.data()),proposed,jobs);
    }
    if(!creating)return {people:roster};
    const byId=new Map(roster.map(p=>[p.id,p]));
@@ -274,8 +290,8 @@ exports.manageCompanyJobs=onCall({region,timeoutSeconds:90},async request=>{
     if(doc)remaining.delete(doc.id);
     else added.push(row);
    }
-   if(added.length){
-    const days=added.map(r=>r.date).sort();
+   if(moved&&target.length){
+    const days=target.map(r=>r.date).sort();
     const [people,others,leaves]=await Promise.all([
      tx.get(db.collection("users").where("active","==",true)),
      tx.get(db.collection("assignments").where("date",">=",days[0]).where("date","<=",days.at(-1))),
@@ -283,11 +299,21 @@ exports.manageCompanyJobs=onCall({region,timeoutSeconds:90},async request=>{
     ]);
     const roster=new Map(people.docs.map(d=>[d.id,d.data()]));
     const work=others.docs.map(d=>d.data()),leave=leaves.docs.map(d=>d.data());
-    for(const {employeeId,date} of added){
+    const jobs=await readAssignmentJobs(tx,work,jobId);
+    for(const {employeeId,date} of target){
      const person=roster.get(employeeId);
-     if(!jt.eligibleAssignee(person))throw new HttpsError("failed-precondition","มีพนักงานที่ไม่พร้อมรับงาน กรุณาตรวจสอบทีม");
-     const warnings=jt.warnings(employeeId,date,jobId,work,leave);
-     if(warnings.length)throw new HttpsError("failed-precondition",person.code+" วันที่ "+date.split("-").reverse().join("/")+" "+warnings.join(" และ ")+" กรุณาตรวจสอบทีมก่อนเลื่อนงาน");
+     const isAdded=added.some(a=>a.employeeId===employeeId&&a.date===date);
+     let warnings=[];
+     if(isAdded){
+      if(!jt.eligibleAssignee(person))throw new HttpsError("failed-precondition","มีพนักงานที่ไม่พร้อมรับงาน กรุณาตรวจสอบทีม");
+      warnings=jt.warnings(employeeId,date,jobId,work,leave,next,jobs);
+     }else{
+      // Retained dates may now have a new time conflict. Keep previously
+      // acknowledged overlaps, but do not silently introduce new ones.
+      const before=new Set(jt.conflictingAssignments(employeeId,date,jobId,work,job,jobs));
+      if(jt.conflictingAssignments(employeeId,date,jobId,work,next,jobs).some(a=>!before.has(a)))warnings=["เวลาทับซ้อนกับงานอื่น"];
+     }
+     if(warnings.length)throw new HttpsError("failed-precondition",(person?.code??employeeId)+" วันที่ "+date.split("-").reverse().join("/")+" "+warnings.join(" และ ")+" กรุณาตรวจสอบทีมก่อนเลื่อนงาน");
     }
    }
    for(const doc of active){
@@ -309,7 +335,9 @@ exports.manageCompanyJobs=onCall({region,timeoutSeconds:90},async request=>{
   const current=active.filter(a=>a.data().date===date);
   const previous=jt.dateOf(jt.dayStart(date)-jt.DAY);
   const currentIds=[...new Set(current.map(a=>a.data().employeeId))];
-  const roster=people.docs.filter(p=>jt.eligibleAssignee(p.data())).map(p=>({id:p.id,code:p.data().code,name:[p.data().firstName,p.data().lastName].filter(Boolean).join(" "),nickname:p.data().nickname??"",warnings:jt.warnings(p.id,date,jobId,dayRows.docs.map(a=>a.data()),leaveRows.docs.map(a=>a.data()))})).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
+  const work=dayRows.docs.map(a=>a.data()),leave=leaveRows.docs.map(a=>a.data());
+  const jobs=await readAssignmentJobs(tx,work,jobId);
+  const roster=people.docs.filter(p=>jt.eligibleAssignee(p.data())).map(p=>({id:p.id,code:p.data().code,name:[p.data().firstName,p.data().lastName].filter(Boolean).join(" "),nickname:p.data().nickname??"",warnings:jt.warnings(p.id,date,jobId,work,leave,job,jobs)})).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
   const valid=new Set(roster.map(p=>p.id));
   if(op==="team"){
    // Do not expose HR reasons, leave types, emails, or documents.

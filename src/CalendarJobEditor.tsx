@@ -52,6 +52,7 @@ export default function CalendarJobEditor({initial,existing,canWrite,onDismiss,o
       <label>วันที่สิ้นสุด<AttendanceDate aria-label="วันที่สิ้นสุด" value={draft.endDate} disabled={disabled} onChange={e=>field('endDate',e.target.value)}/></label>
       <label>เวลาสิ้นสุด<AttendanceTime aria-label="เวลาสิ้นสุด" required value={draft.endTime} disabled={disabled} onChange={e=>field('endTime',e.target.value)}/></label>
      </div>
+     {!draft.holiday&&draft.endDate>draft.startDate&&draft.startTime<draft.endTime&&<small className="eng-hint">เวลา {draft.startTime} – {draft.endTime} ของทุกวันในช่วงที่เลือก</small>}
      <small className="eng-hint">หากเลิกงานเที่ยงคืน ให้เลือกวันที่ถัดไปและเวลา 00:00</small>
      {existing&&(draft.startDate!==initial.startDate||draft.endDate!==initial.endDate)&&<small className="eng-hint">ถ้าจำนวนวันเท่าเดิม ทีมจะเลื่อนตามงาน หากเพิ่มหรือลดวัน ทีมของวันที่ตัดออกจะถูกยกเลิก และวันใหม่จะได้ทีมเดิมเฉพาะเมื่อทุกวันใช้ทีมเดียวกัน</small>}
      <label>รายละเอียด<textarea rows={3} maxLength={2000} value={draft.details} disabled={disabled} onChange={e=>field('details',e.target.value)} placeholder="รายละเอียดที่ทีมงานควรทราบ"/></label>

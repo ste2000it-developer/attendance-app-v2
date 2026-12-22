@@ -1,10 +1,11 @@
+import {dailyJobLabel} from '../functions/job-time-windows.mjs';
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {ArrowLeft,CalendarDays,ChevronLeft,ChevronRight,Clock3,MapPin,Plus,RefreshCw,BriefcaseBusiness,ChevronDown,CheckCircle2} from 'lucide-react';
 import type {LiveAccount} from './liveAccount';
 import {canAccessEngineer} from './domain/adminAccess';
 import {AttendanceDate, AttendanceTime} from './AttendanceControls';
 import {useSheetSwipe} from './useSheetSwipe';
-import {blankJob,calendarDays,jobDate,jobTime,jobDraft,jobsOnDay,monthShift,JOB_STATUS} from './domain/jobCalendar';
+import {blankJob,calendarDays,jobDate,jobDraft,jobsOnDay,monthShift,JOB_STATUS} from './domain/jobCalendar';
 import type {CalendarJob,JobDraft,JobStatus} from './domain/jobCalendar';
 import {cancelCompanyJob,saveCompanyJob,useJobCalendar} from './liveJobCalendar';
 import './engineer-workspace.css';
@@ -13,7 +14,7 @@ const weekday=['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.'];
 const months=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const dateLabel=(d:string)=>d.split('-').reverse().join('/');
 const monthLabel=(m:string)=>months[Number(m.slice(5))-1]+' '+m.slice(0,4);
-const jobSpan=(j:CalendarJob)=>dateLabel(jobDate(j.startsAt))+' '+jobTime(j.startsAt)+' – '+(jobDate(j.startsAt)!==jobDate(j.endsAt)?dateLabel(jobDate(j.endsAt))+' ':'')+jobTime(j.endsAt);
+
 function Status({status}:{status:JobStatus}){return <span className={'eng-status eng-'+status}>{JOB_STATUS[status]}</span>;}
 
 function JobEditor({initial,existing,canWrite,onDismiss,onSaved}:{initial:JobDraft;existing?:CalendarJob;canWrite:boolean;onDismiss:()=>void;onSaved:(message:string,date:string)=>void}){
@@ -49,6 +50,7 @@ function JobEditor({initial,existing,canWrite,onDismiss,onSaved}:{initial:JobDra
       <label>วันที่สิ้นสุด<AttendanceDate aria-label="วันที่สิ้นสุด" value={draft.endDate} disabled={disabled} onChange={e=>field('endDate',e.target.value)}/></label>
       <label>เวลาสิ้นสุด<AttendanceTime aria-label="เวลาสิ้นสุด" required value={draft.endTime} disabled={disabled} onChange={e=>field('endTime',e.target.value)}/></label>
      </div>
+     {!draft.holiday&&draft.endDate>draft.startDate&&draft.startTime<draft.endTime&&<small className="eng-hint">เวลา {draft.startTime} – {draft.endTime} ของทุกวันในช่วงที่เลือก</small>}
      <small className="eng-hint">หากเลิกงานเที่ยงคืน ให้เลือกวันที่ถัดไปและเวลา 00:00</small>
      <label>รายละเอียด<textarea rows={3} maxLength={2000} value={draft.details} disabled={disabled} onChange={e=>field('details',e.target.value)} placeholder="รายละเอียดที่ทีมงานควรทราบ"/></label>
      {existing&&!closed&&<label>สถานะ<select value={draft.status} disabled={disabled} onChange={e=>field('status',e.target.value as JobStatus)}>{(['unassigned','in_progress','completed'] as const).map(s=><option key={s} value={s}>{JOB_STATUS[s]}</option>)}</select></label>}
@@ -106,7 +108,7 @@ export default function EngineerWorkspace({account,onBack}:{account:LiveAccount;
        <div className="eng-job-head"><Status status={job.status}/><ChevronRight size={18}/></div><strong>{job.title}</strong>
        {job.project&&<span><BriefcaseBusiness size={15}/>{job.project}</span>}
        {job.location&&<span><MapPin size={15}/>{job.location}</span>}
-       <span><Clock3 size={15}/>{jobSpan(job)}</span>
+       <span><Clock3 size={15}/>{dailyJobLabel(job,selected)}</span>
        {job.details&&<p>{job.details}</p>}
       </button>)}</div>:writable?<div className="eng-empty"><CalendarDays size={34}/><strong>ยังไม่มีกำหนดการ</strong><button type="button" onClick={showNew}>+ สร้างงานในวันนี้</button></div>:null}
     </section>

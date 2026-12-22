@@ -1,6 +1,7 @@
+import {dailyJobLabel,jobsOverlapOnDate} from '../functions/job-time-windows.mjs';
 import {planTeam} from '../functions/reschedule.mjs';
 import {toThaiDate,type EmployeeWorkPattern} from './domain/attendanceRules';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CalendarDays,
@@ -19,7 +20,7 @@ import {useCompanyHolidayCalendar} from './liveReports';
 import {resolveCompanyHolidays} from '../functions/company-holidays.mjs';
 import type { Assignment } from './liveAssignments';
 import {useJobCalendar} from './liveJobCalendar';
-import {jobInstant,jobTime,JOB_DAY_MS,jobsOnDay,jobAssignmentDates,jobDate,jobDraft,validateJob,calendarEventColor,type CalendarJob,type JobDraft,type JobColor} from './domain/jobCalendar';
+import {jobInstant,JOB_DAY_MS,jobsOnDay,jobAssignmentDates,jobDate,jobDraft,validateJob,calendarEventColor,type CalendarJob,type JobDraft,type JobColor} from './domain/jobCalendar';
 import CalendarJobComposer,{demoPeople,type CreateCalendarJob} from './CalendarJobComposer';
 import CalendarJobEditor from './CalendarJobEditor';
 import {COMPANY_HOLIDAYS_2026} from './domain/companyHolidays2026';
@@ -90,10 +91,19 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
   const [demoAssignments,setDemoAssignments]=useState<Assignment[]>([]);
   const mayCreate=(live&&canManage&&!sandbox)||editorPreview;
   const saveDemo:CreateCalendarJob=async(fields,ids,id)=>{setDemoJobs(old=>[...old,{...fields,id,status:ids.length?'assigned':'unassigned',revision:'demo'}]);setDemoAssignments(old=>[...old,...jobAssignmentDates(fields.startsAt,fields.endsAt).flatMap(date=>ids.map(employeeId=>({id:id+':'+date+':'+employeeId,jobId:id,employeeId,date,title:fields.title,details:fields.details,status:'assigned' as const})))]);};
+  const demoConflicts=useCallback((job:{startsAt:number;endsAt:number;id?:string},date:string,id:string)=>demoAssignments.filter(a=>{
+    if(a.employeeId!==id||a.date!==date||a.status!=='assigned'||a.jobId===job.id)return false;
+    const other=demoJobs.find(j=>j.id===a.jobId);
+    return !other||jobsOverlapOnDate(job,other,date);
+  }),[demoAssignments,demoJobs]);
+  const previewRoster=useCallback((period:{startsAt:number;endsAt:number;dates:string[]})=>demoPeople.map(p=>{
+    const conflictDays=period.dates.filter(d=>demoConflicts(period,d,p.id).length).length;
+    return {...p,warnings:[...new Set([...p.warnings,...(conflictDays?['เวลาทับซ้อนกับงานอื่น']:[])])],conflictDays:Math.max(p.conflictDays,conflictDays)};
+  }),[demoConflicts]);
   const demoTeamSource=useMemo<TeamSource>(()=>({
-    load:async(job,date)=>({revision:job.revision,selected:demoAssignments.filter(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned').map(a=>a.employeeId),previous:demoAssignments.filter(a=>a.jobId===job.id&&a.date===jobDate(jobInstant(date)-JOB_DAY_MS)&&a.status==='assigned').map(a=>a.employeeId),people:demoPeople.map(p=>({...p,warnings:[...new Set([...p.warnings,...(demoAssignments.some(a=>a.employeeId===p.id&&a.date===date&&a.status==='assigned'&&a.jobId!==job.id)?['ติดงานอื่นในวันเดียวกัน']:[])])]}))}),
+    load:async(job,date)=>({revision:job.revision,selected:demoAssignments.filter(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned').map(a=>a.employeeId),previous:demoAssignments.filter(a=>a.jobId===job.id&&a.date===jobDate(jobInstant(date)-JOB_DAY_MS)&&a.status==='assigned').map(a=>a.employeeId),people:demoPeople.map(p=>({...p,warnings:[...new Set([...p.warnings,...(demoConflicts(job,date,p.id).length?['เวลาทับซ้อนกับงานอื่น']:[])])]}))}),
     save:async(job,date,_revision,ids)=>{const next=[...demoAssignments.filter(a=>a.jobId!==job.id||a.date!==date),...ids.map(employeeId=>({id:job.id+':'+date+':'+employeeId,jobId:job.id,employeeId,date,title:job.title,details:job.details,status:'assigned' as const}))];setDemoAssignments(next);setDemoJobs(old=>old.map(j=>j.id===job.id?{...j,status:j.status==='assigned'||j.status==='unassigned'?(next.some(a=>a.jobId===j.id&&a.status==='assigned')?'assigned':'unassigned'):j.status}:j));}
-  }),[demoAssignments]);
+  }),[demoAssignments,demoJobs,demoConflicts]);
   const editDemo=(draft:JobDraft,existing:CalendarJob|undefined,cancel:boolean)=>{
     if(!existing)return;
     if(cancel){setDemoJobs(old=>old.map(j=>j.id===existing.id?{...j,status:'cancelled'}:j));setDemoAssignments(old=>old.filter(a=>a.jobId!==existing.id));return;}
@@ -103,8 +113,9 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
     const staffed=target.length>0;
     for(const row of target){
       const matches=(a:Assignment)=>a.employeeId===row.employeeId&&a.date===row.date;
-      if(!current.some(matches)&&demoAssignments.some(a=>a.jobId!==existing.id&&a.status==='assigned'&&matches(a)))
-        throw Error('ติดงานอื่นในวันเดียวกัน '+row.date);
+      const before=current.some(matches)?new Set(demoConflicts(existing,row.date,row.employeeId)):new Set();
+      if(demoConflicts({...fields,id:existing.id},row.date,row.employeeId).some(a=>!before.has(a)))
+        throw Error('เวลาทับซ้อนกับงานอื่น '+row.date);
     }
     setDemoJobs(old=>old.map(j=>j.id===existing.id?{...j,...fields,holiday:!!fields.holiday,status:fields.status==='assigned'||fields.status==='unassigned'?(staffed?'assigned':'unassigned'):fields.status}:j));
     setDemoAssignments(old=>[...old.filter(a=>a.jobId!==existing.id),...target.map(row=>({
@@ -149,7 +160,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
   const confirmedJobs=editorPreview||(companyJobs.confirmed&&!companyJobs.error);
   const schedules: Record<number, WorkEvent[]> = (live||editorPreview) ? Object.fromEntries([...holidayNames].filter(([d]) => d.startsWith(monthPrefix)).map(([d,title]) => [Number(d.slice(8)), [{id:d,title,time:'ตลอดวัน',holiday:true}]])) : year === 2026 && month === 9 ? Object.fromEntries(Object.entries(sampleSchedules).map(([day,events])=>[day,[...events]])) : {};
   if(sandbox){const iso=toThaiDate(now);if(iso.startsWith(monthPrefix))(schedules[Number(iso.slice(-2))]??=[]).push({id:'sandbox-today',title:'ตรวจสอบหน้างาน (ทดลอง)',time:'08:00 – 17:00',location:'สำนักงานทดสอบ'});}
-  if((live||editorPreview)&&confirmedJobs){for(let day=1;day<=new Date(Date.UTC(year,month+1,0)).getUTCDate();day++){const date=monthPrefix+String(day).padStart(2,'0'),from=jobInstant(date);for(const job of jobsOnDay(visibleJobs,date)){if(job.status==='cancelled')continue;const own=ownAssignments.some(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned');(schedules[day]??=[]).push({id:job.id+':'+date,holiday:job.holiday,title:job.holiday?'วันหยุดบริษัท · '+job.title:job.title,time:jobTime(Math.max(from,job.startsAt))+' – '+(job.endsAt>=from+JOB_DAY_MS?'24:00':jobTime(job.endsAt)),location:job.location,own,job,color:job.color,note:[job.project,job.details].filter(Boolean).join('\n')});}}}
+  if((live||editorPreview)&&confirmedJobs){for(let day=1;day<=new Date(Date.UTC(year,month+1,0)).getUTCDate();day++){const date=monthPrefix+String(day).padStart(2,'0');for(const job of jobsOnDay(visibleJobs,date)){if(job.status==='cancelled')continue;const own=ownAssignments.some(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned');(schedules[day]??=[]).push({id:job.id+':'+date,holiday:job.holiday,title:job.holiday?'วันหยุดบริษัท · '+job.title:job.title,time:dailyJobLabel(job,date),location:job.location,own,job,color:job.color,note:[job.project,job.details].filter(Boolean).join('\n')});}}}
   if(live){for(const row of assignments){if(row.status!=='assigned'||!row.date.startsWith(monthPrefix)||(row.jobId&&companyJobs.confirmed&&!companyJobs.error&&companyJobs.rows.some(j=>j.id===row.jobId&&j.status!=='cancelled')))continue;const day=Number(row.date.slice(8));(schedules[day]??=[]).push({id:row.id,title:row.title,time:'งานประจำวัน',note:row.details});}}
   const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
@@ -387,7 +398,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
       )}
       {editing&&mayCreate&&<CalendarJobEditor initial={jobDraft(editing)} existing={editing} canWrite={confirmedJobs} previewSave={editorPreview?editDemo:undefined} onDismiss={()=>setEditing(null)} onSaved={(message,date)=>{setEditing(null);setMonthDate(new Date(Date.UTC(Number(date.slice(0,4)),Number(date.slice(5,7))-1,1)));setSelectedDay(Number(date.slice(8)));setSavedNotice(message);}}/>}
       {team&&mayCreate&&<JobTeamEditor job={team.job} date={team.date} provider={editorPreview?demoTeamSource:undefined} onClose={()=>setTeam(null)} onSaved={()=>{setTeam(null);setSavedNotice('บันทึกผู้รับผิดชอบเรียบร้อย');}}/>}
-      {compose&&mayCreate&&<CalendarJobComposer key={compose} date={compose} preview={editorPreview} savePreview={saveDemo} onClose={()=>setCompose(null)} onSaved={()=>{setCompose(null);setSavedNotice(editorPreview?'บันทึกกำหนดการทดลองแล้ว':'บันทึกกำหนดการเรียบร้อย');}}/>}
+      {compose&&mayCreate&&<CalendarJobComposer key={compose} date={compose} preview={editorPreview} savePreview={saveDemo} previewRoster={previewRoster} onClose={()=>setCompose(null)} onSaved={()=>{setCompose(null);setSavedNotice(editorPreview?'บันทึกกำหนดการทดลองแล้ว':'บันทึกกำหนดการเรียบร้อย');}}/>}
     </main>
   );
 }

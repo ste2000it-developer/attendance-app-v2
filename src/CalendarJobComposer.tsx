@@ -17,7 +17,7 @@ export const demoPeople:Assignee[]=[
  {id:'demo-busy',code:'DEMO03',name:'สมศักดิ์ ตัวอย่าง',nickname:'ศักดิ์',workPattern:'field',warnings:['ติดงานอื่นในวันเดียวกัน'],conflictDays:1},
  {id:'demo-leave',code:'DEMO04',name:'วิชัย ตัวอย่าง',nickname:'ชัย',workPattern:'field',warnings:['ลาช่วงเช้า'],conflictDays:1}
 ];
-export default function CalendarJobComposer({date,onClose,onSaved,preview=false,savePreview}:{date:string;onClose:()=>void;onSaved:()=>void;preview?:boolean;savePreview?:CreateCalendarJob}){
+export default function CalendarJobComposer({date,onClose,onSaved,preview=false,savePreview,previewRoster}:{date:string;onClose:()=>void;onSaved:()=>void;preview?:boolean;savePreview?:CreateCalendarJob;previewRoster?:(period:{startsAt:number;endsAt:number;dates:string[]})=>Assignee[]}){
  const [draft,setDraft]=useState<JobDraft>(()=>blankJob(date));
  const [ids,setIds]=useState<string[]>([]),[search,setSearch]=useState(''),[ack,setAck]=useState(false);
  const [roster,setRoster]=useState<{key:string;people:Assignee[];error:string}|null>(null),[retry,setRetry]=useState(0);
@@ -26,21 +26,22 @@ export default function CalendarJobComposer({date,onClose,onSaved,preview=false,
  const ref=useRef<HTMLDialogElement>(null),lock=useRef(false),heading=useId();
  const dismiss=()=>{if(!lock.current)setClosing(true);};
  const swipe=useSheetSwipe(dismiss,busy||closing);
- const dates=useMemo(()=>{try{return jobAssignmentDates(jobInstant(date,draft.startTime),jobInstant(draft.endDate,draft.endTime));}catch{return [];}},[date,draft.startTime,draft.endDate,draft.endTime]);
- const first=dates[0]??'',last=dates.at(-1)??'',key=first+':'+last+':'+retry;
+ const period=useMemo(()=>{try{const startsAt=jobInstant(date,draft.startTime),endsAt=jobInstant(draft.endDate,draft.endTime);return {startsAt,endsAt,dates:jobAssignmentDates(startsAt,endsAt)};}catch{return null;}},[date,draft.startTime,draft.endDate,draft.endTime]);
+ const dates=period?.dates??[];
+ const first=dates[0]??'',last=dates.at(-1)??'',key=period?.startsAt+':'+period?.endsAt+':'+retry;
  useEffect(()=>{const el=ref.current;el?.showModal();return()=>{if(el?.open)el.close();};},[]);
  useEffect(()=>{if(!closing)return;const t=window.setTimeout(onClose,window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:200);return()=>clearTimeout(t);},[closing,onClose]);
  useEffect(()=>{
   let stop=false;
-  if(!first||!last)return;
+  if(!period||!first||!last)return;
   const timer=window.setTimeout(()=>{
-   if(preview){setRoster({key,people:demoPeople,error:''});return;}
-   void jobAction({op:'creationRoster',date:first,through:last}).then(result=>{
+   if(preview){setRoster({key,people:previewRoster?previewRoster(period):demoPeople,error:''});return;}
+   void jobAction({op:'creationRoster',date:first,through:last,startsAt:period.startsAt,endsAt:period.endsAt}).then(result=>{
     if(!stop){const resultPeople=(result.data as {people:Assignee[]}).people;setRoster({key,people:resultPeople,error:''});}
    },()=>{if(!stop)setRoster({key,people:[],error:'โหลดรายชื่อผู้รับผิดชอบไม่สำเร็จ กรุณาลองใหม่'});});
   },180);
   return()=>{stop=true;clearTimeout(timer);};
- },[key,first,last,preview]);
+ },[key,first,last,period,preview,previewRoster]);
  const loaded=!!first&&roster?.key===key&&!roster.error;
  const people=loaded?roster!.people:[];
  const selected=people.filter(p=>ids.includes(p.id));
@@ -70,6 +71,7 @@ export default function CalendarJobComposer({date,onClose,onSaved,preview=false,
     <label>สถานที่<input maxLength={200} value={draft.location} disabled={busy} onChange={e=>field('location',e.target.value)} placeholder="ระบุสถานที่"/></label>
     <div className="cal-create-times"><label>เวลาเริ่ม<AttendanceTime required value={draft.startTime} disabled={busy} onChange={e=>field('startTime',e.target.value)}/></label><label>เวลาสิ้นสุด<AttendanceTime required value={draft.endTime} disabled={busy} onChange={e=>field('endTime',e.target.value)}/></label></div>
     <label>วันที่สิ้นสุด<AttendanceDate aria-label="วันที่สิ้นสุด" value={draft.endDate} disabled={busy} onChange={e=>field('endDate',e.target.value)}/></label>
+    {!draft.holiday&&draft.endDate>date&&draft.startTime<draft.endTime&&<p className="cal-create-hint">เวลา {draft.startTime} – {draft.endTime} ของทุกวันในช่วงที่เลือก</p>}
     {!dates.length&&<p className="cal-create-error" role="status">กรุณาตรวจสอบช่วงวันที่และเวลา หากข้ามเที่ยงคืนให้เลือกวันถัดไป</p>}
     <label>รายละเอียด<textarea rows={2} maxLength={2000} value={draft.details} disabled={busy} onChange={e=>field('details',e.target.value)} placeholder="รายละเอียดงาน (ถ้ามี)"/></label>
     <section className="cal-create-team" aria-label="ผู้รับผิดชอบ"><div className="cal-create-team-heading"><Users size={21}/><div><h3>ผู้รับผิดชอบ</h3><small>เลือกได้หลายคน · เลือกแล้ว {ids.length} คน</small></div></div>
