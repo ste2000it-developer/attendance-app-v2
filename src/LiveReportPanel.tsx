@@ -31,6 +31,7 @@ function EmployeeReport({employee,leaves,leavesReady,leavesError,initialDate,ini
   const attendance=useAttendance(preview?undefined:employee.id);
   const daily=useReportDay(employee.id,level==='day'?day:undefined,preview?(sampleCorrections[day]??(day===initialDate?initialRecord??null:null)):day===initialDate?initialRecord:undefined,preview);
   const holidays=useReportHolidays(year,!preview);
+  const holidayDates=holidays.datesByPattern[employee.workPattern];
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
   const [reason,setReason]=useState('');
@@ -40,7 +41,7 @@ function EmployeeReport({employee,leaves,leavesReady,leavesError,initialDate,ini
   const today=toThaiDate(new Date());
   // Preview is isolated: use the selected synthetic record, never production reads.
   const records=preview?[...(initialRecord&&!sampleCorrections[initialRecord.date]?[initialRecord]:[]),...Object.values(sampleCorrections)]:attendance.records;
-  const months=useMemo(()=>Array.from({length:12},(_,i)=>reportMonth(employee,year,i+1,records,leaves,holidays.dates,holidays.synced,today)),[employee,year,records,leaves,holidays.dates,holidays.synced,today]);
+  const months=useMemo(()=>Array.from({length:12},(_,i)=>reportMonth(employee,year,i+1,records,leaves,holidayDates,holidays.synced,today)),[employee,year,records,leaves,holidayDates,holidays.synced,today]);
   const rows=level==='year'?months.flat():months[month-1];
   const totals=reportTotals(rows);
   const bounds=attendanceCycleBounds(year,month);
@@ -51,7 +52,7 @@ function EmployeeReport({employee,leaves,leavesReady,leavesError,initialDate,ini
   const dayReady=level==='day'&&daily.ready;
   const dayContextReady=leavesReady&&!leavesError&&holidays.ready&&!holidays.error&&(level!=='day'||daily.confirmed);
   const [dayYear,dayMonth]=level==='day'&&day?attendanceCycleMonth(day).split('-').map(Number):[year,month];
-  const dayRows=level==='day'&&dayReady?reportMonth(employee,dayYear,dayMonth,daily.record?[daily.record]:[],dayContextReady?leaves:[],dayContextReady?holidays.dates:new Set<string>(),dayContextReady?holidays.synced:new Set<number>(),today):[];
+  const dayRows=level==='day'&&dayReady?reportMonth(employee,dayYear,dayMonth,daily.record?[daily.record]:[],dayContextReady?leaves:[],dayContextReady?holidayDates:new Set<string>(),dayContextReady?holidays.synced:new Set<number>(),today):[];
   const selected=level==='day'?dayRows.find(r=>r.date===day):undefined;
   const displayReady=level==='day'?dayReady:ready;
   const showMonth=(m:number)=>{setPeriod(year+'-'+String(m).padStart(2,'0'));setLevel('month');setEditing(false);setNotice('');};

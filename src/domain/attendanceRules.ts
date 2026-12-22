@@ -3,6 +3,7 @@
  * Pure, testable calculations. This module NEVER writes or reads employee data.
  * Server validation, credentials and access control are required before real use.
  */
+import {weeklyDayOff} from '../../functions/company-holidays.mjs';
 export type EmployeeWorkPattern = 'office' | 'field';
 export type ShiftKind = 'work' | 'off' | 'holiday';
 export type DayShift = {
@@ -112,8 +113,8 @@ function parseInstant(iso: string): number {
 }
 export function isScheduledWorkday(date: string, pattern: EmployeeWorkPattern, companyHolidays: ReadonlySet<string>): boolean {
   if (companyHolidays.has(date)) return false;
-  const day = new Date(parseDate(date)).getUTCDay();
-  return pattern === 'office' ? day >= 1 && day <= 5 : day >= 1 && day <= 6;
+  parseDate(date);
+  return !weeklyDayOff(date,pattern);
 }
 export function effectiveShift(date: string, pattern: EmployeeWorkPattern,
   companyHolidays: ReadonlySet<string>, override?: DayShift | null): DayShift {

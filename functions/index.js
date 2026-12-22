@@ -101,11 +101,13 @@ exports.employeeAttendanceReminders=onSchedule({region,schedule:"*/5 * * * *",ti
   const slot=timeSlots[minute],hourly=minute%60===0;
   if(!slot&&!hourly)return;
   const users=await db.collection("users").where("active","==",true).get();
-  const holiday=(await db.doc("companyHolidays/"+date.slice(0,4)).get()).data();
-  const known=Array.isArray(holiday?.dates);
+  const year=Number(date.slice(0,4));
+  const {resolveCompanyHolidays,weeklyDayOff}=await import("./company-holidays.mjs");
+  const [previous,current]=await Promise.all([year-1,year].map(y=>db.doc("companyHolidays/"+y).get()));
+  const known=Array.isArray(current.data()?.dates);
+  const holidays=resolveCompanyHolidays([previous.data(),current.data()]);
   const eventHoliday=slot&&known&&(await db.collection("companyJobs").where("holiday","==",true).get()).docs
     .some(d=>d.data().status!=="cancelled"&&jt.onDay(d.data(),date));
-  const weekday=local.getUTCDay();
   for(const user of users.docs){
     const person=user.data(),uid=user.id;
     if(!validAccount(person))continue;
@@ -117,7 +119,8 @@ exports.employeeAttendanceReminders=onSchedule({region,schedule:"*/5 * * * *",ti
         if(row?.checkIn&&!row.checkOut)await once(uid,"ot-"+date+"-"+minute,"เตือนตอกบัตรออก","หากทำงานเสร็จแล้ว กรุณาตอกบัตรออก");
       }
     }
-    if(!slot||!known||eventHoliday||holiday.dates.includes(date)||weekday===0||(person.workPattern==="office"&&weekday===6)||person.startDate>date)continue;
+    const pattern=person.workPattern==="field"?"field":"office";
+    if(!slot||!known||eventHoliday||holidays[pattern].has(date)||weeklyDayOff(date,pattern)||person.startDate>date)continue;
     const leave=await db.collection("leaveRequests").where("employeeId","==",uid).get();
     const approved=leave.docs.map(d=>d.data()).filter(l=>l.status==="approved"&&l.startDate<=date&&l.endDate>=date);
     if(approved.some(l=>l.portion==="full"))continue;

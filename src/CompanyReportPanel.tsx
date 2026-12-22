@@ -54,12 +54,12 @@ export default function CompanyReportPanel(props:Props){
   const key=period+':'+reload;
   const publish=useCallback((id:string,s:Source)=>setSource(old=>({...old,[id]:s})),[]);
   const calendar=useReportHolidays(year,!preview);
-  const holidays=preview?new Set<string>():calendar.dates;
+  const previewHolidays=new Set<string>();
   const synced=preview?new Set([year-1,year]):calendar.synced;
   const contextReady=preview||(leavesReady&&!leavesError&&calendar.ready&&!calendar.error);
   const data=employees.map((e,i)=>{
     const s=preview?{key,records:sampleRecords(e,i,from,through,today).map(row=>previewReviewed.has(reviewKey(row))?{...row,hrReviewed:true}:row),ready:true,error:''}:source[e.id]?.key===key?source[e.id]:undefined;
-    const summary=s?.ready&&contextReady?summarizeAttendanceCycle(e,year,month,s.records,leaves,holidays,synced,today):null;
+    const summary=s?.ready&&contextReady?summarizeAttendanceCycle(e,year,month,s.records,leaves,preview?previewHolidays:calendar.datesByPattern[e.workPattern],synced,today):null;
     return {employee:e,source:s,summary};
   });
   const loaded=employeesReady&&!employeesError&&contextReady&&data.every(r=>r.source?.ready&&!r.source.error);

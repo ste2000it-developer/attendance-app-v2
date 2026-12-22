@@ -1,40 +1,50 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
 import { db } from './liveAccount';
 import { decodeRecord } from './liveAttendance';
 import type { AttendanceRecord } from './domain/attendanceRules';
 
 import {holidayJobs,readHolidayJobs} from './eventHolidays';
-import {holidayTitle} from './domain/jobCalendar';
-import {COMPANY_HOLIDAYS_2026} from './domain/companyHolidays2026';
+import {resolveCompanyHolidays,type HolidayCalendarSource} from '../functions/company-holidays.mjs';
 import {isScheduledWorkday,type EmployeeWorkPattern} from './domain/attendanceRules';
 
+type HolidaySource={calendar:HolidayCalendarSource;synced:boolean;error:boolean};
+/** Include the preceding calendar year for substitutes crossing New Year. */
+export function useCompanyHolidayCalendar(year:number,enabled=true){
+  const [data,setData]=useState<Record<number,HolidaySource>>({});
+  useEffect(()=>{
+    setData({});
+    if(!enabled)return;
+    const stops=[year-1,year].map(y=>onSnapshot(doc(db,'companyHolidays',String(y)),{includeMetadataChanges:true},snap=>{
+      if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+      const calendar=snap.data();
+      setData(old=>({...old,[y]:{calendar,synced:snap.exists()&&Array.isArray(calendar?.dates),error:false}}));
+    },()=>setData(old=>({...old,[y]:{calendar:null,synced:false,error:true}}))));
+    return ()=>stops.forEach(stop=>stop());
+  },[year,enabled]);
+  const namesByPattern=useMemo(()=>resolveCompanyHolidays([data[year-1]?.calendar,data[year]?.calendar]),[data,year]);
+  const synced=useMemo(()=>new Set([year-1,year].filter(y=>data[y]?.synced)),[data,year]);
+  return {namesByPattern,synced,ready:!!data[year-1]&&!!data[year],error:!!(data[year-1]?.error||data[year]?.error)};
+}
 export function useReportHolidays(year:number,enabled=true){
   const [events,setEvents]=useState<Map<string,Set<string>>|null>();
   useEffect(()=>{
     setEvents(undefined);
     if(enabled)return onSnapshot(holidayJobs(),snap=>setEvents(readHolidayJobs(snap)),()=>setEvents(null));
   },[enabled]);
-  const [data,setData]=useState<Record<number,{dates:string[];names?:Record<string,string>;synced:boolean;error:boolean}>>({});
-  useEffect(()=>{
-    setData({});
-    if(!enabled)return;
-    const stops=[year-1,year].map(y=>onSnapshot(doc(db,'companyHolidays',String(y)),snap=>{
-      const dates=snap.data()?.dates;
-      setData(old=>({...old,[y]:{names:snap.data()?.names,dates:Array.isArray(dates)?dates.filter((x:unknown):x is string=>typeof x==='string'):[],synced:snap.exists()&&Array.isArray(dates),error:false}}));
-    },()=>setData(old=>({...old,[y]:{dates:[],synced:false,error:true}}))));
-    return ()=>stops.forEach(stop=>stop());
-  },[year,enabled]);
-  const dates=new Set(Object.values(data).flatMap(d=>d.dates));
-  for(const date of events?.keys()??[])dates.add(date);
-  function reason(date:string,pattern?:EmployeeWorkPattern){
-    const calendar=data[Number(date.slice(0,4))];
+  const calendar=useCompanyHolidayCalendar(year,enabled);
+  const datesByPattern=useMemo(()=>({
+    office:new Set([...calendar.namesByPattern.office.keys(),...(events?.keys()??[])]),
+    field:new Set([...calendar.namesByPattern.field.keys(),...(events?.keys()??[])]),
+  }),[calendar.namesByPattern,events]);
+  function reason(date:string,pattern:EmployeeWorkPattern='office'){
     const titles=new Set(events?.get(date));
-    if(calendar?.dates.includes(date))titles.add(holidayTitle(date,calendar.names??{},COMPANY_HOLIDAYS_2026));
+    const name=calendar.namesByPattern[pattern].get(date);
+    if(name)titles.add(name);
     if(titles.size)return [...titles].join(' / ');
-    return pattern&&!isScheduledWorkday(date,pattern,dates)?'วันหยุดประจำสัปดาห์':'';
+    return !isScheduledWorkday(date,pattern,datesByPattern[pattern])?'วันหยุดประจำสัปดาห์':'';
   }
-  return {dates,reason,synced:new Set(Object.keys(data).map(Number).filter(y=>data[y].synced)),ready:events!==undefined&&!!data[year-1]&&!!data[year],error:events===null||Object.values(data).some(d=>d.error)};
+  return {datesByPattern,reason,synced:calendar.synced,ready:events!==undefined&&calendar.ready,error:events===null||calendar.error};
 }
 /** The dashboard's exact record is displayed immediately while Firestore revalidates it. */
 export function useReportDay(uid:string,date:string|undefined,initialRecord?:AttendanceRecord|null,preview=false){

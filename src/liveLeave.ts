@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {holidayJobs,readHolidayJobs} from './eventHolidays';
+import {resolveCompanyHolidays,type HolidayCalendarSource} from '../functions/company-holidays.mjs';
 import { getDocs, collection, doc, getDoc, onSnapshot, query, runTransaction, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
 import { db } from './liveAccount';
 import { firebaseApp } from './firebase';
@@ -78,10 +79,12 @@ export async function countLeaveForExport(request:LeaveRequest,pattern:EmployeeW
   const from=Number(request.startDate.slice(0,4)),to=Number(request.endDate.slice(0,4));
   if(!Number.isInteger(from)||!Number.isInteger(to)||to<from||to-from>10)throw new Error('ช่วงวันที่ลาไม่ถูกต้อง');
   const holidays=new Set(readHolidayJobs(await getDocs(holidayJobs())).keys());let complete=true;
-  for(let year=from;year<=to;year++){
+  const calendars:HolidayCalendarSource[]=[];
+  for(let year=from-1;year<=to;year++){
     const snap=await getDoc(doc(db,'companyHolidays',String(year)));
-    if(!snap.exists()){complete=false;continue;}
-    for(const date of (snap.data().dates as string[]))holidays.add(date);
+    if(!snap.exists()||!Array.isArray(snap.data().dates)){if(year>=from)complete=false;continue;}
+    calendars.push(snap.data());
   }
+  for(const date of resolveCompanyHolidays(calendars)[pattern].keys())holidays.add(date);
   return {days:leaveDays(request,pattern,holidays),complete};
 }

@@ -1,5 +1,5 @@
 import {planTeam} from '../functions/reschedule.mjs';
-import {toThaiDate} from './domain/attendanceRules';
+import {toThaiDate,type EmployeeWorkPattern} from './domain/attendanceRules';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -15,11 +15,11 @@ import {
 } from 'lucide-react';
 import './calendar.css';
 import { useSheetSwipe } from './useSheetSwipe';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { db } from './liveAccount';
+import {useCompanyHolidayCalendar} from './liveReports';
+import {resolveCompanyHolidays} from '../functions/company-holidays.mjs';
 import type { Assignment } from './liveAssignments';
 import {useJobCalendar} from './liveJobCalendar';
-import {jobInstant,jobTime,JOB_DAY_MS,jobsOnDay,jobAssignmentDates,jobDate,jobDraft,validateJob,calendarEventColor,holidayTitle,type CalendarJob,type JobDraft,type JobColor} from './domain/jobCalendar';
+import {jobInstant,jobTime,JOB_DAY_MS,jobsOnDay,jobAssignmentDates,jobDate,jobDraft,validateJob,calendarEventColor,type CalendarJob,type JobDraft,type JobColor} from './domain/jobCalendar';
 import CalendarJobComposer,{demoPeople,type CreateCalendarJob} from './CalendarJobComposer';
 import CalendarJobEditor from './CalendarJobEditor';
 import {COMPANY_HOLIDAYS_2026} from './domain/companyHolidays2026';
@@ -77,7 +77,7 @@ function bangkokParts(date: Date) {
   return { year: part('year'), month: part('month') - 1, day: part('day') };
 }
 
-export default function CalendarPage({ now, onClose, live = false, sandbox=false, assignments=[], assignmentReady=false, assignmentError='', canManage=false, editorPreview=false }: { now: Date; onClose: () => void; live?: boolean; sandbox?:boolean; assignments?:Assignment[]; assignmentReady?:boolean; assignmentError?:string; canManage?:boolean; editorPreview?:boolean }) {
+export default function CalendarPage({ now, onClose, live = false, sandbox=false, assignments=[], assignmentReady=false, assignmentError='', canManage=false, editorPreview=false, workPattern='office' }: { now: Date; onClose: () => void; live?: boolean; sandbox?:boolean; assignments?:Assignment[]; assignmentReady?:boolean; assignmentError?:string; canManage?:boolean; editorPreview?:boolean; workPattern?:EmployeeWorkPattern }) {
   const today = bangkokParts(now);
   const [monthDate, setMonthDate] = useState(() => new Date(Date.UTC(today.year, today.month, 1)));
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
@@ -129,23 +129,25 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
 
   const year = monthDate.getUTCFullYear();
   const month = monthDate.getUTCMonth();
-  const [holidayData, setHolidayData] = useState<{year:number; dates:string[]; names:Record<string,string>; status:string}|null>(null);
-  useEffect(() => {
-    if (!live) return;
-    setHolidayData(null);
-    return onSnapshot(doc(db, 'companyHolidays', String(year)), snap => {
-      const data = snap.data();
-      setHolidayData({year, names:data?.names&&typeof data.names==='object'?data.names:{}, dates: Array.isArray(data?.dates) ? data.dates.filter((d: unknown): d is string => typeof d === 'string') : [], status: snap.exists() ? 'วันหยุดตามที่บริษัทกำหนด' : 'ปีนี้ยังไม่ได้กำหนดวันหยุดบริษัท'});
-    }, () => setHolidayData({year,dates:[],names:{},status:'ไม่สามารถโหลดวันหยุดบริษัทได้'}));
-  }, [live, year]);
-  const holidays = editorPreview&&year===2026?Object.keys(COMPANY_HOLIDAYS_2026):holidayData?.year === year ? holidayData.dates : [];
-  const holidayNames=holidayData?.year===year?holidayData.names:{};
+  const companyCalendar=useCompanyHolidayCalendar(year,live&&!editorPreview);
+  const holidayMaps=editorPreview&&year===2026
+    ?resolveCompanyHolidays([{dates:Object.keys(COMPANY_HOLIDAYS_2026),names:COMPANY_HOLIDAYS_2026}])
+    :companyCalendar.namesByPattern;
+  const holidayNames=new Map(holidayMaps[workPattern]);
+  // Scheduling staff see both groups so a technician workday is never hidden
+  // merely because office employees are off.
+  if(canManage||editorPreview){
+    for(const date of new Set([...holidayMaps.office.keys(),...holidayMaps.field.keys()])){
+      const office=holidayMaps.office.get(date),field=holidayMaps.field.get(date);
+      holidayNames.set(date,office===field?office!:office&&field?office+' (สำนักงาน) / '+field+' (ภาคสนาม)':office?office+' (เฉพาะสำนักงาน)':field+' (เฉพาะภาคสนาม)');
+    }
+  }
   const monthPrefix = String(year) + '-' + String(month + 1).padStart(2, '0') + '-';
   const companyJobs=useJobCalendar(live,monthPrefix.slice(0,7),0);
   const visibleJobs=editorPreview?demoJobs:companyJobs.rows;
   const ownAssignments=editorPreview?demoAssignments.filter(a=>a.employeeId==='demo-self'):assignments;
   const confirmedJobs=editorPreview||(companyJobs.confirmed&&!companyJobs.error);
-  const schedules: Record<number, WorkEvent[]> = (live||editorPreview) ? Object.fromEntries(holidays.filter(d => d.startsWith(monthPrefix)).map(d => [Number(d.slice(8)), [{id:d,title:holidayTitle(d,holidayNames,COMPANY_HOLIDAYS_2026),time:'ตลอดวัน',holiday:true}]])) : year === 2026 && month === 9 ? Object.fromEntries(Object.entries(sampleSchedules).map(([day,events])=>[day,[...events]])) : {};
+  const schedules: Record<number, WorkEvent[]> = (live||editorPreview) ? Object.fromEntries([...holidayNames].filter(([d]) => d.startsWith(monthPrefix)).map(([d,title]) => [Number(d.slice(8)), [{id:d,title,time:'ตลอดวัน',holiday:true}]])) : year === 2026 && month === 9 ? Object.fromEntries(Object.entries(sampleSchedules).map(([day,events])=>[day,[...events]])) : {};
   if(sandbox){const iso=toThaiDate(now);if(iso.startsWith(monthPrefix))(schedules[Number(iso.slice(-2))]??=[]).push({id:'sandbox-today',title:'ตรวจสอบหน้างาน (ทดลอง)',time:'08:00 – 17:00',location:'สำนักงานทดสอบ'});}
   if((live||editorPreview)&&confirmedJobs){for(let day=1;day<=new Date(Date.UTC(year,month+1,0)).getUTCDate();day++){const date=monthPrefix+String(day).padStart(2,'0'),from=jobInstant(date);for(const job of jobsOnDay(visibleJobs,date)){if(job.status==='cancelled')continue;const own=ownAssignments.some(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned');(schedules[day]??=[]).push({id:job.id+':'+date,holiday:job.holiday,title:job.holiday?'วันหยุดบริษัท · '+job.title:job.title,time:jobTime(Math.max(from,job.startsAt))+' – '+(job.endsAt>=from+JOB_DAY_MS?'24:00':jobTime(job.endsAt)),location:job.location,own,job,color:job.color,note:[job.project,job.details].filter(Boolean).join('\n')});}}}
   if(live){for(const row of assignments){if(row.status!=='assigned'||!row.date.startsWith(monthPrefix)||(row.jobId&&companyJobs.confirmed&&!companyJobs.error&&companyJobs.rows.some(j=>j.id===row.jobId&&j.status!=='cancelled')))continue;const day=Number(row.date.slice(8));(schedules[day]??=[]).push({id:row.id,title:row.title,time:'งานประจำวัน',note:row.details});}}
@@ -235,7 +237,7 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
 
       <div className="calendar-demo-notice" role="status">
         <Info size={17} aria-hidden="true" />
-        <span>{live ? (assignmentError||(companyJobs.error?'ปฏิทินบริษัทยังไม่พร้อม · แสดงงานเดิม':!assignmentReady||!companyJobs.confirmed?'กำลังโหลดงาน...':holidayData?.year === year ? holidayData.status : 'กำลังโหลดวันหยุดบริษัท...')) : 'กำหนดการตัวอย่าง · ยังไม่เชื่อมข้อมูลงานจริง'}</span>
+        <span>{live ? (assignmentError||(companyJobs.error?'ปฏิทินบริษัทยังไม่พร้อม · แสดงงานเดิม':!assignmentReady||!companyJobs.confirmed?'กำลังโหลดงาน...':companyCalendar.error?'ไม่สามารถโหลดวันหยุดบริษัทได้':!companyCalendar.ready?'กำลังโหลดวันหยุดบริษัท...':companyCalendar.synced.has(year)?'วันหยุดตามที่บริษัทกำหนด':'ปีนี้ยังไม่ได้กำหนดวันหยุดบริษัท')) : 'กำหนดการตัวอย่าง · ยังไม่เชื่อมข้อมูลงานจริง'}</span>
       </div>
 
       <section className="calendar-month-card" aria-label="ปฏิทินกำหนดการรายเดือน">

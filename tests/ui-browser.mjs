@@ -1,5 +1,7 @@
 import {chromium,webkit} from 'playwright';
 import assert from 'node:assert/strict';
+// Regression for the real holiday/report views, with all network calls isolated.
+await import('./company-holidays.browser.mjs');
 const base=process.env.UI_BASE||'http://127.0.0.1:4175/attendance-app-v2/';
 const sizes=[{width:320,height:568},{width:390,height:844},{width:768,height:1024},{width:1280,height:800}];
 const check=async(page,selector)=>{

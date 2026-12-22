@@ -4,7 +4,7 @@ import { collection,onSnapshot,or,query,where, type Timestamp } from 'firebase/f
 import { db } from './liveAccount';
 import { useAttendance } from './liveAttendance';
 import { useReportHolidays,reportDate,reportTime } from './liveReports';
-import { dailyAttendanceStatus,toThaiDate,bangkokInstant,nextThaiDay,type AttendanceRecord,type Employee,type LeaveRequest } from './domain/attendanceRules';
+import { dailyAttendanceStatus,toThaiDate,bangkokInstant,nextThaiDay,type AttendanceRecord,type Employee,type EmployeeWorkPattern,type LeaveRequest } from './domain/attendanceRules';
 import './hr-daily-dashboard.css';
 import AdminEmployeeAvatar from './AdminEmployeeAvatar';
 
@@ -52,19 +52,19 @@ export default function DailyAttendanceDashboard({employees,employeesReady,emplo
   const date=toThaiDate(now),year=Number(date.slice(0,4));
   return <section className="daily-board" aria-label="ตรวจสอบการเข้างานวันนี้">
     {!preview&&employees.map(e=><DailySource key={e.id+':'+date} uid={e.id} date={date} publish={publish}/>)}
-    {preview?<DashboardContent {...{employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport,now,date,filter,setFilter,showMore,setShowMore,search,setSearch,expanded,setExpanded}} sources={Object.fromEntries(employees.map((e,i)=>[e.id,previewSource(e,date,i)]))} holidays={new Set()} synced={new Set([year-1,year])} calendarReady calendarError={false}/>:<LiveContent {...{employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport,now,date,filter,setFilter,showMore,setShowMore,search,setSearch,expanded,setExpanded}} sources={source}/>}
+    {preview?<DashboardContent {...{employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport,now,date,filter,setFilter,showMore,setShowMore,search,setSearch,expanded,setExpanded}} sources={Object.fromEntries(employees.map((e,i)=>[e.id,previewSource(e,date,i)]))} holidays={{office:new Set(),field:new Set()}} synced={new Set([year-1,year])} calendarReady calendarError={false}/>:<LiveContent {...{employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport,now,date,filter,setFilter,showMore,setShowMore,search,setSearch,expanded,setExpanded}} sources={source}/>}
   </section>;
 }
 type ContentProps=Props&{sources:Record<string,Source>;now:number;date:string;filter:Filter;setFilter:(f:Filter)=>void;showMore:boolean;setShowMore:(v:boolean)=>void;search:string;setSearch:(s:string)=>void;expanded:string|null;setExpanded:(s:string|null)=>void};
 function LiveContent(props:ContentProps){
   const calendar=useReportHolidays(Number(props.date.slice(0,4)));
-  return <DashboardContent {...props} holidays={calendar.dates} synced={calendar.synced} calendarReady={calendar.ready} calendarError={calendar.error}/>;
+  return <DashboardContent {...props} holidays={calendar.datesByPattern} synced={calendar.synced} calendarReady={calendar.ready} calendarError={calendar.error}/>;
 }
-function DashboardContent({employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport,sources,now,date,filter,setFilter,showMore,setShowMore,search,setSearch,expanded,setExpanded,holidays,synced,calendarReady,calendarError}:ContentProps&{holidays:ReadonlySet<string>;synced:ReadonlySet<number>;calendarReady:boolean;calendarError:boolean}){
+function DashboardContent({employees,employeesReady,employeesError,leaves,leavesReady,leavesError,preview,onReport,sources,now,date,filter,setFilter,showMore,setShowMore,search,setSearch,expanded,setExpanded,holidays,synced,calendarReady,calendarError}:ContentProps&{holidays:Record<EmployeeWorkPattern,ReadonlySet<string>>;synced:ReadonlySet<number>;calendarReady:boolean;calendarError:boolean}){
   const rows=employees.map(e=>{
     const s=sources[e.id]?.date===date?sources[e.id]:undefined;
     const ready=!!s?.ready&&!s.error&&leavesReady&&!leavesError&&calendarReady&&!calendarError;
-    const value=ready?dailyAttendanceStatus(e,date,s.records,s.openDate,leaves,holidays,synced,now):null;
+    const value=ready?dailyAttendanceStatus(e,date,s.records,s.openDate,leaves,holidays[e.workPattern],synced,now):null;
     return {e,s,value,active:e.active&&(!e.startDate||e.startDate<=date)};
   }).filter(r=>r.active||!!r.s?.manual.length||!r.s?.manualReady);
   const active=rows.filter(r=>r.active);
