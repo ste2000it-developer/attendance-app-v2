@@ -42,7 +42,36 @@ try{
   await detail.locator('.hr-correction-history summary').click();
   assert((await detail.locator('.hr-correction-history').innerText()).includes('HR เพิ่มเวลาเข้าวันนี้'));
   assert((await detail.locator('.hr-correction-history').innerText()).includes('HR เพิ่มเวลาออกวันนี้'));
+  // Removing a selected time must not erase the other; cancellation without
+  // confirmation leaves the values untouched.
+  await detail.getByRole('button',{name:'ลบเวลาเข้า–ออก',exact:true}).click();
+  const removal=detail.locator('.hr-time-removal');
+  await removal.getByRole('checkbox',{name:/ลบเวลาออก/}).check();
+  assert(await removal.getByRole('button',{name:'ยืนยันลบเวลา',exact:true}).isDisabled());
+  await removal.getByLabel('เหตุผลการลบ').fill('ตอกออกผิด');
+  assert(await removal.evaluate(e=>{const b=e.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1&&[...e.querySelectorAll('input,textarea,button')].filter(x=>x.getClientRects().length).every(x=>{const q=x.getBoundingClientRect();return q.left>=b.left-1&&q.right<=b.right+1;});}));
+  await removal.getByRole('button',{name:'ยกเลิก',exact:true}).click();
+  assert((await detail.locator('.hr-day-grid').innerText()).includes('09:00'));
+  await detail.getByRole('button',{name:'ลบเวลาเข้า–ออก',exact:true}).click();
+  await removal.getByRole('checkbox',{name:/ลบเวลาออก/}).check();
+  await removal.getByLabel('เหตุผลการลบ').fill('ตอกออกผิด');
+  await removal.getByRole('button',{name:'ยืนยันลบเวลา',exact:true}).click();
+  await detail.getByText('บันทึกตัวอย่างแล้ว · ไม่ได้เขียนข้อมูลจริง',{exact:true}).waitFor();
+  assert((await detail.locator('.hr-day-grid').innerText()).includes('08:00'));
+  assert(!(await detail.locator('.hr-day-grid').innerText()).includes('09:00'));
+  // The last slot can also be removed, leaving an absent/no-punch day.
+  await detail.getByRole('button',{name:'ลบเวลาเข้า–ออก',exact:true}).click();
+  await removal.getByLabel('เหตุผลการลบ').fill('ตอกเข้าผิด');
+  await removal.getByRole('button',{name:'ยืนยันลบเวลา',exact:true}).click();
+  await detail.getByText('บันทึกตัวอย่างแล้ว · ไม่ได้เขียนข้อมูลจริง',{exact:true}).waitFor();
+  assert.equal(await detail.getByRole('button',{name:'ลบเวลาเข้า–ออก',exact:true}).count(),0);
+  assert.equal(await detail.getByRole('button',{name:'เพิ่มเวลาทำงาน',exact:true}).count(),1);
+  assert(!(await detail.locator('.hr-day-grid').innerText()).includes('08:00'));
+  assert((await detail.locator('.hr-correction-history').innerText()).includes('ตอกเข้าผิด'));
+  await detail.getByRole('button',{name:'กลับรายเดือน'}).click();
+  assert(!(await today.innerText()).includes('08:00'));
+  assert(!(await today.innerText()).includes('09:00'));
   await context.close();
-  console.log('PASS HR add time workflow at width',width);
+  console.log('PASS HR add/remove time, cancellation and audit history at width',width);
  }
 }finally{await browser.close();}

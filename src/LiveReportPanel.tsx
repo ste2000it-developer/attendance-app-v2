@@ -26,10 +26,10 @@ function EmployeeReport({employee,leaves,leavesReady,leavesError,initialDate,ini
   const [level,setLevel]=useState<'year'|'month'|'day'>(initialDate?(initialReviewDay?'day':'month'):'year');
   const [day,setDay]=useState(initialDate??'');
   const [year,month]=period.split('-').map(Number);
-  const [sampleCorrections,setSampleCorrections]=useState<Record<string,AttendanceRecord>>({});
+  const [sampleCorrections,setSampleCorrections]=useState<Record<string,AttendanceRecord|null>>({});
   const [sampleHistory,setSampleHistory]=useState<Record<string,CorrectionEntry[]>>({});
   const attendance=useAttendance(preview?undefined:employee.id);
-  const daily=useReportDay(employee.id,level==='day'?day:undefined,preview?(sampleCorrections[day]??(day===initialDate?initialRecord??null:null)):day===initialDate?initialRecord:undefined,preview);
+  const daily=useReportDay(employee.id,level==='day'?day:undefined,preview?(Object.hasOwn(sampleCorrections,day)?sampleCorrections[day]:day===initialDate?initialRecord??null:null):day===initialDate?initialRecord:undefined,preview);
   const holidays=useReportHolidays(year,!preview);
   const holidayDates=holidays.datesByPattern[employee.workPattern];
   const [busy,setBusy]=useState(false);
@@ -40,7 +40,7 @@ function EmployeeReport({employee,leaves,leavesReady,leavesError,initialDate,ini
   const ready=preview||(attendance.ready&&leavesReady&&holidays.ready&&!attendance.error&&!leavesError&&!holidays.error);
   const today=toThaiDate(new Date());
   // Preview is isolated: use the selected synthetic record, never production reads.
-  const records=preview?[...(initialRecord&&!sampleCorrections[initialRecord.date]?[initialRecord]:[]),...Object.values(sampleCorrections)]:attendance.records;
+  const records=preview?[...(initialRecord&&!Object.hasOwn(sampleCorrections,initialRecord.date)?[initialRecord]:[]),...Object.values(sampleCorrections).filter((r):r is AttendanceRecord=>r!==null)]:attendance.records;
   const months=useMemo(()=>Array.from({length:12},(_,i)=>reportMonth(employee,year,i+1,records,leaves,holidayDates,holidays.synced,today)),[employee,year,records,leaves,holidayDates,holidays.synced,today]);
   const rows=level==='year'?months.flat():months[month-1];
   const totals=reportTotals(rows);

@@ -5,12 +5,12 @@ import { bangkokInstant, toThaiDate, validateCheckIn, validateCheckOut, type Bac
 
 export type LiveSite=Worksite & {kind:'office'|'site'};
 type SiteData={name:string;point:GeoPoint;radiusMeters:number;enabled:boolean;kind:'office'|'site'};
-type PunchData={checkIn:Timestamp|null;checkOut:Timestamp|null;inSiteId?:string;outSiteId?:string|null;manualIn?:boolean;manualOut?:boolean;hrReviewed?:boolean;hrCorrectedIn?:boolean;hrCorrectedOut?:boolean;lateExemptionReason?:string};
+type PunchData={checkIn:Timestamp|null;checkOut:Timestamp|null;inSiteId?:string;outSiteId?:string|null;manualIn?:boolean;manualOut?:boolean;hrReviewed?:boolean;hrCorrectedIn?:boolean;hrCorrectedOut?:boolean;lateExemptionReason?:string;correctionId?:string};
 type State={date:string;open:boolean};
 export type CommittedPunch={siteId:string|null;date:string;open:boolean;record:AttendanceRecord|null};
 export function decodeRecord(uid:string,date:string,v:PunchData):AttendanceRecord|null{
   if(!v.checkIn?.toDate&&!v.checkOut?.toDate)return null;
-  return {id:date,employeeId:uid,date,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.inSiteId,checkOutSiteId:v.outSiteId,manualIn:v.manualIn===true,manualOut:v.manualOut===true,hrReviewed:v.hrReviewed===true,hrCorrectedIn:v.hrCorrectedIn===true,hrCorrectedOut:v.hrCorrectedOut===true,lateExemptionReason:v.lateExemptionReason};
+  return {id:date,employeeId:uid,date,checkIn:v.checkIn?.toDate().toISOString()??null,checkOut:v.checkOut?.toDate().toISOString()??null,checkInSiteId:v.checkIn?v.inSiteId:undefined,checkOutSiteId:v.checkOut?v.outSiteId:undefined,manualIn:!!v.checkIn&&v.manualIn===true,manualOut:!!v.checkOut&&v.manualOut===true,hrReviewed:v.hrReviewed===true,hrCorrectedIn:v.hrCorrectedIn===true,hrCorrectedOut:v.hrCorrectedOut===true,lateExemptionReason:v.checkIn?v.lateExemptionReason:undefined};
 }
 export function useSites(enabled:boolean){
   const [sites,setSites]=useState<LiveSite[]>([]);
@@ -265,8 +265,13 @@ export async function punch(uid:string,checkout:boolean,sites:LiveSite[],_fieldW
       if(!siteId)throw new Error('ต้องอยู่ในพื้นที่ตอกบัตรที่อนุญาต');
       if(state?.open)throw new Error('กรุณาตอกออกจากรายการเดิมก่อน');
       const recordRef=todayRef;
-      if(todayRow?.exists())throw new Error('วันนี้มีรายการตอกบัตรแล้ว');
-      tx.set(recordRef,{checkIn:serverTimestamp(),checkOut:null,inPoint:point,inAccuracy:geo.accuracyMeters,inSiteId:siteId});
+      const prior=todayRow?.data() as PunchData|undefined;
+      const cleared=!!prior&&prior.checkIn===null&&prior.checkOut===null&&!!prior.correctionId&&(prior.hrCorrectedIn===true||prior.hrCorrectedOut===true);
+      if(todayRow?.exists()&&!cleared)throw new Error('วันนี้มีรายการตอกบัตรแล้ว');
+      const patch={checkIn:serverTimestamp(),checkOut:null,inPoint:point,inAccuracy:geo.accuracyMeters,inSiteId:siteId};
+      // HR-cleared rows retain their correction history. A new GPS punch
+      // may fill both-empty rows without replacing audit metadata.
+      if(cleared)tx.update(recordRef,patch);else tx.set(recordRef,patch);
       tx.set(stateRef,{date:today,open:true});
       return {siteId,date:today,open:true};
     }

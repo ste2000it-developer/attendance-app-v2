@@ -155,7 +155,7 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
   const previousOpenDate=account&&live.state?.open&&live.state.date<today?live.state.date:undefined;
   const previousOpenLabel=previousOpenDate?.split('-').reverse().join('/');
   const shownRecord=sandbox?sandboxRecord:live.records.find(r=>r.date===(live.state?.open?live.state.date:today));
-  const state: AttendanceDisplayState = sandbox?(sandboxRecord?.checkOut?'finished':sandboxRecord?.checkIn?'working':'before'):account ? (live.state?.open?'working':(live.state?.date===today&&live.state.open===false)||shownRecord?.checkOut?'finished':'before') : previewAttendance??'before';
+  const state: AttendanceDisplayState = sandbox?(sandboxRecord?.checkOut?'finished':sandboxRecord?.checkIn?'working':'before'):account ? (live.state?.open?'working':(live.state?.date===today&&live.state.open===false&&!!shownRecord?.checkIn)||shownRecord?.checkOut?'finished':'before') : previewAttendance??'before';
   const isPreviewingAttendance = !account && previewAttendance !== null;
   const isDemo = !account && (previewTheme !== null || isPreviewingAttendance);
   const active = state === 'working';

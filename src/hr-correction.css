@@ -12,3 +12,12 @@
 
 .hr-page .hr-add-time{display:flex;align-items:center;justify-content:flex-start;gap:3px;width:max-content;max-width:100%;min-height:36px;}
 .hr-page .hr-correction>.hr-inline-actions{flex-wrap:wrap;}
+.hr-page .hr-remove-time{color:#b4232b;border-color:#e4b5b7;}
+.hr-page .hr-confirm-remove-time{background:#b4232b;border-color:#b4232b;color:white;}
+.hr-page .hr-remove-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.hr-page .hr-remove-options label{display:flex;flex-direction:row;align-items:center;gap:9px;min-width:0;padding:12px;border:1px solid #d9dfe8;background:var(--hr-surface,#fff);border-radius:10px;cursor:pointer;}
+.hr-page .hr-remove-options label input[type=checkbox]{width:20px;height:20px;min-width:20px;padding:0;accent-color:#b4232b;}
+.hr-page .hr-remove-options label span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;}
+.hr-page .hr-remove-options label strong{font-size:13px;font-variant-numeric:tabular-nums;}
+.hr-page .hr-time-removal .hr-inline-actions{flex-wrap:wrap;}
+@media(max-width:480px){.hr-page .hr-remove-options{grid-template-columns:minmax(0,1fr)}}

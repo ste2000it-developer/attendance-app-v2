@@ -8,6 +8,7 @@ test('reject future time, reversed pairs, unchanged timestamps and missing reaso
 test('can create a complete historical correction',()=>{const c=prepareAttendanceCorrection(d,null,'08:00',d,'17:00','ลืมตอกทั้งคู่',now);assert.equal(c.changedIn,true);assert.equal(c.changedOut,true);});
 
 import {prepareAttendanceAddition,hrAttendanceStateAction} from '../src/domain/attendanceRules.ts';
+import {prepareAttendanceRemoval,reportMonth,reportTotals,dailyAttendanceStatus} from '../src/domain/attendanceRules.ts';
 test('HR adds only check-in for today and opens a shift for normal employee checkout',()=>{
  const today='2026-12-17';
  const a=prepareAttendanceAddition(today,null,'08:00',today,'','ลืมตอกเข้า',now);
@@ -45,4 +46,33 @@ test('HR additions reject future, empty, duplicate, reversed or unrelated checko
  assert.throws(()=>prepareAttendanceAddition(d,null,'','2026-12-15','08:00','เหตุผล',now));
  assert.throws(()=>prepareAttendanceAddition('2026-12-14',null,'','2026-12-16','08:00','เหตุผล',now));
  assert.throws(()=>prepareAttendanceAddition(d,null,'08:00',d,'','  ',now));
+});
+
+test('HR removes only selected times and preserves the exact surviving timestamp',()=>{
+ const a=prepareAttendanceRemoval(d,old,['checkIn'],' ตอกผิด ',now);
+ assert.deepEqual(a,{checkIn:null,checkOut:old.checkOut,changedIn:true,changedOut:false,reason:'ตอกผิด'});
+ const b=prepareAttendanceRemoval(d,old,['checkOut'],'ตอกออกผิด',now);
+ assert.equal(b.checkIn,old.checkIn);assert.equal(b.checkOut,null);assert.equal(overtimeMinutes({date:d,...b},false),null);
+ const c=prepareAttendanceRemoval(d,old,['checkIn','checkOut'],'ลงผิดคน',now);
+ assert.equal(c.checkIn,null);assert.equal(c.checkOut,null);
+ assert.throws(()=>prepareAttendanceRemoval(d,old,[],'ตอกผิด',now));
+ assert.throws(()=>prepareAttendanceRemoval(d,b,['checkOut'],'ตอกผิด',now));
+ assert.throws(()=>prepareAttendanceRemoval(d,old,['checkIn'],'  ',now));
+ assert.throws(()=>prepareAttendanceRemoval('2026-12-18',old,['checkIn'],'ตอกผิด',now));
+});
+test('removing punch times closes a matching open shift or reopens today only',()=>{
+ const today='2026-12-17', inOnly={checkIn:old.checkIn,checkOut:null},blank={checkIn:null,checkOut:null},outOnly={checkIn:null,checkOut:old.checkOut};
+ assert.equal(hrAttendanceStateAction(today,today,{date:today,open:true},blank,true),'close');
+ assert.equal(hrAttendanceStateAction(d,today,{date:d,open:true},outOnly,true),'close');
+ assert.equal(hrAttendanceStateAction(today,today,{date:today,open:false},inOnly,true),'open');
+ assert.equal(hrAttendanceStateAction(d,today,{date:today,open:true},inOnly,true),'none');
+ assert.equal(hrAttendanceStateAction(today,today,{date:d,open:true},blank,true),'none');
+ assert.throws(()=>hrAttendanceStateAction(today,today,{date:d,open:true},inOnly,true));
+});
+test('a day with both timestamps cleared is absent or a regular holiday, not an incomplete record',()=>{
+ const employee={id:'worker',active:true,startDate:'2020-01-01',workPattern:'office'};
+ const records=[],sync=new Set([2026]),holidays=new Set(),today='2026-12-17';
+ const row=reportMonth(employee,2026,12,records,[],holidays,sync,today).find(r=>r.date===d);
+ assert.equal(row.status,'ขาด');assert.equal(row.ot,null);assert.equal(row.worked,0);assert.equal(reportTotals([row]).incomplete,0);
+ assert.equal(dailyAttendanceStatus(employee,today,records,undefined,[],holidays,sync,now).status,'waiting');
 });

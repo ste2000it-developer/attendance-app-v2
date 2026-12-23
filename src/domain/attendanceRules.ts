@@ -429,9 +429,31 @@ export function prepareAttendanceAddition(date:string,old:Pick<AttendanceRecord,
   return {checkIn,checkOut,reason:why,changedIn,changedOut};
 }
 
+/** HR removes only selected existing times; no replacement instant is invented. */
+export function prepareAttendanceRemoval(date:string,old:Pick<AttendanceRecord,'checkIn'|'checkOut'>|null,
+  fields:readonly BackfillField[],reason:string,now=Date.now()){
+  const why=reason.trim();
+  if(!why||why.length>500)throw new Error('กรุณาระบุเหตุผลการลบ (ไม่เกิน 500 ตัวอักษร)');
+  parseDate(date);
+  if(date>toThaiDate(now))throw new Error('ไม่สามารถลบเวลาของวันที่ยังไม่ถึง');
+  if(!fields.length||fields.some(f=>!['checkIn','checkOut'].includes(f)||!old?.[f]))throw new Error('กรุณาเลือกเวลาที่มีข้อมูลอย่างน้อยหนึ่งช่อง');
+  const changedIn=fields.includes('checkIn'),changedOut=fields.includes('checkOut');
+  return {checkIn:changedIn?null:old?.checkIn??null,checkOut:changedOut?null:old?.checkOut??null,reason:why,changedIn,changedOut};
+}
+
 /** Plan the state document transition atomically with the HR attendance write. */
 export function hrAttendanceStateAction(date:string,today:string,state:{open?:boolean;date?:string}|undefined,
-  row:Pick<AttendanceRecord,'checkIn'|'checkOut'>):'open'|'close'|'none' {
+  row:Pick<AttendanceRecord,'checkIn'|'checkOut'>,removing=false):'open'|'close'|'none' {
+  if(removing){
+    // Deleting the start of an open shift must end that shift. Removing
+    // today's checkout reopens today's shift, never an unrelated old shift.
+    if(state?.open&&state.date===date&&!row.checkIn)return 'close';
+    if(date===today&&row.checkIn&&!row.checkOut){
+      if(state?.open&&state.date!==date)throw new Error('พนักงานยังมีกะก่อนหน้าที่เปิดอยู่ กรุณาตรวจสอบกะนั้นก่อน');
+      return state?.open?'none':'open';
+    }
+    return 'none';
+  }
   if(date===today&&state?.open&&state.date!==date)throw new Error('พนักงานยังมีกะก่อนหน้าที่เปิดอยู่ กรุณาตรวจสอบกะนั้นก่อน');
   if(state?.open&&state.date===date&&row.checkIn&&row.checkOut)return 'close';
   if(date===today&&row.checkIn&&!row.checkOut){
