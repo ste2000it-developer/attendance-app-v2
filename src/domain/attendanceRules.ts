@@ -80,6 +80,7 @@ export type LeaveRequest = {
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/;
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MS_MIN = 60_000;
+const LATE_GRACE_MINUTES = 5;
 const MS_DAY = 86_400_000;
 const TZ_OFFSET = 7 * 60 * MS_MIN;
 
@@ -177,7 +178,9 @@ export function validateCheckOut(geo: GeoReading | null): { allowed: boolean; no
 }
 export function latenessMinutes(actualIn: string | null, shift: DayShift, excusedByHr = false): number | null {
   if (!actualIn || !shift.startTime || shift.kind !== 'work') return null;
-  const late = Math.max(0, Math.ceil((parseInstant(actualIn) - bangkokInstant(shift.date, shift.startTime)) / MS_MIN));
+  // Keep the scheduled start unchanged; count only time beyond the five-minute grace.
+  const deadline = bangkokInstant(shift.date, shift.startTime) + LATE_GRACE_MINUTES * MS_MIN;
+  const late = Math.max(0, Math.ceil((parseInstant(actualIn) - deadline) / MS_MIN));
   return excusedByHr ? 0 : late; // Actual clock-in remains unchanged.
 }
 /** Null is unknown, never 0, until actual or HR-reviewed check-out is available. */

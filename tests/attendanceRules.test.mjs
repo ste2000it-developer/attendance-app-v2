@@ -46,10 +46,20 @@ test('check in at every enabled site, disabled site rejected, check out anywhere
   assert.equal(validateCheckOut(null).allowed, false);
 });
 
-test('zero-minute grace, explicit HR exemption', () => {
-  assert.equal(latenessMinutes('2026-11-23T01:00:00Z', officeShift), 0); // 08:00
-  assert.equal(latenessMinutes('2026-11-23T01:01:00Z', officeShift), 1); // 08:01
-  assert.equal(latenessMinutes('2026-11-23T01:01:00Z', officeShift, true), 0);
+test('five-minute grace until 08:05, count excess minutes and preserve HR exemptions', () => {
+  for (const pattern of ['office','field']) {
+    const shift=effectiveShift('2026-11-23',pattern,holidays);
+    assert.equal(shift.startTime,'08:00');
+    assert.equal(latenessMinutes('2026-11-23T01:00:00Z', shift), 0);
+    assert.equal(latenessMinutes('2026-11-23T01:01:00Z', shift), 0);
+    assert.equal(latenessMinutes('2026-11-23T01:05:00Z', shift), 0);
+    assert.equal(latenessMinutes('2026-11-23T01:05:01Z', shift), 1);
+    assert.equal(latenessMinutes('2026-11-23T01:06:00Z', shift), 1);
+    assert.equal(latenessMinutes('2026-11-23T01:15:00Z', shift), 10);
+    assert.equal(latenessMinutes('2026-11-23T01:15:00Z', shift, true), 0);
+    assert.equal(latenessMinutes(null,shift),null);
+    assert.equal(latenessMinutes('2026-11-25T01:15:00Z',effectiveShift('2026-11-25',pattern,holidays)),null);
+  }
 });
 
 test('OT starts at 19:00 and continues after midnight past 06:00', () => {

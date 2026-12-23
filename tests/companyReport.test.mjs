@@ -15,3 +15,12 @@ test('cross-midnight OT belongs to starting date and 25th starts next cycle',()=
  const s=summarizeAttendanceCycle(e,2027,1,records,[],new Set(),new Set([2026,2027]),'2026-12-26');
  assert.equal(s.otWork,420);assert.equal(s.otHoliday,0);assert.equal(s.worked,1);assert.equal(s.rows[0].date,'2026-12-25');
 });
+
+test('reports aggregate lateness beyond 08:05 only for both work patterns',()=>{
+ const records=[row('2026-11-25','08:05','17:00'),row('2026-11-26','08:06','17:00'),row('2026-11-27','08:15','17:00'),row('2026-11-30','08:30','17:00',{lateExemptionReason:'HR approved'})];
+ for(const workPattern of ['office','field']){
+  const s=summarizeAttendanceCycle({...e,workPattern},2026,12,records,[],new Set(),new Set([2026]),'2026-12-02');
+  assert.equal(s.late,2);assert.equal(s.lateMinutes,11);assert.equal(s.ot,0);
+  for(const [date,late] of [['2026-11-25',0],['2026-11-26',1],['2026-11-27',10],['2026-11-30',0]])assert.equal(s.rows.find(r=>r.date===date).late,late);
+ }
+});
