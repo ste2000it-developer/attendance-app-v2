@@ -1,4 +1,4 @@
-import {attendanceCycleMonth,type Employee,type LeaveRequest} from './domain/attendanceRules';
+import {attendanceCycleMonth,LEAVE_STATUS_LABELS,type Employee,type LeaveRequest} from './domain/attendanceRules';
 import { reportTotals, reportDate, type ReportRow } from './liveReports';
 import { addV1AttendanceSheet,exportSiteNames } from './exportV1AttendanceSheet';
 
@@ -23,7 +23,7 @@ export async function exportAttendanceReport(employee:Employee,period:string,row
   const addSummary=(label:string,data:ReportRow[])=>{const t=reportTotals(data);summary.addRow([label,t.worked,t.unknown||!employee.active?null:t.absent,t.unknown?null:t.leave,t.unknown?null:t.late,t.unknown?null:t.lateMinutes,t.unknown?null:t.ot,t.incomplete,t.pending]);};
   for(const [month,data] of groups)addSummary(month,data);addSummary('รวม',rows);
   const leaveSheet=setup('รายการลา',['ประเภท','เริ่มลา','สิ้นสุด','ระยะเวลา','สถานะ','เหตุผล'],[42,15,15,20,20,50]);
-  for(const l of leaves.filter(l=>l.employeeId===employee.id&&l.startDate<=rows[rows.length-1]?.date&&l.endDate>=rows[0]?.date))leaveSheet.addRow([l.type,reportDate(l.startDate),reportDate(l.endDate),l.portion==='full'?'เต็มวัน':l.portion==='morning'?'ครึ่งวันเช้า':'ครึ่งวันบ่าย',l.status==='approved'?'อนุมัติแล้ว':l.status==='rejected'?'ไม่อนุมัติ':'รออนุมัติ',l.reason??'']);
+  for(const l of leaves.filter(l=>l.employeeId===employee.id&&l.startDate<=rows[rows.length-1]?.date&&l.endDate>=rows[0]?.date))leaveSheet.addRow([l.type,reportDate(l.startDate),reportDate(l.endDate),l.portion==='full'?'เต็มวัน':l.portion==='morning'?'ครึ่งวันเช้า':'ครึ่งวันบ่าย',LEAVE_STATUS_LABELS[l.status],l.reason??'']);
   for(const sheet of [summary,leaveSheet])sheet.eachRow((row,i)=>{if(i<4)return;row.alignment={vertical:'middle',wrapText:true};if(i%2===0)row.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0F5F5'}};row.height=24;});
   const buffer=await book.xlsx.writeBuffer();const url=URL.createObjectURL(new Blob([buffer as BlobPart],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const link=document.createElement('a');link.href=url;link.download='attendance-'+employee.code.replace(/[^A-Za-z0-9_-]/g,'_')+'-'+period+'.xlsx';document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),10000);
 }

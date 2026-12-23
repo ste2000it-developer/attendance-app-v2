@@ -3,7 +3,11 @@ rules_version = '2';
 // details (0–2000), startsAt/endsAt (timestamps; positive span <= 366 days),
 // status (unassigned/in_progress/completed/cancelled), immutable createdAt/createdBy,
 // updatedAt/updatedBy (server time/current authenticated user). Engineer/Dev only.
-// Existing collections retain their existing schemas and access rules.
+// leaveRequests/{autoId}: original immutable request fields (employeeId, type,
+// dates and timestamps, portion, reason, createdAt, optional attachment metadata).
+// Admin review adds reviewedBy/reviewedAt. Cancellation adds cancelledBy,
+// cancelledAt and cancelledFrom (pending/approved); preserves all prior fields.
+// Other collections retain their existing schemas and access rules.
 service cloud.firestore {
   match /databases/{database}/documents {
     function googleUser() {
@@ -370,6 +374,16 @@ service cloud.firestore {
           && d.attachmentSize is int && d.attachmentSize > 0 && d.attachmentSize <= 10 * 1024 * 1024))
         && d.status == 'pending' && d.createdAt == request.time;
     }
+    // A terminal transition, not deletion or a second HR review. Only these four
+    // fields may change; the existing identity, dates, review and files are immutable.
+    function leaveCancellationValid(before, after) {
+      return before.status in ['pending','approved']
+        && after.status == 'cancelled'
+        && after.cancelledFrom == before.status
+        && after.cancelledAt == request.time
+        && after.cancelledBy == request.auth.uid
+        && after.diff(before).affectedKeys().hasOnly(['status','cancelledFrom','cancelledAt','cancelledBy']);
+    }
     match /leaveRequests/{id} {
       allow read: if isAdmin() || (employeeOwner(request.auth.uid) && resource.data.employeeId == request.auth.uid);
       allow create: if employeeOwner(request.auth.uid)
@@ -378,6 +392,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy'])
         && request.resource.data.status in ['approved','rejected']
         && request.resource.data.reviewedAt == request.time && request.resource.data.reviewedBy == request.auth.uid;
+      allow update: if (isAdmin() || employeeOwner(resource.data.employeeId))
+        && leaveCancellationValid(resource.data, request.resource.data);
       allow delete: if false;
     }
     function assignmentValid(d) {

@@ -101,7 +101,7 @@
 
   /* One compact segmented control instead of four outlined statistic cards. */
   .hr-page[data-hr-view="leave"] .hr-leave-filters {
-    display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
+    display: grid; grid-template-columns: repeat(5,minmax(0,1fr));
     gap: 3px; padding: 4px; margin: 0 0 13px; border: 0;
     background: var(--la-soft); border-radius: 14px;
   }
@@ -425,3 +425,12 @@
 .hr-page[data-hr-view="leave"] :is(.hr-leave-summary,.hr-leave-sheet-person) .hr-leave-status--pending {background:#a16a00}
 .hr-page[data-hr-view="leave"] :is(.hr-leave-summary,.hr-leave-sheet-person) .hr-leave-status--approved {background:#00872a}
 .hr-page[data-hr-view="leave"] :is(.hr-leave-summary,.hr-leave-sheet-person) .hr-leave-status--rejected {background:#cf2027}
+
+/* Five statuses must fit on small phones; keep the compact existing control. */
+.hr-page[data-hr-view="leave"] :is(.hr-leave-summary,.hr-leave-sheet-person) .hr-leave-status--cancelled { background:#586675; color:#fff; }
+@media (max-width:600px) {
+  .hr-page[data-hr-view="leave"] .hr-leave-filters { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .hr-page[data-hr-view="leave"] .hr-leave-filters button > span { white-space:normal; overflow-wrap:anywhere; }
+}
+.hr-page[data-hr-view="leave"] .hr-leave-detail-actions > .hr-leave-action.hr-leave-cancel { color:#a83239!important; border:1px solid #e5babc; }
+.hr-page[data-hr-view="leave"][data-hr-dark="true"] .hr-leave-detail-actions > .hr-leave-action.hr-leave-cancel { color:#ffc1ca!important; border-color:#895661; background:transparent; }

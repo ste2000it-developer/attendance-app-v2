@@ -1,4 +1,4 @@
-import type { LeaveRequest } from './domain/attendanceRules';
+import { LEAVE_STATUS_LABELS, type LeaveRequest } from './domain/attendanceRules';
 
 /**
  * Each leave request becomes its own real .xlsx file, one A5 portrait page.
@@ -30,7 +30,7 @@ export async function exportLeaveA5(
   sheet.getCell('A1').font = { name: 'TH Sarabun New', bold: true, size: 18, color: { argb: 'FF194E54' } };
   sheet.getRow(1).height = 20;
   sheet.getRow(2).height = 18;
-  const status = request.status === 'pending' ? 'รออนุมัติ' : request.status === 'approved' ? 'อนุมัติแล้ว' : 'ไม่อนุมัติ';
+  const status = LEAVE_STATUS_LABELS[request.status];
   const portion = request.portion === 'morning' ? 'ครึ่งวันเช้า' : request.portion === 'afternoon' ? 'ครึ่งวันบ่าย' : 'เต็มวัน';
   const fields: Array<[string, string]> = [
     ['ชื่อพนักงาน', employeeName],
@@ -38,7 +38,7 @@ export async function exportLeaveA5(
     ['ประเภทการลา', request.type],
     ['วันที่เริ่ม', request.startDate.split('-').reverse().join('/')],
     ['วันที่สิ้นสุด', request.endDate.split('-').reverse().join('/')],
-    ['ระยะเวลา', portion + ' (' + countDays + ' วันทำงาน' + (holidaysComplete?'':' เบื้องต้น') + ')'],
+    ['ระยะเวลา', request.status==='cancelled' ? portion+' (ยกเลิก · ไม่นับวันลา)' : portion + ' (' + countDays + ' วันทำงาน' + (holidaysComplete?'':' เบื้องต้น') + ')'],
     ['สถานะ', status],
     ['เหตุผล', request.reason || '—'],
   ];

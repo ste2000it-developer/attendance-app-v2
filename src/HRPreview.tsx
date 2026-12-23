@@ -6,14 +6,14 @@ import {
 } from 'lucide-react';
 import {
   type AttendanceRecord, type DayShift, type Employee, type LeaveRequest,
-  bangkokInstant, effectiveShift, latenessMinutes, leaveDays, cycleTimecard, attendanceCycleMonth, attendanceCycleBounds,
+  bangkokInstant, canCancelLeave, effectiveShift, latenessMinutes, leaveDays, cycleTimecard, attendanceCycleMonth, attendanceCycleBounds,
   sumOvertimeCycle, toThaiDate,
 } from './domain/attendanceRules';
 import './hr-preview.css';
 import './hr-redesign.css';
 import { exportLeaveA5 } from './exportLeaveExcel';
 import { getAuth } from 'firebase/auth';
-import { countLeaveForExport, reviewLeave, useLiveLeaves, readLeaveAttachment } from './liveLeave';
+import { countLeaveForExport, cancelLeave, reviewLeave, useLiveLeaves, readLeaveAttachment } from './liveLeave';
 import AdminLeavePanel, { type LeaveFilter } from './AdminLeavePanel';
 import { sortEmployeesByCode, validateEmployeeIdentity } from './domain/employeeIdentity';
 import { AttendanceDate, AttendanceSelect, AttendanceTime } from './AttendanceControls';
@@ -167,14 +167,15 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   const [demoLeaves, setLeaves] = useState<DemoLeave[]>(() => samplePreview ? previewLeaves : []);
   const liveLeaves=useLiveLeaves(!!live);
   const leaves=live?liveLeaves.rows:demoLeaves;
-  const decideLeave=async(request:DemoLeave,status:'approved'|'rejected')=>{
+  const decideLeave=async(request:DemoLeave,status:'approved'|'rejected'|'cancelled')=>{
     if(live){
       const current=getAuth().currentUser;
       if(!current)throw new Error('กรุณาเข้าสู่ระบบใหม่');
-      await reviewLeave(request.id,current.uid,status);
+      if(status==='cancelled')await cancelLeave(request.id,current.uid);
+      else await reviewLeave(request.id,current.uid,status);
     }else{
-      setLeaves(prev=>prev.map(item=>item.id===request.id&&item.status==='pending'
-        ? {...item,status,reviewedAt:new Date().toISOString()} : item));
+      setLeaves(prev=>prev.map(item=>item.id===request.id&&(status==='cancelled'?canCancelLeave(item.status):item.status==='pending')
+        ? status==='cancelled'?{...item,status}:{...item,status,reviewedAt:new Date().toISOString()} : item));
     }
   };
   const [punches, setPunches] = useState<AttendanceRecord[]>([]);
@@ -297,7 +298,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
         await exportLeaveA5(request,employee.firstName+' '+employee.lastName,employee.code,result.days,result.complete);
         setNotice(result.complete?'ส่งออกใบลา Excel A5 แล้ว':'ส่งออก Excel A5 แล้ว · จำนวนวันลาเบื้องต้น ยังไม่หักวันหยุดบริษัทครบ');
       }else{
-        const count=leaveDays(request,employee.workPattern,holidaySet,new Map(shifts.filter(s=>s.employeeId===employee.id).map(s=>[s.shift.date,s.shift])));
+        const count=request.status==='cancelled'?0:leaveDays(request,employee.workPattern,holidaySet,new Map(shifts.filter(s=>s.employeeId===employee.id).map(s=>[s.shift.date,s.shift])));
         await exportLeaveA5(request,employee.firstName+' '+employee.lastName,employee.code,count);
         setNotice('สร้างไฟล์ Excel ใบลา A5 จากข้อมูลทดลองเรียบร้อยแล้ว');
       }

@@ -1,0 +1,70 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
+import {doc,setDoc,updateDoc,getDoc,getDocs,deleteDoc,deleteField,collection,query,where,serverTimestamp,Timestamp} from 'firebase/firestore';
+import {bangkokInstant,nextThaiDay,toThaiDate} from '../src/domain/attendanceRules.ts';
+const env=await initializeTestEnvironment({projectId:'demo-ste-hr-time',firestore:{rules:fs.readFileSync('firestore.rules','utf8')}});
+const claims=id=>({email:id+'@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}});
+const instances=new Map();
+const db=id=>{if(!instances.has(id))instances.set(id,env.authenticatedContext(id,claims(id)).firestore());return instances.get(id);};
+const leave=(actor,id)=>doc(db(actor),'leaveRequests',id);
+const day=nextThaiDay(toThaiDate(Date.now()),-1);
+const dateAt=Timestamp.fromMillis(bangkokInstant(day,'00:00'));
+const request={employeeId:'worker',type:'ลาป่วย',startDate:day,endDate:day,portion:'full',reason:'ทดสอบ',status:'pending',startAt:dateAt,endAt:dateAt,createdAt:serverTimestamp(),attachmentName:'test.pdf',attachmentType:'application/pdf',attachmentSize:10};
+const cancel=(actor,id,from='pending',extra={})=>updateDoc(leave(actor,id),{status:'cancelled',cancelledFrom:from,cancelledAt:serverTimestamp(),cancelledBy:actor,...extra});
+const review=(actor,id,status='approved')=>updateDoc(leave(actor,id),{status,reviewedAt:serverTimestamp(),reviewedBy:actor});
+try{
+ await env.clearFirestore();
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const users={worker:{role:'employee'},other:{role:'employee'},hr:{role:'employee',roles:['employee','admin']},inactive:{role:'employee',active:false},eng:{role:'engineer'}};
+  for(const [uid,role] of Object.entries(users))await setDoc(doc(ctx.firestore(),'users',uid),{active:true,code:uid.toUpperCase(),firstName:'QA',lastName:'Test',department:'QA',position:'QA',nickname:'',startDate:'2020-01-01',workPattern:'office',email:uid+'@example.invalid',...role});
+ });
+ for(const id of ['pending','approved','admin','rejected','race'])await assertSucceeds(setDoc(leave('worker',id),request));
+ await assertFails(setDoc(leave('other','fake'),request)); // owner cannot impersonate
+ await assertFails(setDoc(leave('worker','fake-status'),{...request,status:'cancelled'}));
+ await assertFails(setDoc(leave('worker','fake-audit'),{...request,cancelledBy:'worker'}));
+ await assertFails(getDocs(collection(db('other'),'leaveRequests')));
+ await assertFails(getDoc(leave('other','pending')));
+ await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(),'leaveRequests')));
+ await assertSucceeds(getDocs(query(collection(db('worker'),'leaveRequests'),where('employeeId','==','worker'))));
+ await assertSucceeds(getDocs(collection(db('hr'),'leaveRequests')));
+ await assertFails(cancel('other','pending'));
+ await assertFails(cancel('eng','pending'));
+ await assertFails(cancel('inactive','pending'));
+ await assertFails(updateDoc(doc(env.unauthenticatedContext().firestore(),'leaveRequests','pending'),{status:'cancelled',cancelledFrom:'pending',cancelledAt:serverTimestamp(),cancelledBy:'worker'}));
+ await assertFails(review('worker','pending'));
+ await assertFails(cancel('worker','pending','approved')); // cannot forge previous status
+ await assertFails(cancel('worker','pending','pending',{cancelledBy:'hr'}));
+ await assertFails(cancel('worker','pending','pending',{cancelledAt:dateAt}));
+ await assertFails(cancel('worker','pending','pending',{employeeId:'other'}));
+ await assertFails(cancel('worker','pending','pending',{createdAt:serverTimestamp()}));
+ await assertFails(cancel('worker','pending','pending',{reason:'x'.repeat(1001)}));
+ await assertFails(cancel('worker','pending','pending',{reason:deleteField()}));
+ await assertFails(cancel('worker','pending','pending',{attachmentName:'other.pdf'}));
+ await assertFails(cancel('worker','pending','pending',{cancelledAt:'yesterday'}));
+ await assertFails(cancel('worker','pending','pending',{extra:'bad'}));
+ await assertSucceeds(cancel('worker','pending'));
+ const p=(await getDoc(leave('worker','pending'))).data();
+ assert.equal(p.status,'cancelled');assert.equal(p.cancelledFrom,'pending');assert.equal(p.cancelledBy,'worker');
+ assert.equal(p.attachmentName,request.attachmentName);assert.equal(p.reason,request.reason);
+ assert(p.cancelledAt instanceof Timestamp);
+ await assertFails(cancel('worker','pending'));
+ await assertFails(review('hr','pending'));
+ await assertFails(updateDoc(leave('worker','pending'),{status:'pending'}));
+ await assertFails(deleteDoc(leave('worker','pending')));
+ await assertFails(deleteDoc(leave('hr','pending')));
+ await assertSucceeds(review('hr','approved'));
+ const before=(await getDoc(leave('worker','approved'))).data();
+ await assertSucceeds(cancel('worker','approved','approved'));
+ const after=(await getDoc(leave('worker','approved'))).data();
+ assert.equal(after.reviewedBy,'hr');assert(after.reviewedAt.isEqual(before.reviewedAt));assert.equal(after.cancelledFrom,'approved');
+ await assertSucceeds(review('hr','admin'));
+ await assertSucceeds(cancel('hr','admin','approved'));
+ assert.equal((await getDoc(leave('worker','admin'))).data().cancelledBy,'hr');
+ await assertSucceeds(review('hr','rejected','rejected'));
+ await assertFails(cancel('worker','rejected','rejected'));
+ await assertFails(cancel('hr','rejected','rejected'));
+ await assertSucceeds(cancel('hr','race','pending'));
+ await assertFails(review('hr','race')); // no resurrection through HR review
+ console.log('PASS leave cancellation: ownership, active roles, audit preservation, valid transitions, spoofing, replay, immutable fields, no deletion, queries');
+}finally{await env.cleanup();}

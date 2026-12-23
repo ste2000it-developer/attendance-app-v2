@@ -5,7 +5,7 @@ import { getDocs, collection, doc, getDoc, onSnapshot, query, runTransaction, se
 import { db } from './liveAccount';
 import { firebaseApp } from './firebase';
 import { deleteObject, getBytes, getStorage, ref, uploadBytes } from 'firebase/storage';
-import { bangkokInstant, leaveDays, type LeaveRequest, type EmployeeWorkPattern } from './domain/attendanceRules';
+import { bangkokInstant, canCancelLeave, leaveDays, type LeaveRequest, type EmployeeWorkPattern } from './domain/attendanceRules';
 
 export type StoredLeave=LeaveRequest & {id:string; reviewedAt?:string; attachmentName?:string};
 const storage=getStorage(firebaseApp);
@@ -75,7 +75,17 @@ export async function reviewLeave(id:string,uid:string,status:'approved'|'reject
     tx.update(ref,{status,reviewedAt:serverTimestamp(),reviewedBy:uid});
   });
 }
+/** Keep the original request, attachments and HR review intact. The transaction
+ * records the actual previous status and refuses a duplicate cancellation. */
+export async function cancelLeave(id:string,uid:string){
+  await runTransaction(db,async tx=>{
+    const ref=doc(db,'leaveRequests',id);const row=await tx.get(ref);
+    if(!row.exists()||!canCancelLeave(row.data().status))throw new Error('ใบลานี้ไม่สามารถยกเลิกได้แล้ว กรุณาตรวจสอบสถานะล่าสุด');
+    tx.update(ref,{status:'cancelled',cancelledFrom:row.data().status,cancelledAt:serverTimestamp(),cancelledBy:uid});
+  });
+}
 export async function countLeaveForExport(request:LeaveRequest,pattern:EmployeeWorkPattern){
+  if(request.status==='cancelled')return {days:0,complete:true};
   const from=Number(request.startDate.slice(0,4)),to=Number(request.endDate.slice(0,4));
   if(!Number.isInteger(from)||!Number.isInteger(to)||to<from||to-from>10)throw new Error('ช่วงวันที่ลาไม่ถูกต้อง');
   const events=readHolidayJobs(await getDocs(holidayJobs()));let complete=true;

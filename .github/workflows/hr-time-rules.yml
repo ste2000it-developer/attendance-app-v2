@@ -7,6 +7,7 @@ on:
       - 'src/domain/attendanceRules.ts'
       - 'src/liveAttendanceCorrection.ts'
       - 'tests/hrAttendance.rules.mjs'
+      - 'tests/leaveCancellation.rules.mjs'
       - 'tests/hrAttendance.browser.mjs'
       - 'src/AttendanceCorrection.tsx'
       - 'src/LiveReportPanel.tsx'
@@ -28,7 +29,7 @@ jobs:
           distribution: temurin
           java-version: '25'
       - run: npm install --no-save --package-lock=false --legacy-peer-deps @firebase/rules-unit-testing firebase-tools
-      - run: npx firebase emulators:exec --only firestore --project demo-ste-hr-time "node --experimental-strip-types tests/hrAttendance.rules.mjs"
+      - run: npx firebase emulators:exec --only firestore --project demo-ste-hr-time "node --experimental-strip-types tests/hrAttendance.rules.mjs && node --experimental-strip-types tests/leaveCancellation.rules.mjs"
 
   browser:
     runs-on: ubuntu-latest

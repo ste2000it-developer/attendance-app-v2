@@ -2,6 +2,7 @@ import {chromium,webkit} from 'playwright';
 import assert from 'node:assert/strict';
 // Regression for the real holiday/report views, with all network calls isolated.
 await import('./time-picker.browser.mjs');
+await import('./leave-cancellation.browser.mjs');
 await import('./company-holidays.browser.mjs');
 await import('./job-overlap.browser.mjs');
 const base=process.env.UI_BASE||'http://127.0.0.1:4175/attendance-app-v2/';

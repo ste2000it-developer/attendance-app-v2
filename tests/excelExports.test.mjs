@@ -57,6 +57,14 @@ test('all Excel report worksheets scroll normally; existing print layout and tab
   await mod.exports.exportLeaveA5(leaves[0],'Test Employee','QA001',1,true);
   book=await read();
   assert.equal(book.worksheets[0].pageSetup.paperSize,11);
+  const cancelled={...leaves[0],status:'cancelled'};
+  await mod.exports.exportLeaveA5(cancelled,'Test Employee','QA001',1,true);
+  book=await read();
+  assert.equal(book.worksheets[0].getCell('C10').value,'ยกเลิกแล้ว');
+  assert.match(book.worksheets[0].getCell('C9').value,/ไม่นับวันลา/);
+  await mod.exports.exportAttendanceReport(employee,'2026-12',summary.rows,[cancelled],true);
+  book=await read();
+  assert.equal(book.getWorksheet('รายการลา').getCell('E4').value,'ยกเลิกแล้ว');
  }finally{
   URL.createObjectURL=before.createObjectURL;
   if(before.document===undefined)delete globalThis.document;else globalThis.document=before.document;

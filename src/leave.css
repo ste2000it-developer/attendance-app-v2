@@ -1595,3 +1595,11 @@
 .app-shell .leave-modal--request .leave-simple-date--range strong{font-size:15px;font-weight:500;line-height:1.4;min-width:0;overflow-wrap:anywhere}
 .app-shell .leave-modal--request .leave-simple-date--range svg{position:static;width:20px;height:20px;flex:none}
 .app-shell .leave-simple-date--range[aria-invalid=true]{border-color:var(--field-error,#b42318);box-shadow:inset 0 0 0 1px var(--field-error,#b42318)}
+
+/* Cancelled requests stay available in the personal history, without looking rejected. */
+.leave-status--cancelled { background:#e5eaf0; color:#526170; }
+.app-shell[data-period="night"] .leave-status--cancelled { background:#364656; color:#d5dee8; }
+.leave-cancel-request { color:#aa3e50; min-height:46px; }
+.app-shell[data-period="night"] .leave-cancel-request { color:#ffc1ca; }
+.leave-modal__primary.leave-cancel-confirm { background:#aa3e50; color:#fff; }
+.leave-cancel-request:disabled,.leave-cancel-confirm:disabled { opacity:.5; }

@@ -8,8 +8,8 @@ import {
   Baby, Stethoscope, Siren,
 } from 'lucide-react';
 import './leave.css';
-import { useLiveLeaves, submitLeave, attachmentType, attachmentLimitMB, downloadLeaveAttachment } from './liveLeave';
-import type { LeaveType as DomainLeaveType } from './domain/attendanceRules';
+import { useLiveLeaves, submitLeave, cancelLeave, attachmentType, attachmentLimitMB, downloadLeaveAttachment } from './liveLeave';
+import { canCancelLeave, LEAVE_STATUS_LABELS as statusLabels, type LeaveStatus, type LeaveType as DomainLeaveType } from './domain/attendanceRules';
 
 type LeaveType =
   | 'ลาพักร้อนประจำปี'
@@ -23,7 +23,6 @@ type LeaveType =
   | 'ลาฉุกเฉิน'
   | 'อื่นๆ';
 type LeaveDuration = 'full' | 'morning' | 'afternoon';
-type LeaveStatus = 'pending' | 'approved' | 'rejected';
 type LeaveFilter = 'all' | LeaveStatus;
 type LeaveRequest = {
   id: string;
@@ -58,14 +57,12 @@ const leaveOptions = [
   { type: 'ลาฉุกเฉิน', detail: 'ไม่ต้องยื่นล่วงหน้า · ต้องระบุหมายเหตุ', Icon: Siren, advance: false, noteRequired: true },
   { type: 'อื่นๆ', detail: 'ไม่ต้องยื่นล่วงหน้า · ต้องระบุหมายเหตุ', Icon: MoreHorizontal, advance: false, noteRequired: true },
 ] as const;
-const statusLabels: Record<LeaveStatus, string> = {
-  pending: 'รออนุมัติ', approved: 'อนุมัติแล้ว', rejected: 'ไม่อนุมัติ',
-};
 const filterOptions: { id: LeaveFilter; label: string }[] = [
   { id: 'all', label: 'ทั้งหมด' },
   { id: 'pending', label: 'รออนุมัติ' },
   { id: 'approved', label: 'อนุมัติแล้ว' },
   { id: 'rejected', label: 'ไม่อนุมัติ' },
+  { id: 'cancelled', label: 'ยกเลิกแล้ว' },
 ];
 const weekdays = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'] as const;
 const thaiMonth = new Intl.DateTimeFormat('th-TH-u-ca-gregory', {
@@ -140,7 +137,7 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
   const [downloadError,setDownloadError]=useState('');
   const [formError, setFormError] = useState('');
   const [errorField, setErrorField] = useState<'type' | 'date' | 'reason' | 'file' | null>(null);
-  const [feedback, setFeedback] = useState(false);
+  const [feedback, setFeedback] = useState('');
   const previousFocus = useRef<HTMLElement | null>(null);
   const modalPanelRef = useRef<HTMLElement>(null);
   const modalCloseRef = useRef<HTMLButtonElement>(null);
@@ -414,8 +411,22 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
       start, end, reason: reason.trim(), duration, status: 'pending',
     }, ...current]);
     setFilter('all');
-    setFeedback(true);
+    setFeedback(live?'ส่งคำขอลาแล้ว':'เพิ่มคำขอทดลองแล้ว (ยังไม่ได้ส่งจริง)');
     // The filled form stays visible while sliding away; the next open resets it.
+    closeModal();
+  };
+
+  const confirmCancellation=async()=>{
+    if(!selectedRequest||!canCancelLeave(selectedRequest.status)||sendingRef.current)return;
+    if(live&&(!uid||!data.ready||data.error)){setSendError('ยังไม่พร้อมยกเลิกใบลา กรุณาตรวจสอบการเชื่อมต่อ');return;}
+    sendingRef.current=true;setSending(true);setSendError('');
+    try{
+      if(live&&uid)await cancelLeave(selectedRequest.id,uid);
+      else setRequests(current=>current.map(r=>r.id===selectedRequest.id&&canCancelLeave(r.status)?{...r,status:'cancelled'}:r));
+    }catch(e){setSendError(e instanceof Error?e.message:'ยกเลิกใบลาไม่สำเร็จ');return;}
+    finally{sendingRef.current=false;setSending(false);}
+    setFilter('cancelled');
+    setFeedback(live?'ยกเลิกใบลาเรียบร้อยแล้ว':'ยกเลิกใบลาทดลองแล้ว');
     closeModal();
   };
 
@@ -464,8 +475,8 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
       {feedback && (
         <div className="leave-feedback" role="status">
           <Check size={17} aria-hidden="true" />
-          <span>{live?'ส่งคำขอลาแล้ว':'เพิ่มคำขอทดลองแล้ว (ยังไม่ได้ส่งจริง)'}</span>
-          <button type="button" onClick={() => setFeedback(false)} aria-label="ปิดข้อความ"><X size={16} /></button>
+          <span>{feedback}</span>
+          <button type="button" onClick={() => setFeedback('')} aria-label="ปิดข้อความ"><X size={16} /></button>
         </div>
       )}
 
@@ -683,6 +694,7 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
                   </div>
                   {live&&selectedRequest.attachmentName&&<div className="leave-detail__row"><Paperclip size={19}/><div><small>เอกสารประกอบ</small><button type="button" className="leave-simple-file" disabled={downloading} onClick={async()=>{if(!uid||!selectedRequest.attachmentName||downloading)return;setDownloading(true);setDownloadError('');try{await downloadLeaveAttachment(uid,selectedRequest.id,selectedRequest.attachmentName);}catch(e){setDownloadError(e instanceof Error?e.message:'ดาวน์โหลดไม่สำเร็จ');}finally{setDownloading(false);}}}>{downloading?'กำลังดาวน์โหลด...':selectedRequest.attachmentName}</button>{downloadError&&<p role="alert">{downloadError}</p>}</div></div>}
                   <p className="leave-form__hint"><Info size={14} aria-hidden="true" /> {live?'สถานะอัปเดตตามการพิจารณาของ Admin':'ยังไม่ใช่ข้อมูลการอนุมัติจริงจากบริษัท'}</p>
+                  {canCancelLeave(selectedRequest.status)&&<button className="leave-confirm__edit leave-cancel-request" type="button" disabled={sending||live&&(!data.ready||!!data.error||!uid)} onClick={()=>{setSendError('');setConfirmOpen(true);}}>ยกเลิกใบลา</button>}
                   <button className="leave-modal__primary" type="button" onClick={closeModal}>ปิดรายละเอียด</button>
                 </div>
               ) : null}
@@ -808,10 +820,24 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
                 role="dialog" aria-modal="true" aria-labelledby="leave-confirm-title">
                 <div className="leave-picker__handle" aria-hidden="true" />
                 <header className="leave-picker__head">
-                  <div><span>ตรวจความถูกต้องก่อนยืนยัน</span><h3 id="leave-confirm-title">ตรวจสอบคำขอลา</h3></div>
+                  <div><span>ตรวจความถูกต้องก่อนยืนยัน</span><h3 id="leave-confirm-title">{modal==='detail'?'ยืนยันยกเลิกใบลา':'ตรวจสอบคำขอลา'}</h3></div>
                   <button type="button" ref={confirmCloseRef} className="leave-picker__close"
                     disabled={sending} onClick={() => setConfirmOpen(false)} aria-label="ปิดหน้ายืนยัน"><X size={21} aria-hidden="true" /></button>
                 </header>
+                {modal==='detail'?<>
+                  {selectedRequest&&<div className="leave-confirm__summary">
+                    <div><span>ประเภทการลา</span><strong>{selectedRequest.type}</strong></div>
+                    <div><span>วันที่ลา</span><strong>{formatRange(selectedRequest.start,selectedRequest.end)}</strong></div>
+                    <div><span>สถานะปัจจุบัน</span><strong>{statusLabels[selectedRequest.status]}</strong></div>
+                  </div>}
+                  <p className="leave-form__hint leave-confirm__notice"><Info size={15} aria-hidden="true" /> ใบลานี้จะไม่ถูกนับเป็นวันลาอีก แต่ยังเก็บประวัติและเอกสารแนบไว้</p>
+                  {(!selectedRequest||!canCancelLeave(selectedRequest.status))&&<p role="alert" className="leave-guide-bottom-error">สถานะคำขอเปลี่ยนแปลงแล้ว กรุณาตรวจสอบรายการล่าสุด</p>}
+                  {sendError&&<p className="leave-guide-bottom-error" role="alert">{sendError}</p>}
+                  <div className="leave-confirm__actions">
+                    <button type="button" className="leave-confirm__edit" disabled={sending} onClick={()=>setConfirmOpen(false)}>กลับ</button>
+                    <button type="button" className="leave-modal__primary leave-cancel-confirm" disabled={sending||!selectedRequest||!canCancelLeave(selectedRequest.status)} onClick={()=>void confirmCancellation()}>{sending?'กำลังยกเลิก...':'ยืนยันยกเลิกใบลา'}</button>
+                  </div>
+                </>:<>
                 <div className="leave-confirm__summary">
                   <div><span>ประเภทการลา</span><strong>{leaveType}</strong></div>
                   <div><span>วันที่ลา</span><strong>{formatRange(start, end)}</strong></div>
@@ -829,6 +855,7 @@ export default function LeavePage({ now, onBack, live=false, uid }: { now: Date;
                     <Send size={18} aria-hidden="true" /> {sending?'กำลังส่ง...':live?'ยืนยันส่งคำขอ':'ยืนยัน (ทดลอง)'}
                   </button>
                 </div>
+                </>}
               </section>
             </div>
           )}

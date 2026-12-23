@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, Check, ChevronDown, ChevronRight, ClipboardList, Download, ExternalLink, FileSpreadsheet, Paperclip, Plus, Search, X } from 'lucide-react';
-import type { Employee } from './domain/attendanceRules';
+import { canCancelLeave, LEAVE_STATUS_LABELS as statusNames, type Employee } from './domain/attendanceRules';
 import type { StoredLeave } from './liveLeave';
 import './hr-leave-review.css';
 import LeavePdf from './LeavePdf';
@@ -9,7 +9,7 @@ import { useAdminTouchLayout } from './useAdminTouchLayout';
 import { useSheetSwipe } from './useSheetSwipe';
 
 export type LeaveFilter = StoredLeave['status'] | 'all';
-type ReviewStatus = 'approved' | 'rejected';
+type ReviewStatus = 'approved' | 'rejected' | 'cancelled';
 type Props = {
   leaves: StoredLeave[];
   photosEnabled?:boolean;
@@ -26,8 +26,7 @@ type Props = {
   onCreate?: () => void;
 };
 
-const statusNames: Record<StoredLeave['status'], string> = { pending: 'รออนุมัติ', approved: 'อนุมัติแล้ว', rejected: 'ไม่อนุมัติ' };
-const filters: LeaveFilter[] = ['pending', 'approved', 'rejected', 'all'];
+const filters: LeaveFilter[] = ['pending', 'approved', 'rejected', 'cancelled', 'all'];
 const prettyDate = (date: string) => date.split('-').reverse().join('/');
 const period = (r: StoredLeave) => r.startDate === r.endDate ? prettyDate(r.startDate) : prettyDate(r.startDate) + ' – ' + prettyDate(r.endDate);
 const portion = (r: StoredLeave) => r.portion === 'morning' ? 'ครึ่งวันเช้า' : r.portion === 'afternoon' ? 'ครึ่งวันบ่าย' : 'เต็มวัน';
@@ -129,7 +128,7 @@ export default function AdminLeavePanel({ leaves, employees, photosEnabled=false
     if (detailClosingTimer.current !== null) window.clearTimeout(detailClosingTimer.current);
   }, []);
   const employeesById = new Map(employees.map(e => [e.id, e]));
-  const counts = { pending: 0, approved: 0, rejected: 0, all: leaves.length };
+  const counts = { pending: 0, approved: 0, rejected: 0, cancelled: 0, all: leaves.length };
   for (const row of leaves) counts[row.status]++;
   const search = query.trim().toLocaleLowerCase('th');
   const filtered = leaves.filter(r => {
@@ -139,6 +138,7 @@ export default function AdminLeavePanel({ leaves, employees, photosEnabled=false
   }).sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending') || b.startDate.localeCompare(a.startDate));
   const confirming = confirm && leaves.find(r => r.id === confirm.id);
   const confirmEmployee = confirming ? employeesById.get(confirming.employeeId) : undefined;
+  const validTransition=!!confirming&&(confirm?.status==='cancelled'?canCancelLeave(confirming.status):confirming.status==='pending');
   const canReview = ready && !error && employeesReady && !employeesError;
   const visibleDetailId = touchLayout && filtered.some(r => r.id === expanded) ? expanded : null;
   useEffect(() => {
@@ -156,13 +156,14 @@ export default function AdminLeavePanel({ leaves, employees, photosEnabled=false
   }, [confirm]);
 
   const review = async () => {
-    if (!confirm || !confirming || confirming.status !== 'pending' || !confirmEmployee || !canReview || reviewing.current) return;
+    if (!confirm || !confirming || !validTransition || !confirmEmployee || !canReview || reviewing.current) return;
     reviewing.current = true;
     setBusy(true);
     setReviewError('');
     try {
       await onReview(confirming, confirm.status);
-      setNotice((confirm.status === 'approved' ? 'อนุมัติใบลา' : 'บันทึกผลไม่อนุมัติ') + 'ของ ' + fullName(confirmEmployee) + ' เรียบร้อยแล้ว');
+      setNotice((confirm.status === 'cancelled' ? 'ยกเลิกใบลา' : confirm.status === 'approved' ? 'อนุมัติใบลา' : 'บันทึกผลไม่อนุมัติ') + 'ของ ' + fullName(confirmEmployee) + ' เรียบร้อยแล้ว');
+      if(confirm.status==='cancelled'){setExpanded(null);onFilter('cancelled');}
       setConfirm(null);
     } catch (e) {
       setReviewError(e instanceof Error ? e.message : 'บันทึกผลไม่สำเร็จ กรุณาลองใหม่');
@@ -230,6 +231,7 @@ export default function AdminLeavePanel({ leaves, employees, photosEnabled=false
           </div>
           <div className="hr-leave-detail-actions">
             <button className="hr-leave-action hr-excel-export" type="button" disabled={!employee || exporting !== null} onClick={() => void exportFile(request)}><FileSpreadsheet size={18} aria-hidden="true" />{exporting === request.id ? 'กำลังส่งออก...' : 'Export Excel A5'}</button>
+            {canCancelLeave(request.status) && <button className="hr-leave-action hr-leave-cancel" type="button" disabled={!employee || !canReview || busy} onClick={() => beginReview(request, 'cancelled')}><X size={18} aria-hidden="true" />ยกเลิกใบลา</button>}
             {request.status === 'pending' && <div className="hr-leave-review-actions">
               <button className="hr-leave-action hr-leave-reject" type="button" disabled={!employee || !canReview || busy} onClick={() => beginReview(request, 'rejected')}><X size={18} aria-hidden="true" />ไม่อนุมัติ</button>
               <button className="hr-leave-action hr-leave-approve" type="button" disabled={!employee || !canReview || busy} onClick={() => beginReview(request, 'approved')}><Check size={19} aria-hidden="true" />อนุมัติ</button>
@@ -256,14 +258,14 @@ export default function AdminLeavePanel({ leaves, employees, photosEnabled=false
       })}
     </div>}
     {confirm && <dialog ref={dialogRef} className="hr-leave-dialog" aria-labelledby="hr-leave-confirm-title" onCancel={event => { event.preventDefault(); if (!busy) setConfirm(null); }}>
-      <h3 id="hr-leave-confirm-title">{confirm.status === 'approved' ? 'ยืนยันอนุมัติใบลา' : 'ยืนยันไม่อนุมัติใบลา'}</h3>
+      <h3 id="hr-leave-confirm-title">{confirm.status === 'cancelled' ? 'ยืนยันยกเลิกใบลา' : confirm.status === 'approved' ? 'ยืนยันอนุมัติใบลา' : 'ยืนยันไม่อนุมัติใบลา'}</h3>
       {confirming && <div className="hr-leave-confirm-summary"><strong>{fullName(confirmEmployee)}</strong><span>{confirming.type}</span><span><CalendarDays size={17} aria-hidden="true" />{period(confirming)} · {portion(confirming)}</span></div>}
-      {(!confirming || confirming.status !== 'pending') && <p className="hr-leave-error" role="alert">รายการนี้ไม่อยู่ในสถานะรออนุมัติแล้ว</p>}
+      {!validTransition && <p className="hr-leave-error" role="alert">สถานะใบลาเปลี่ยนแปลงแล้ว กรุณาตรวจสอบรายการล่าสุด</p>}
       {reviewError && <p className="hr-leave-error" role="alert">{reviewError}</p>}
-      <p>{onCreate ? 'การทดสอบนี้ไม่บันทึกข้อมูลจริง' : 'ผลการพิจารณาจะอัปเดตในหน้าการลาของพนักงาน'}</p>
+      <p>{confirm.status==='cancelled'?'ใบลานี้จะไม่ถูกนับเป็นวันลาอีก แต่ยังเก็บประวัติและเอกสารแนบไว้':onCreate ? 'การทดสอบนี้ไม่บันทึกข้อมูลจริง' : 'ผลการพิจารณาจะอัปเดตในหน้าการลาของพนักงาน'}</p>
       <div className="hr-leave-confirm-actions">
-        <button className="hr-leave-action" type="button" disabled={busy} onClick={() => setConfirm(null)}>ยกเลิก</button>
-        <button className={'hr-leave-action ' + (confirm.status === 'approved' ? 'hr-leave-approve' : 'hr-leave-reject-solid')} type="button" disabled={busy || !confirming || confirming.status !== 'pending' || !confirmEmployee || !canReview} onClick={() => void review()}>{busy ? 'กำลังบันทึก...' : confirm.status === 'approved' ? 'ยืนยันอนุมัติ' : 'ยืนยันไม่อนุมัติ'}</button>
+        <button className="hr-leave-action" type="button" disabled={busy} onClick={() => setConfirm(null)}>{confirm.status==='cancelled'?'กลับ':'ยกเลิก'}</button>
+        <button className={'hr-leave-action ' + (confirm.status === 'approved' ? 'hr-leave-approve' : 'hr-leave-reject-solid')} type="button" disabled={busy || !validTransition || !confirmEmployee || !canReview} onClick={() => void review()}>{busy ? 'กำลังบันทึก...' : confirm.status === 'cancelled' ? 'ยืนยันยกเลิก' : confirm.status === 'approved' ? 'ยืนยันอนุมัติ' : 'ยืนยันไม่อนุมัติ'}</button>
       </div>
     </dialog>}
   </section>;

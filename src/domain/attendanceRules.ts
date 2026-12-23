@@ -67,6 +67,11 @@ export type LeaveType =
   | 'ลารับราชการทหาร' | 'ลาอุปสมบท' | 'ลาคลอด'
   | 'ลาเพื่อทำหมัน' | 'ลากิจโดยไม่รับค่าจ้าง' | 'ลาฉุกเฉิน' | 'อื่น ๆ';
 export type LeavePortion = 'full' | 'morning' | 'afternoon';
+export type LeaveStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+export const LEAVE_STATUS_LABELS: Record<LeaveStatus,string> = {
+  pending:'รออนุมัติ',approved:'อนุมัติแล้ว',rejected:'ไม่อนุมัติ',cancelled:'ยกเลิกแล้ว',
+};
+export const canCancelLeave=(status:LeaveStatus)=>status==='pending'||status==='approved';
 export type LeaveRequest = {
   employeeId: string;
   type: LeaveType;
@@ -74,7 +79,7 @@ export type LeaveRequest = {
   endDate: string;
   portion: LeavePortion;
   reason?: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: LeaveStatus;
 };
 
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/;
