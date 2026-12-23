@@ -20,7 +20,10 @@ try{
   await detail.getByRole('button',{name:'เพิ่มเวลาทำงาน'}).click();
   await detail.getByLabel('เวลาเข้าใหม่').fill('0800');
   assert.equal(await detail.getByLabel('เวลาเข้าใหม่').inputValue(),'08:00');
-  assert.equal(await detail.getByLabel('เวลาเข้าใหม่').getAttribute('inputmode'),'numeric');
+  // The shared control now uses the original 24-hour wheel without opening
+  // the OS keyboard. Desktop typed entry remains supported by the field.
+  assert.equal(await detail.getByLabel('เวลาเข้าใหม่').getAttribute('inputmode'),'none');
+  assert.equal(await detail.getByLabel('เวลาเข้าใหม่').getAttribute('aria-haspopup'),'dialog');
   const form=detail.locator('.hr-correction-form');
   assert(await form.evaluate(e=>{const b=e.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1&&[...e.querySelectorAll('input,textarea,button')].filter(x=>x.getClientRects().length).every(x=>{const q=x.getBoundingClientRect();return q.left>=b.left-1&&q.right<=b.right+1;});}));
   await detail.getByLabel('เหตุผลการแก้ไข').fill('HR เพิ่มเวลาเข้าวันนี้');
