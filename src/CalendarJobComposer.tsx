@@ -64,7 +64,7 @@ export default function CalendarJobComposer({date,onClose,onSaved,preview=false,
     <label>ชื่องาน<input required maxLength={150} value={draft.title} disabled={busy} onChange={e=>field('title',e.target.value)} placeholder="ระบุชื่องาน"/></label>
      <label className="job-holiday-check">
        <input type="checkbox" checked={!!draft.holiday} disabled={busy} onChange={e=>field('holiday',e.currentTarget.checked)}/>
-       <span>วันหยุดบริษัท<small>ทุกคนหยุดเต็มวันตลอดช่วงงาน แม้ไม่ได้อยู่ในทีม</small></span>
+       <span>วันหยุดบริษัท<small>ทุกคนหยุดเต็มวัน · วันหยุดชดเชยแยกตามประเภทพนักงาน</small></span>
      </label>
      {!draft.holiday&&<JobColorPicker value={draft.color} onChange={color=>field('color',color)} disabled={busy}/> }
     <label>ลูกค้า / โครงการ<input maxLength={150} value={draft.project} disabled={busy} onChange={e=>field('project',e.target.value)} placeholder="ชื่อโครงการ (ถ้ามี)"/></label>

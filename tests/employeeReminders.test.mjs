@@ -8,13 +8,14 @@ test('the actual scheduled reminder skips office substitute but still reminds fi
  const notifications=[];
  const originalLoad=Module._load,originalNow=Date.now;
  const employee=pattern=>({id:pattern,data:()=>({role:'employee',active:true,startDate:'2026-01-01',workPattern:pattern})});
+ let jobs=[];
  let calendar={dates:['2026-12-05'],names:{'2026-12-05':'วันพ่อ'}};
  const db={
   doc:path=>({
    get:async()=>({data:()=>path==='companyHolidays/2026'?calendar:undefined}),
    create:async data=>notifications.push(data.uid),
   }),
-  collection:name=>({where(){return this;},get:async()=>({docs:name==='users'?[employee('office'),employee('field')]:[]})}),
+  collection:name=>({where(){return this;},get:async()=>({docs:name==='users'?[employee('office'),employee('field')]:name==='companyJobs'?jobs:[]})}),
  };
  const stub={
   'firebase-functions/v2/https':{onCall:(_o,f)=>f,HttpsError:Error},
@@ -41,5 +42,11 @@ test('the actual scheduled reminder skips office substitute but still reminds fi
   calendar={dates:[...calendar.dates,'2026-12-07'],names:{...calendar.names,'2026-12-07':'ชดเชยวันพ่อ'}};
   assert.deepEqual(await run('2026-12-07'),['field']);
   assert.deepEqual(await run('2026-12-08'),['office','field']);
+  // Even a duplicate holiday job for the same substitute remains office-only.
+  const event=(title)=>({data:()=>({title,status:'assigned',startsAt:{toMillis:()=>Date.parse('2026-12-07T08:00:00+07:00')},endsAt:{toMillis:()=>Date.parse('2026-12-07T17:00:00+07:00')}})});
+  jobs=[event('ชดเชยวันพ่อแห่งชาติ')];
+  assert.deepEqual(await run('2026-12-07'),['field']);
+  jobs.push(event('Outing บริษัท'));
+  assert.deepEqual(await run('2026-12-07'),[]);
  }finally{Module._load=originalLoad;Date.now=originalNow;}
 });

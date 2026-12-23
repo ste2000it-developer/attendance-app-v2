@@ -9,18 +9,77 @@ type Change = { target: { value: string } };
 type FieldProps = { name?: string; value?: string; defaultValue?: string; onChange?: (event: Change) => void; required?: boolean; disabled?: boolean; 'aria-label'?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string };
 type Option = { value?: string; disabled?: boolean; children?: ReactNode };
 
-/** Unlike input[type=time], a text control cannot switch to AM/PM on iOS
- * or Windows according to the device's regional time settings. */
+/** The field retains native form validation and keyboard entry on desktop.
+ * A tap opens our own 24-hour wheel, independent of the OS's AM/PM setting. */
 export function AttendanceTime({name,value,defaultValue,onChange,required,disabled,'aria-label':ariaLabel,'aria-invalid':invalid,'aria-describedby':describedBy}:FieldProps) {
   const [local,setLocal]=useState(defaultValue??'');
   const current=value??local;
   const [touched,setTouched]=useState(false);
-  return <input className="attendance-time" type="text" inputMode="numeric" autoComplete="off" spellCheck={false}
-    name={name} value={current} pattern={CLOCK_24_PATTERN} placeholder="HH:mm" title="เวลาแบบ 24 ชั่วโมง (00:00–23:59)"
-    required={required} disabled={disabled} aria-label={ariaLabel} aria-invalid={invalid??(touched&&current!==''&&!isClock24(current))} aria-describedby={describedBy}
-    onBlur={()=>setTouched(true)} onChange={event=>{const next=formatClockEntry(event.currentTarget.value);if(value===undefined)setLocal(next);onChange?.({target:{value:next}});}}/>;
+  const [open,setOpen]=useState(false);
+  const [draft,setDraft]=useState({hour:0,minute:0});
+  const choose=(next:string)=>{if(value===undefined)setLocal(next);onChange?.({target:{value:next}});};
+  const show=()=>{
+    if(disabled||open)return;
+    const [hour,minute]=isClock24(current)?current.split(':').map(Number):[0,0];
+    setDraft({hour,minute});setOpen(true);
+  };
+  const close=()=>{setOpen(false);setTouched(true);};
+  return <>
+    <input className="attendance-time" type="text" inputMode="none" autoComplete="off" spellCheck={false}
+      name={name} value={current} pattern={CLOCK_24_PATTERN} placeholder="HH:mm" title="เลือกเวลาแบบ 24 ชั่วโมง"
+      required={required} disabled={disabled} aria-label={ariaLabel} aria-invalid={invalid??(touched&&current!==''&&!isClock24(current))} aria-describedby={describedBy}
+      aria-haspopup="dialog" aria-expanded={open}
+      onPointerDown={e=>{if(e.button===0&&!disabled)e.preventDefault();}}
+      onClick={show}
+      onKeyDown={e=>{if((e.key==='Enter'||e.key==='ArrowDown'||e.key===' ')&&!open){e.preventDefault();show();}}}
+      onBlur={()=>setTouched(true)} onChange={event=>choose(formatClockEntry(event.currentTarget.value))}/>
+    {open&&<Sheet title="เลือกเวลา" onDismiss={close} onConfirm={()=>choose(pad(draft.hour)+':'+pad(draft.minute))}>
+      {dismiss=><>
+        <div className="attendance-time-wheels">
+          <TimeWheel label="ชั่วโมง" count={24} value={draft.hour} onChange={hour=>setDraft(old=>({...old,hour}))}/>
+          <span className="attendance-time-colon" aria-hidden="true">:</span>
+          <TimeWheel label="นาที" count={60} value={draft.minute} onChange={minute=>setDraft(old=>({...old,minute}))}/>
+        </div>
+        {!required&&<button type="button" className="attendance-time-clear" onClick={()=>{choose('');dismiss();}}>ล้างเวลา</button>}
+      </>}
+    </Sheet>}
+  </>;
 }
 
+const TIME_ROW=44;
+function TimeWheel({label,count,value,onChange}:{label:string;count:number;value:number;onChange:(value:number)=>void}){
+  const ref=useRef<HTMLDivElement>(null);
+  const initial=useRef(value),ready=useRef(false);
+  const id=useId();
+  const select=(next:number)=>{
+    const chosen=Math.max(0,Math.min(count-1,next));
+    ready.current=true;
+    if(ref.current)ref.current.scrollTop=chosen*TIME_ROW;
+    onChange(chosen);
+  };
+  useEffect(()=>{
+    // The enclosing modal starts hidden; align after showModal has run.
+    const frame=requestAnimationFrame(()=>{
+      if(!ready.current&&ref.current)ref.current.scrollTop=initial.current*TIME_ROW;
+      ready.current=true;
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[]);
+  return <div className="attendance-time-column">
+    <span className="attendance-time-wheel-label" aria-hidden="true">{label}</span>
+    <div className="attendance-time-wheel-track">
+      <div className="attendance-time-wheel" ref={ref} role="listbox" aria-label={label} aria-activedescendant={id+'-'+value} tabIndex={0}
+        onScroll={e=>{if(ready.current){const next=Math.max(0,Math.min(count-1,Math.round(e.currentTarget.scrollTop/TIME_ROW)));if(next!==value)onChange(next);}}}
+        onKeyDown={e=>{
+          const next=e.key==='ArrowDown'?value+1:e.key==='ArrowUp'?value-1:e.key==='PageDown'?value+5:e.key==='PageUp'?value-5:e.key==='Home'?0:e.key==='End'?count-1:null;
+          if(next!==null){e.preventDefault();select(next);}
+        }}>
+        {Array.from({length:count},(_,n)=><button key={n} id={id+'-'+n} type="button" role="option" aria-selected={n===value} tabIndex={-1}
+          onClick={()=>select(n)}>{pad(n)}</button>)}
+      </div>
+    </div>
+  </div>;
+}
 
 function Sheet({ title, children, onDismiss, onConfirm }: { title: string; children: (close: () => void) => ReactNode; onDismiss: () => void; onConfirm?: () => void }) {
   const ref=useRef<HTMLDialogElement>(null);
@@ -41,8 +100,12 @@ function Sheet({ title, children, onDismiss, onConfirm }: { title: string; child
     const timer=window.setTimeout(()=>dismissRef.current(),window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:220);
     return ()=>window.clearTimeout(timer);
   },[closing]);
-  return createPortal(<dialog ref={ref} aria-labelledby={id} className={'attendance-picker-sheet'+(closing?' is-closing':'')} onCancel={e=>{e.preventDefault();close();}}
-    onClick={e=>{if(e.target===e.currentTarget)close();}} {...swipe}>
+  return createPortal(<dialog ref={ref} aria-labelledby={id} className={'attendance-picker-sheet'+(closing?' is-closing':'')} onCancel={e=>{e.preventDefault();e.stopPropagation();close();}}
+    onClick={e=>{e.stopPropagation();if(e.target===e.currentTarget)close();}}
+    onPointerDown={e=>{e.stopPropagation();swipe.onPointerDown(e);}}
+    onPointerMove={e=>{e.stopPropagation();swipe.onPointerMove(e);}}
+    onPointerUp={e=>{e.stopPropagation();swipe.onPointerUp(e);}}
+    onPointerCancel={e=>{e.stopPropagation();swipe.onPointerCancel(e);}}>
     <div className="attendance-picker-inner">
       <div className="attendance-picker-handle" data-sheet-drag aria-hidden="true"/>
       <header className="attendance-picker-heading" data-sheet-drag><h2 id={id}>{title}</h2></header>

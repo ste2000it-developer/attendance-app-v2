@@ -1,6 +1,7 @@
 import {chromium,webkit} from 'playwright';
 import assert from 'node:assert/strict';
 // Regression for the real holiday/report views, with all network calls isolated.
+await import('./time-picker.browser.mjs');
 await import('./company-holidays.browser.mjs');
 await import('./job-overlap.browser.mjs');
 const base=process.env.UI_BASE||'http://127.0.0.1:4175/attendance-app-v2/';
@@ -19,7 +20,7 @@ const checkFields=async(page,selector,expectedTimes=0)=>{
     const fields=[...root.querySelectorAll('input:not([type=hidden],[type=file],[type=checkbox],[type=radio]),textarea,select,.attendance-picker-trigger,.attendance-date-dropdown,.leave-simple-date')]
       .filter(el=>el.getClientRects().length);
     const times=fields.filter(el=>el.classList.contains('attendance-time'));
-    for(const time of times)if(time.type!=='text'||time.inputMode!=='numeric'||!time.pattern)errors.push(['Clock entry must be locale-independent',time.type,time.inputMode]);
+    for(const time of times)if(time.type!=='text'||time.inputMode!=='none'||!time.pattern)errors.push(['Clock entry must be locale-independent',time.type,time.inputMode]);
     function measure(field,mode){
       const parent=field.parentElement,style=getComputedStyle(parent);
       const box=parent.getBoundingClientRect(),rect=field.getBoundingClientRect();

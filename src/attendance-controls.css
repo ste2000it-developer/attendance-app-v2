@@ -32,5 +32,26 @@
 .attendance-date-dropdown{min-width:0}
 @media(max-width:355px){.attendance-picker-inner{padding-inline:12px}.attendance-date-parts{gap:6px}.attendance-picker-sheet .attendance-date-dropdown{padding-inline:7px;font-size:16px}}
 
-/* The same HH:mm value and numeric keypad on every device. */
-input.attendance-time { text-align:center; font-variant-numeric:tabular-nums; min-width:0; max-width:100%; font-size:16px; }
+/* The same HH:mm field and picker on every device. */
+input.attendance-time { cursor:pointer; text-align:center; font-variant-numeric:tabular-nums; min-width:0; max-width:100%; font-size:16px; }
+
+/* 24-hour wheel: five rows, with the chosen hour/minute centered. */
+.attendance-time-wheels{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;max-width:300px;margin:4px auto 6px}
+.attendance-time-column{min-width:0;text-align:center}
+.attendance-time-wheel-label{display:block;font-size:13px;font-weight:600;color:#536d77;margin-bottom:6px}
+.attendance-time-wheel-track{position:relative;isolation:isolate}
+.attendance-time-wheel-track::before{content:"";position:absolute;inset:calc(50% - 22px) 0 auto;height:44px;background:#edf1f8;border-radius:10px;pointer-events:none}
+.attendance-time-wheel{position:relative;height:220px;padding-block:88px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-y;mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent)}
+.attendance-time-wheel::-webkit-scrollbar{display:none}
+.attendance-picker-sheet .attendance-time-wheel button{display:block;width:100%;height:44px;min-height:44px;padding:0;border:0;border-radius:0;background:transparent;color:#74818e;text-align:center;font-size:23px;font-weight:500;font-variant-numeric:tabular-nums;line-height:44px;scroll-snap-align:center}
+.attendance-picker-sheet .attendance-time-wheel button[aria-selected=true]{color:var(--employee-primary,#1845ac);font-weight:750}
+.attendance-time-wheel:focus-visible{outline:2px solid var(--employee-primary,#1845ac);outline-offset:2px;border-radius:10px}
+.attendance-time-colon{align-self:center;margin-top:21px;font-size:26px;font-weight:700;color:#172d3a}
+.attendance-picker-sheet .attendance-time-clear{display:block;margin:2px auto 0;padding:0 14px;min-height:36px;border:0;background:transparent;color:var(--employee-primary,#1845ac);font-size:14px}
+@media(max-width:355px){.attendance-time-wheels{gap:8px}}
+
+:root[data-period=night] .attendance-picker-sheet .attendance-time-wheel button{background:transparent;color:#b1c4d5;border:0}
+:root[data-period=night] .attendance-picker-sheet .attendance-time-wheel button[aria-selected=true]{color:#b0c9ff}
+:root[data-period=night] .attendance-time-wheel-track::before{background:#29455f}
+:root[data-period=night] :is(.attendance-time-wheel-label,.attendance-time-colon){color:#dbe9ff}
+:root[data-period=night] .attendance-picker-sheet .attendance-time-clear{background:transparent;color:#b0c9ff;border:0}

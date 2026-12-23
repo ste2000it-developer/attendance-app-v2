@@ -105,9 +105,22 @@ exports.employeeAttendanceReminders=onSchedule({region,schedule:"*/5 * * * *",ti
   const {resolveCompanyHolidays,weeklyDayOff}=await import("./company-holidays.mjs");
   const [previous,current]=await Promise.all([year-1,year].map(y=>db.doc("companyHolidays/"+y).get()));
   const known=Array.isArray(current.data()?.dates);
-  const holidays=resolveCompanyHolidays([previous.data(),current.data()]);
-  const eventHoliday=slot&&known&&(await db.collection("companyJobs").where("holiday","==",true).get()).docs
-    .some(d=>d.data().status!=="cancelled"&&jt.onDay(d.data(),date));
+  const events=new Map();
+  if(slot&&known){
+    const rows=(await db.collection("companyJobs").where("holiday","==",true).get()).docs;
+    for(const row of rows){
+      const job=row.data();
+      if(job.status==="cancelled"||typeof job.title!=="string")continue;
+      let dates;
+      try{dates=jt.creationDates({startsAt:job.startsAt.toMillis(),endsAt:job.endsAt.toMillis()});}
+      catch(e){console.warn("Invalid holiday job dates",row.id);continue;}
+      for(const day of dates){
+        if(!events.has(day))events.set(day,new Set());
+        events.get(day).add(job.title);
+      }
+    }
+  }
+  const holidays=resolveCompanyHolidays([previous.data(),current.data()],events);
   for(const user of users.docs){
     const person=user.data(),uid=user.id;
     if(!validAccount(person))continue;
@@ -120,7 +133,7 @@ exports.employeeAttendanceReminders=onSchedule({region,schedule:"*/5 * * * *",ti
       }
     }
     const pattern=person.workPattern==="field"?"field":"office";
-    if(!slot||!known||eventHoliday||holidays[pattern].has(date)||weeklyDayOff(date,pattern)||person.startDate>date)continue;
+    if(!slot||!known||holidays[pattern].has(date)||weeklyDayOff(date,pattern)||person.startDate>date)continue;
     const leave=await db.collection("leaveRequests").where("employeeId","==",uid).get();
     const approved=leave.docs.map(d=>d.data()).filter(l=>l.status==="approved"&&l.startDate<=date&&l.endDate>=date);
     if(approved.some(l=>l.portion==="full"))continue;

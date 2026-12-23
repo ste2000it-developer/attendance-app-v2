@@ -81,3 +81,45 @@ test('unlinked published substitutes remain company holidays; legacy names fall 
  assert.deepEqual([...companyHolidayTitles([{dates:[sat,'2026-02-30',42]}])],[[sat,'วันพ่อ']]);
  assert(!resolveCompanyHolidays([]).office.size);
 });
+
+test('legacy unnamed, duplicate and official Father’s Day substitute titles cannot grant field two holiday OT days',()=>{
+ const versions=[
+  {dates:[sat,mon]},
+  calendar({[sat]:'วันพ่อ',[mon]:'วันพ่อ'}),
+  calendar({[sat]:'วันพ่อ',[mon]:'วันพ่อแห่งชาติ (หยุดชดเชย)'}),
+  calendar({[sat]:'วันพ่อ',[mon]:'วันหยุดชดเชยวันคล้ายวันพระบรมราชสมภพ ร.๙'}),
+  calendar({[sat]:'วันพ่อ',[mon]:'วันหยุดชดเชยวันเสาร์'}),
+ ];
+ for(const source of versions){
+  const result=resolveCompanyHolidays([source]);
+  assert(result.field.has(sat));assert(!result.field.has(mon));assert(result.office.has(mon));assert(!result.office.has(tue));
+  const sets=dateSets(result),records=[punch(sat),punch(mon)];
+  const summary=summarizeAttendanceCycle(person('field'),2026,12,records,[],sets.field,synced,'2026-12-22');
+  assert.equal(summary.otHoliday,540);
+  assert.equal(summary.otWork,0);
+  const field=reportMonth(person('field'),2026,12,[punch(sat),punch(mon,'20:00')],[],sets.field,synced,'2026-12-22');
+  assert.equal(field.find(r=>r.date===mon).ot,60);
+ }
+});
+test('duplicate substitute recorded as a holiday job must not bypass the group rule',()=>{
+ const events=new Map([[mon,new Set(['ชดเชยวันพ่อแห่งชาติ'])]]);
+ for(const raw of [calendar(names),calendar({...names,[mon]:'ชดเชยวันพ่อ'})]){
+  const maps=resolveCompanyHolidays([raw],events);
+  assert(maps.field.has(sat));assert(!maps.field.has(mon));assert(maps.office.has(mon));assert(!maps.office.has(tue));
+  const summary=summarizeAttendanceCycle(person('field'),2026,12,[punch(sat),punch(mon)],[],new Set(maps.field.keys()),synced,'2026-12-22');
+  assert.equal(summary.otHoliday,540);
+  assert.equal(summary.otWork,0);
+ }
+ const bothJobs=new Map([[sat,new Set(['วันพ่อ'])],[mon,new Set(['ชดเชยวันพ่อ'])]]);
+ const jobsOnly=resolveCompanyHolidays([],bothJobs);
+ assert(jobsOnly.field.has(sat));assert(!jobsOnly.field.has(mon));assert(jobsOnly.office.has(mon));
+});
+test('a genuine outing stays a holiday for everyone and does not create its own substitute',()=>{
+ const raw=calendar(names);
+ const maps=resolveCompanyHolidays([raw],new Map([[mon,new Set(['ชดเชยวันพ่อ','Outing บริษัท'])]]));
+ assert.equal(maps.field.get(mon),'Outing บริษัท');assert(maps.office.has(mon));
+ const outing=resolveCompanyHolidays([],new Map([[sat,new Set(['Outing บริษัท'])]]));
+ assert(outing.field.has(sat));assert(outing.office.has(sat));assert(!outing.office.has(mon));
+ const sunday=resolveCompanyHolidays([calendar({[sun]:'วันสำคัญ'})],new Map([[mon,new Set(['วันสำคัญ (หยุดชดเชย)'])]]));
+ assert(sunday.office.has(mon));assert(sunday.field.has(mon));assert(!sunday.office.has(tue));assert(!sunday.field.has(tue));
+});

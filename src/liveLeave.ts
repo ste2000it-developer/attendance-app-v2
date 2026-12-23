@@ -78,13 +78,13 @@ export async function reviewLeave(id:string,uid:string,status:'approved'|'reject
 export async function countLeaveForExport(request:LeaveRequest,pattern:EmployeeWorkPattern){
   const from=Number(request.startDate.slice(0,4)),to=Number(request.endDate.slice(0,4));
   if(!Number.isInteger(from)||!Number.isInteger(to)||to<from||to-from>10)throw new Error('ช่วงวันที่ลาไม่ถูกต้อง');
-  const holidays=new Set(readHolidayJobs(await getDocs(holidayJobs())).keys());let complete=true;
+  const events=readHolidayJobs(await getDocs(holidayJobs()));let complete=true;
   const calendars:HolidayCalendarSource[]=[];
   for(let year=from-1;year<=to;year++){
     const snap=await getDoc(doc(db,'companyHolidays',String(year)));
     if(!snap.exists()||!Array.isArray(snap.data().dates)){if(year>=from)complete=false;continue;}
     calendars.push(snap.data());
   }
-  for(const date of resolveCompanyHolidays(calendars)[pattern].keys())holidays.add(date);
+  const holidays=new Set(resolveCompanyHolidays(calendars,events)[pattern].keys());
   return {days:leaveDays(request,pattern,holidays),complete};
 }

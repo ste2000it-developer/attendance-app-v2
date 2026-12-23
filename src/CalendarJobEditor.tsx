@@ -41,7 +41,7 @@ export default function CalendarJobEditor({initial,existing,canWrite,onDismiss,o
      <label>ชื่องาน <span className="eng-required">*</span><input required maxLength={150} value={draft.title} disabled={disabled} onChange={e=>field('title',e.target.value)} placeholder="เช่น ตรวจระบบปรับอากาศ"/></label>
      <label className="job-holiday-check">
        <input type="checkbox" checked={!!draft.holiday} disabled={disabled} onChange={e=>field('holiday',e.currentTarget.checked)}/>
-       <span>วันหยุดบริษัท<small>ทุกคนหยุดเต็มวันตลอดช่วงงาน แม้ไม่ได้อยู่ในทีม</small></span>
+       <span>วันหยุดบริษัท<small>ทุกคนหยุดเต็มวัน · วันหยุดชดเชยแยกตามประเภทพนักงาน</small></span>
      </label>
      {!draft.holiday&&<JobColorPicker value={draft.color} onChange={color=>field('color',color)} disabled={disabled}/> }
      <label>ลูกค้า / โครงการ<input maxLength={150} value={draft.project} disabled={disabled} onChange={e=>field('project',e.target.value)} placeholder="ชื่อบริษัทหรือโครงการ"/></label>

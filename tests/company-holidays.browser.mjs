@@ -13,11 +13,15 @@ await ctx.route('**/node_modules/.vite/deps/firebase_firestore.js*',async route=
    const cb=args.find(a=>typeof a==='function');
    const path=ref.path||ref._query?.path?.canonicalString()||'';
    const metadata={fromCache:false,hasPendingWrites:false};
-   const calendar=path.endsWith('/2026')?{dates:['2026-12-05'],names:{'2026-12-05':'วันพ่อ'}}:undefined;
+   const duplicate=location.search.includes('duplicate=1');
+   const calendar=path.endsWith('/2026')?{dates:duplicate?['2026-12-05','2026-12-07']:['2026-12-05'],names:{'2026-12-05':'วันพ่อ'}}:undefined;
    const data=path.startsWith('companyHolidays/')?calendar:undefined;
    let docs=[];
    if(path==='attendance/field/days'&&location.search.includes('mode=company')){
     docs=['2026-12-05','2026-12-07'].map(id=>({id,metadata,data:()=>({checkIn:{toDate:()=>new Date(id+'T01:00:00Z')},checkOut:{toDate:()=>new Date(id+'T10:00:00Z')}})}));
+   }
+   if(path==='companyJobs'&&duplicate){
+    docs=[{id:'substitute',metadata,data:()=>({title:'ชดเชยวันพ่อแห่งชาติ',holiday:true,status:'assigned',startsAt:{toMillis:()=>Date.parse('2026-12-07T08:00:00+07:00')},endsAt:{toMillis:()=>Date.parse('2026-12-07T17:00:00+07:00')}})}];
    }
    queueMicrotask(()=>cb({metadata,docs,empty:!docs.length,size:docs.length,exists:()=>!!data,data:()=>data}));
    return ()=>{};
@@ -64,6 +68,12 @@ try{
  console.log('COMPANY FIELD',await field.innerText());
  await field.locator('.company-detail-toggle').click();
  assert((await field.locator('.company-details').innerText()).includes('9 ชม.'));
+ await go('mode=company&duplicate=1');
+ const duplicateField=page.locator('.company-person').filter({hasText:'Field'});
+ await duplicateField.locator('.company-detail-toggle').waitFor();
+ await duplicateField.locator('.company-detail-toggle').click();
+ const holidayOT=duplicateField.locator('.company-details>div').filter({has:page.getByText('OT วันหยุด',{exact:true})}).locator('strong');
+ assert.equal(await holidayOT.innerText(),'9 ชม. 0 นาที','Saturday and duplicate Monday must not both count as holiday OT');
  await go('mode=holiday');
  await page.getByText('บันทึกแล้ว · 1 วัน',{exact:true}).waitFor();
  await page.getByText('วันหยุดชดเชยตามตารางงาน (1 วัน)',{exact:true}).click();

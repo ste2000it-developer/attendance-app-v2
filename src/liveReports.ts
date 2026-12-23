@@ -22,9 +22,9 @@ export function useCompanyHolidayCalendar(year:number,enabled=true){
     },()=>setData(old=>({...old,[y]:{calendar:null,synced:false,error:true}}))));
     return ()=>stops.forEach(stop=>stop());
   },[year,enabled]);
-  const namesByPattern=useMemo(()=>resolveCompanyHolidays([data[year-1]?.calendar,data[year]?.calendar]),[data,year]);
+  const rawCalendars=useMemo(()=>[data[year-1]?.calendar,data[year]?.calendar],[data,year]);
   const synced=useMemo(()=>new Set([year-1,year].filter(y=>data[y]?.synced)),[data,year]);
-  return {namesByPattern,synced,ready:!!data[year-1]&&!!data[year],error:!!(data[year-1]?.error||data[year]?.error)};
+  return {rawCalendars,synced,ready:!!data[year-1]&&!!data[year],error:!!(data[year-1]?.error||data[year]?.error)};
 }
 export function useReportHolidays(year:number,enabled=true){
   const [events,setEvents]=useState<Map<string,Set<string>>|null>();
@@ -33,15 +33,11 @@ export function useReportHolidays(year:number,enabled=true){
     if(enabled)return onSnapshot(holidayJobs(),snap=>setEvents(readHolidayJobs(snap)),()=>setEvents(null));
   },[enabled]);
   const calendar=useCompanyHolidayCalendar(year,enabled);
-  const datesByPattern=useMemo(()=>({
-    office:new Set([...calendar.namesByPattern.office.keys(),...(events?.keys()??[])]),
-    field:new Set([...calendar.namesByPattern.field.keys(),...(events?.keys()??[])]),
-  }),[calendar.namesByPattern,events]);
+  const names=useMemo(()=>resolveCompanyHolidays(calendar.rawCalendars,events??undefined),[calendar.rawCalendars,events]);
+  const datesByPattern=useMemo(()=>({office:new Set(names.office.keys()),field:new Set(names.field.keys())}),[names]);
   function reason(date:string,pattern:EmployeeWorkPattern='office'){
-    const titles=new Set(events?.get(date));
-    const name=calendar.namesByPattern[pattern].get(date);
-    if(name)titles.add(name);
-    if(titles.size)return [...titles].join(' / ');
+    const name=names[pattern].get(date);
+    if(name)return name;
     return !isScheduledWorkday(date,pattern,datesByPattern[pattern])?'วันหยุดประจำสัปดาห์':'';
   }
   return {datesByPattern,reason,synced:calendar.synced,ready:events!==undefined&&calendar.ready,error:events===null||calendar.error};

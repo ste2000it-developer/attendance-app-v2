@@ -17,10 +17,10 @@ import {
 import './calendar.css';
 import { useSheetSwipe } from './useSheetSwipe';
 import {useCompanyHolidayCalendar} from './liveReports';
-import {resolveCompanyHolidays} from '../functions/company-holidays.mjs';
+import {resolveHolidayContext} from '../functions/company-holidays.mjs';
 import type { Assignment } from './liveAssignments';
 import {useJobCalendar} from './liveJobCalendar';
-import {jobInstant,JOB_DAY_MS,jobsOnDay,jobAssignmentDates,jobDate,jobDraft,validateJob,calendarEventColor,type CalendarJob,type JobDraft,type JobColor} from './domain/jobCalendar';
+import {jobInstant,JOB_DAY_MS,jobsOnDay,jobAssignmentDates,jobDate,jobDraft,validateJob,calendarEventColor,eventHolidays,type CalendarJob,type JobDraft,type JobColor} from './domain/jobCalendar';
 import CalendarJobComposer,{demoPeople,type CreateCalendarJob} from './CalendarJobComposer';
 import CalendarJobEditor from './CalendarJobEditor';
 import {COMPANY_HOLIDAYS_2026} from './domain/companyHolidays2026';
@@ -141,9 +141,13 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
   const year = monthDate.getUTCFullYear();
   const month = monthDate.getUTCMonth();
   const companyCalendar=useCompanyHolidayCalendar(year,live&&!editorPreview);
-  const holidayMaps=editorPreview&&year===2026
-    ?resolveCompanyHolidays([{dates:Object.keys(COMPANY_HOLIDAYS_2026),names:COMPANY_HOLIDAYS_2026}])
-    :companyCalendar.namesByPattern;
+  const monthPrefix = String(year) + '-' + String(month + 1).padStart(2, '0') + '-';
+  const companyJobs=useJobCalendar(live,monthPrefix.slice(0,7),0);
+  const visibleJobs=editorPreview?demoJobs:companyJobs.rows;
+  const holidayContext=resolveHolidayContext(editorPreview&&year===2026
+    ?[{dates:Object.keys(COMPANY_HOLIDAYS_2026),names:COMPANY_HOLIDAYS_2026}]
+    :companyCalendar.rawCalendars,eventHolidays(visibleJobs));
+  const holidayMaps=holidayContext.calendar;
   const holidayNames=new Map(holidayMaps[workPattern]);
   // Scheduling staff see both groups so a technician workday is never hidden
   // merely because office employees are off.
@@ -153,14 +157,11 @@ export default function CalendarPage({ now, onClose, live = false, sandbox=false
       holidayNames.set(date,office===field?office!:office&&field?office+' (สำนักงาน) / '+field+' (ภาคสนาม)':office?office+' (เฉพาะสำนักงาน)':field+' (เฉพาะภาคสนาม)');
     }
   }
-  const monthPrefix = String(year) + '-' + String(month + 1).padStart(2, '0') + '-';
-  const companyJobs=useJobCalendar(live,monthPrefix.slice(0,7),0);
-  const visibleJobs=editorPreview?demoJobs:companyJobs.rows;
   const ownAssignments=editorPreview?demoAssignments.filter(a=>a.employeeId==='demo-self'):assignments;
   const confirmedJobs=editorPreview||(companyJobs.confirmed&&!companyJobs.error);
   const schedules: Record<number, WorkEvent[]> = (live||editorPreview) ? Object.fromEntries([...holidayNames].filter(([d]) => d.startsWith(monthPrefix)).map(([d,title]) => [Number(d.slice(8)), [{id:d,title,time:'ตลอดวัน',holiday:true}]])) : year === 2026 && month === 9 ? Object.fromEntries(Object.entries(sampleSchedules).map(([day,events])=>[day,[...events]])) : {};
   if(sandbox){const iso=toThaiDate(now);if(iso.startsWith(monthPrefix))(schedules[Number(iso.slice(-2))]??=[]).push({id:'sandbox-today',title:'ตรวจสอบหน้างาน (ทดลอง)',time:'08:00 – 17:00',location:'สำนักงานทดสอบ'});}
-  if((live||editorPreview)&&confirmedJobs){for(let day=1;day<=new Date(Date.UTC(year,month+1,0)).getUTCDate();day++){const date=monthPrefix+String(day).padStart(2,'0');for(const job of jobsOnDay(visibleJobs,date)){if(job.status==='cancelled')continue;const own=ownAssignments.some(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned');(schedules[day]??=[]).push({id:job.id+':'+date,holiday:job.holiday,title:job.holiday?'วันหยุดบริษัท · '+job.title:job.title,time:dailyJobLabel(job,date),location:job.location,own,job,color:job.color,note:[job.project,job.details].filter(Boolean).join('\n')});}}}
+  if((live||editorPreview)&&confirmedJobs){for(let day=1;day<=new Date(Date.UTC(year,month+1,0)).getUTCDate();day++){const date=monthPrefix+String(day).padStart(2,'0');for(const job of jobsOnDay(visibleJobs,date)){if(job.status==='cancelled')continue;const own=ownAssignments.some(a=>a.jobId===job.id&&a.date===date&&a.status==='assigned');const officeOff=holidayContext.events.office.get(date)?.has(job.title),fieldOff=holidayContext.events.field.get(date)?.has(job.title);const holiday=!!job.holiday&&(canManage||editorPreview?!!(officeOff||fieldOff):!!(workPattern==='office'?officeOff:fieldOff));const suffix=job.holiday&&!!officeOff!==!!fieldOff?(officeOff?' (เฉพาะสำนักงาน)':' (เฉพาะภาคสนาม)'):'';(schedules[day]??=[]).push({id:job.id+':'+date,holiday,title:job.holiday?'วันหยุดบริษัท · '+job.title+suffix:job.title,time:dailyJobLabel(job,date),location:job.location,own,job,color:job.color,note:[job.project,job.details].filter(Boolean).join('\n')});}}}
   if(live){for(const row of assignments){if(row.status!=='assigned'||!row.date.startsWith(monthPrefix)||(row.jobId&&companyJobs.confirmed&&!companyJobs.error&&companyJobs.rows.some(j=>j.id===row.jobId&&j.status!=='cancelled')))continue;const day=Number(row.date.slice(8));(schedules[day]??=[]).push({id:row.id,title:row.title,time:'งานประจำวัน',note:row.details});}}
   const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
