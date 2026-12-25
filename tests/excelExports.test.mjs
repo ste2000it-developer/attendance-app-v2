@@ -50,30 +50,54 @@ test('all Excel report worksheets scroll normally; existing print layout and tab
   assert.equal(book.worksheets[0].views[0].showGridLines,false);
   const all=book.worksheets[0];
   assert.equal(all.getCell('A3').value,'รหัสพนักงาน');
-  assert.deepEqual(all.getRow(3).values.slice(1),['รหัสพนักงาน','ชื่อ-นามสกุล','เข้างาน (วัน)','ขาด (วัน)','มาสาย (วัน)','OT รวม','การลา (วัน)','รอตรวจ (รายการ)']);
+  assert.deepEqual(all.getRow(3).values.slice(1),['รหัสพนักงาน','ชื่อ-นามสกุล','เข้างาน (วัน)','ขาด (วัน)','มาสาย (วัน)','OT วันธรรมดา','OT วันหยุด','OT รวม','การลา (วัน)','รอตรวจ (รายการ)']);
   assert.equal(all.getCell('A4').value,'QA001');assert.equal(all.getCell('A5').value,'QA002');assert.equal(all.getCell('A6').value,'QA003');
   assert.equal(withOT.ot,1560);
   // ExcelJS decodes the elapsed-hour format as an Excel date on reload.
   // Recover the underlying Excel serial for validation (Excel still stores
   // and sums a numeric fraction of a day).
   const asMinutes=value=>(value instanceof Date?value.getTime()/86400000+25569:value)*1440;
-  assert(Math.abs(asMinutes(all.getCell('F4').value)-1560)<0.001);
-  assert.equal(all.getCell('F4').numFmt,'[h]" ชม. "mm" นาที"');
-  assert.equal(asMinutes(all.getCell('F5').value),0);assert.equal(all.getCell('F6').value,'—');
-  assert.deepEqual([all.getCell('C4').value,all.getCell('D4').value,all.getCell('E4').value,all.getCell('G4').value,all.getCell('H4').value],[withOT.worked,withOT.absent,withOT.late,withOT.leave,withOT.pending]);
+  assert.equal(withOT.otWork,60);assert.equal(withOT.otHoliday,1500);
+  for(const [col,expected] of [['F',60],['G',1500],['H',1560]]){
+   assert(Math.abs(asMinutes(all.getCell(col+'4').value)-expected)<0.001);
+   assert.equal(all.getCell(col+'4').numFmt,'[h]" ชม. "mm" นาที"');
+   assert.equal(asMinutes(all.getCell(col+'5').value),0);
+   assert.equal(all.getCell(col+'6').value,'—');
+  }
+  assert.equal(all.getCell('F4').font.color.argb,'FF082F79');
+  assert.equal(all.getCell('G4').font.color.argb,'FF166534');
+  assert.equal(all.getCell('F3').fill.fgColor.argb,'FF082F79');
+  assert.equal(all.getCell('G3').fill.fgColor.argb,'FF166534');
+  assert.deepEqual([all.getCell('C4').value,all.getCell('D4').value,all.getCell('E4').value,all.getCell('I4').value,all.getCell('J4').value],[withOT.worked,withOT.absent,withOT.late,withOT.leave,withOT.pending]);
   assert.equal(all.getCell('C6').value,'—');
   assert(all.autoFilter);assert.equal(all.pageSetup.orientation,'landscape');assert.equal(all.pageSetup.fitToWidth,1);
   assert.equal(book.worksheets[1].getCell('A8').value,'วันที่');
   assert.equal(book.worksheets[1].pageSetup.paperSize,9);
   const detail=book.worksheets[1],totalRow=withOT.rows.length+11;
-  assert.equal(detail.getCell(totalRow+4,6).value,'OT รวม');
-  assert.equal(detail.getCell(totalRow+4,7).value,'26 ชม.');
+  for(const [offset,label,value,color] of [[4,'OT วันธรรมดา','1 ชม.','FF082F79'],[5,'OT วันหยุด','25 ชม.','FF166534'],[6,'OT รวม','26 ชม.','FF0F172A']]){
+   assert.equal(detail.getCell(totalRow+offset,6).value,label);
+   assert.equal(detail.getCell(totalRow+offset,7).value,value);
+   assert.equal(detail.getCell(totalRow+offset,7).font.color.argb,color);
+  }
+  for(const [date,color] of [['2026-12-05','FF166534'],['2026-12-06','FF166534'],['2026-12-07','FF082F79']]){
+   const n=withOT.rows.findIndex(r=>r.date===date)+9;
+   assert.equal(detail.getCell(n,7).font.color.argb,color);
+   assert.equal(detail.getCell(n,2).font.color.argb,color);
+  }
+  assert.equal(detail.getCell(9,7).value,'—');
+  assert.equal(detail.getCell(9,7).font.color.argb,'FF0F172A');
   assert(filename.endsWith('.xlsx'));
-  await mod.exports.exportAttendanceReport(employee,'2026-12',summary.rows,leaves,true);
+  await mod.exports.exportAttendanceReport(employee,'2026-12',withOT.rows,leaves,true);
   book=await read();
   assert.equal(book.worksheets.length,3);
   assert.equal(book.worksheets[0].views[0].showGridLines,false);
   assert.equal(book.getWorksheet('สรุป').getCell('A3').value,'ช่วง');
+  assert.deepEqual([book.getWorksheet('สรุป').getCell('G5').value,book.getWorksheet('สรุป').getCell('H5').value,book.getWorksheet('สรุป').getCell('I5').value],[60,1500,1560]);
+  assert.equal(book.getWorksheet('สรุป').getCell('G5').font.color.argb,'FF082F79');
+  assert.equal(book.getWorksheet('สรุป').getCell('H5').font.color.argb,'FF166534');
+  assert.equal(book.worksheets[0].getCell(totalRow+4,7).value,'1 ชม.');
+  assert.equal(book.worksheets[0].getCell(totalRow+5,7).value,'25 ชม.');
+  assert.equal(book.worksheets[0].getCell(totalRow+6,7).value,'26 ชม.');
   assert.equal(book.getWorksheet('รายการลา').getCell('A4').value,'ลาป่วย');
   assert(book.getWorksheet('สรุป').autoFilter);
   assert(book.getWorksheet('รายการลา').autoFilter);

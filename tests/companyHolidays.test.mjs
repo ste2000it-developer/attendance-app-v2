@@ -38,6 +38,9 @@ test('Saturday work is holiday OT; Monday normal field hours have zero OT',()=>{
  assert.equal(field.find(r=>r.date===mon).ot,0);
  assert.equal(office.find(r=>r.date===mon).ot,480);
  assert.equal(rows('field',[punch(mon,'20:00')]).find(r=>r.date===mon).ot,60);
+ assert.equal(field.find(r=>r.date===sat).otKind,'holiday');
+ assert.equal(rows('field',[punch(mon,'20:00')]).find(r=>r.date===mon).otKind,'work');
+ assert.equal(office.find(r=>r.date===mon).otKind,'holiday');
  const sets=dateSets(resolveCompanyHolidays([calendar(names)]));
  const summary=summarizeAttendanceCycle(person('field'),2026,12,records,[],sets.field,synced,'2026-12-22');
  assert.equal(summary.otHoliday,480);assert.equal(summary.otWork,0);

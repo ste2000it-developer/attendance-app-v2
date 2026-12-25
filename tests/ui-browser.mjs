@@ -476,10 +476,11 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
     for(const worksheet of book.worksheets)assert((worksheet.views??[]).every(view=>view.state==='normal'||view.state===undefined),'Exported worksheets must scroll freely');
     const all=book.worksheets[0];
     assert.equal(all.name,'สรุปรวม');
-    assert.deepEqual(all.getRow(3).values.slice(1),['รหัสพนักงาน','ชื่อ-นามสกุล','เข้างาน (วัน)','ขาด (วัน)','มาสาย (วัน)','OT รวม','การลา (วัน)','รอตรวจ (รายการ)']);
+    assert.deepEqual(all.getRow(3).values.slice(1),['รหัสพนักงาน','ชื่อ-นามสกุล','เข้างาน (วัน)','ขาด (วัน)','มาสาย (วัน)','OT วันธรรมดา','OT วันหยุด','OT รวม','การลา (วัน)','รอตรวจ (รายการ)']);
     assert.equal(all.getCell('A4').value,'DEMO01');
     assert.equal(all.getCell('A5').value,'DEMO02');
-    assert.equal(all.getCell('F4').numFmt,'[h]" ชม. "mm" นาที"');
+    for(const col of ['F','G','H'])assert.equal(all.getCell(col+'4').numFmt,'[h]" ชม. "mm" นาที"');
+    assert.equal(all.getCell('F4').font.color.argb,'FF082F79');assert.equal(all.getCell('G4').font.color.argb,'FF166534');
     const sheet=book.worksheets[1];
     assert.equal(sheet.getCell('A1').value,'S.TUNTIVIVAT ENGINEERING 2000 CO.,LTD.');
     assert.equal(sheet.getCell('A8').value,'วันที่');
