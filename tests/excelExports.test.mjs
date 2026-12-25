@@ -37,7 +37,7 @@ test('all Excel report worksheets scroll normally; existing print layout and tab
  const leaves=[{id:'qa-leave',employeeId:'qa',type:'ลาป่วย',startDate:'2026-12-02',endDate:'2026-12-02',portion:'full',status:'approved',reason:'Test'}];
  const summary=summarizeAttendanceCycle(employee,2026,12,[],leaves,new Set(),new Set([2026]),'2026-12-22');
  try{
-  const records=['2026-12-05','2026-12-06','2026-12-07'].map(date=>({id:date,date,employeeId:employee.id,checkIn:new Date(bangkokInstant(date,'07:00')).toISOString(),checkOut:new Date(bangkokInstant(date,date==='2026-12-07'?'20:00':'23:30')).toISOString()}));
+  const records=['2026-12-05','2026-12-06','2026-12-07','2026-12-08','2026-12-09'].map(date=>({id:date,date,employeeId:employee.id,checkIn:new Date(bangkokInstant(date,date>='2026-12-08'?'08:10':'07:00')).toISOString(),checkOut:new Date(bangkokInstant(date,date==='2026-12-07'?'19:45':date==='2026-12-08'?'17:00':date==='2026-12-09'?'19:15':'23:30')).toISOString()}));
   const withOT=summarizeAttendanceCycle(employee,2026,12,records,leaves,new Set(),new Set([2026]),'2026-12-22');
   const second={...employee,id:'qa2',code:'QA002',firstName:'Second'};
   const third={...employee,id:'qa3',code:'QA003',firstName:'Third',startDate:''};
@@ -64,26 +64,46 @@ test('all Excel report worksheets scroll normally; existing print layout and tab
    assert.equal(asMinutes(all.getCell(col+'5').value),0);
    assert.equal(all.getCell(col+'6').value,'—');
   }
-  assert.equal(all.getCell('F4').font.color.argb,'FF082F79');
-  assert.equal(all.getCell('G4').font.color.argb,'FF166534');
-  assert.equal(all.getCell('F3').fill.fgColor.argb,'FF082F79');
-  assert.equal(all.getCell('G3').fill.fgColor.argb,'FF166534');
+  assert.equal(all.getCell('F4').font.color.argb,'FF432600');
+  assert.equal(all.getCell('G4').font.color.argb,'FFFFFFFF');
+  assert.equal(all.getCell('F3').fill.fgColor.argb,'FFFFC107');
+  assert.equal(all.getCell('F4').fill.fgColor.argb,'FFFFC107');
+  assert.equal(all.getCell('F3').font.color.argb,'FF432600');
+  assert.equal(all.getCell('G3').fill.fgColor.argb,'FF087F45');
+  assert.equal(all.getCell('G4').fill.fgColor.argb,'FF087F45');
+  assert.equal(all.getCell('G3').font.color.argb,'FFFFFFFF');
+  assert.equal(all.getCell('E3').fill.fgColor.argb,'FFC62828');
+  assert.equal(all.getCell('E4').value,2);
+  assert.equal(all.getCell('E4').fill.fgColor.argb,'FFC62828');
+  assert.equal(all.getCell('E4').font.color.argb,'FFFFFFFF');
   assert.deepEqual([all.getCell('C4').value,all.getCell('D4').value,all.getCell('E4').value,all.getCell('I4').value,all.getCell('J4').value],[withOT.worked,withOT.absent,withOT.late,withOT.leave,withOT.pending]);
   assert.equal(all.getCell('C6').value,'—');
   assert(all.autoFilter);assert.equal(all.pageSetup.orientation,'landscape');assert.equal(all.pageSetup.fitToWidth,1);
   assert.equal(book.worksheets[1].getCell('A8').value,'วันที่');
   assert.equal(book.worksheets[1].pageSetup.paperSize,9);
   const detail=book.worksheets[1],totalRow=withOT.rows.length+11;
-  for(const [offset,label,value,color] of [[4,'OT วันธรรมดา','1 ชม.','FF082F79'],[5,'OT วันหยุด','25 ชม.','FF166534'],[6,'OT รวม','26 ชม.','FF0F172A']]){
+  for(const [offset,label,value,color] of [[4,'OT วันธรรมดา','1 ชม.','FF432600'],[5,'OT วันหยุด','25 ชม.','FFFFFFFF'],[6,'OT รวม','26 ชม.','FF0F172A']]){
    assert.equal(detail.getCell(totalRow+offset,6).value,label);
    assert.equal(detail.getCell(totalRow+offset,7).value,value);
    assert.equal(detail.getCell(totalRow+offset,7).font.color.argb,color);
   }
-  for(const [date,color] of [['2026-12-05','FF166534'],['2026-12-06','FF166534'],['2026-12-07','FF082F79']]){
+  for(const [date,color,bg] of [['2026-12-05','FFFFFFFF','FF087F45'],['2026-12-06','FFFFFFFF','FF087F45'],['2026-12-07','FF432600','FFFFC107']]){
    const n=withOT.rows.findIndex(r=>r.date===date)+9;
    assert.equal(detail.getCell(n,7).font.color.argb,color);
    assert.equal(detail.getCell(n,2).font.color.argb,color);
+   assert.equal(detail.getCell(n,2).fill.fgColor.argb,bg);
+   assert.equal(detail.getCell(n,7).fill.fgColor.argb,bg);
   }
+  for(const [date,label] of [['2026-12-08','สาย'],['2026-12-09','สาย + OT']]){
+   const n=withOT.rows.findIndex(r=>r.date===date)+9;
+   assert.equal(detail.getCell(n,2).value,label);
+   assert.equal(detail.getCell(n,2).fill.fgColor.argb,'FFC62828');
+   assert.equal(detail.getCell(n,2).font.color.argb,'FFFFFFFF');
+   if(label==='สาย + OT')assert.equal(detail.getCell(n,7).fill.fgColor.argb,'FFFFC107');
+  }
+  assert.equal(detail.getCell(totalRow+3,7).fill.fgColor.argb,'FFC62828');
+  assert.equal(detail.getCell(totalRow+4,7).fill.fgColor.argb,'FFFFC107');
+  assert.equal(detail.getCell(totalRow+5,7).fill.fgColor.argb,'FF087F45');
   assert.equal(detail.getCell(9,7).value,'—');
   assert.equal(detail.getCell(9,7).font.color.argb,'FF0F172A');
   assert(filename.endsWith('.xlsx'));
@@ -93,8 +113,12 @@ test('all Excel report worksheets scroll normally; existing print layout and tab
   assert.equal(book.worksheets[0].views[0].showGridLines,false);
   assert.equal(book.getWorksheet('สรุป').getCell('A3').value,'ช่วง');
   assert.deepEqual([book.getWorksheet('สรุป').getCell('G5').value,book.getWorksheet('สรุป').getCell('H5').value,book.getWorksheet('สรุป').getCell('I5').value],[60,1500,1560]);
-  assert.equal(book.getWorksheet('สรุป').getCell('G5').font.color.argb,'FF082F79');
-  assert.equal(book.getWorksheet('สรุป').getCell('H5').font.color.argb,'FF166534');
+  assert.equal(book.getWorksheet('สรุป').getCell('G5').font.color.argb,'FF432600');
+  assert.equal(book.getWorksheet('สรุป').getCell('H5').font.color.argb,'FFFFFFFF');
+  for(const [col,bg] of [['E','FFC62828'],['F','FFC62828'],['G','FFFFC107'],['H','FF087F45']]){
+   assert.equal(book.getWorksheet('สรุป').getCell(col+'3').fill.fgColor.argb,bg);
+   assert.equal(book.getWorksheet('สรุป').getCell(col+'5').fill.fgColor.argb,bg);
+  }
   assert.equal(book.worksheets[0].getCell(totalRow+4,7).value,'1 ชม.');
   assert.equal(book.worksheets[0].getCell(totalRow+5,7).value,'25 ชม.');
   assert.equal(book.worksheets[0].getCell(totalRow+6,7).value,'26 ชม.');

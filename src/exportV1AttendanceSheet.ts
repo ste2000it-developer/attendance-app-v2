@@ -5,8 +5,9 @@ import { reportTotals,type Employee,type ReportRow,toThaiDate } from './domain/a
 import { reportDate,reportTime } from './liveReports';
 
 const BLUE='FF082F79',RED='FFAA1225',SOFT='FFF2F6FF',LINE='FFE2E8F0',INK='FF0F172A',MUTED='FF64748B',PURPLE='FF7653B5';
-export const WORK_OT_COLOR=BLUE,HOLIDAY_OT_COLOR='FF166534';
-export const WORK_OT_FILL=SOFT,HOLIDAY_OT_FILL='FFECFDF3';
+// Saturated, high-contrast category fills: amber uses dark text, green/red use white.
+export const WORK_OT_COLOR='FF432600',HOLIDAY_OT_COLOR='FFFFFFFF',LATE_COLOR='FFFFFFFF';
+export const WORK_OT_FILL='FFFFC107',HOLIDAY_OT_FILL='FF087F45',LATE_FILL='FFC62828';
 const company='S.TUNTIVIVAT ENGINEERING 2000 CO.,LTD.';
 const thin=(argb:string):Partial<Border>=>({style:'thin',color:{argb}});
 const fill=(c:Cell,argb:string)=>{c.fill={type:'pattern',pattern:'solid',fgColor:{argb}};};
@@ -42,7 +43,7 @@ export function addV1AttendanceSheet(book:Workbook,employee:Employee,rows:Report
   for(let j=1;j<=8;j++)sheet.getCell(6,j).border={bottom:thin(LINE)};
   ['วันที่','สถานะ','เข้างาน','เลิกงาน','เข้างานที่','ออกงานที่','OT','หมายเหตุ'].forEach((label,i)=>{const c=sheet.getCell(8,i+1);c.value=label;font(c,8,BLUE,true);fill(c,SOFT);c.border={top:thin(BLUE),bottom:thin(BLUE)};c.alignment={vertical:'middle',horizontal:'center'};});
   sheet.getRow(8).height=22;
-  const themes:Record<string,[string,string]>={'สาย':['FF9A6700','FFFFF7E1'],'OT':[BLUE,SOFT],'สาย + OT':[RED,'FFFFF1F3'],'ลา':['FF475569','FFF7FAFC'],'วันหยุด':['FF6B7280','FFF8FAFC']};
+  const themes:Record<string,[string,string]>={'สาย':[LATE_COLOR,LATE_FILL],'OT':[WORK_OT_COLOR,WORK_OT_FILL],'สาย + OT':[LATE_COLOR,LATE_FILL],'ลา':['FF475569','FFF7FAFC'],'วันหยุด':['FF6B7280','FFF8FAFC']};
   const location=(id:string|null|undefined)=>id?siteNames.get(id)??('รหัส: '+id):'—';
   rows.forEach((r,i)=>{
     const x=r.record;const late=(r.late??0)>0,ot=(r.ot??0)>0;
@@ -62,7 +63,7 @@ export function addV1AttendanceSheet(book:Workbook,employee:Employee,rows:Report
   const start=rows.length+11;
   sheet.mergeCells(start,6,start,8);const title=sheet.getCell(start,6);title.value='ผลรวม';font(title,13,'FFFFFFFF',true);fill(title,RED);title.alignment={horizontal:'center',vertical:'middle'};sheet.getRow(start).height=24;
   const totals=[['เข้างาน',employee.startDate?t.worked+' วัน':'—'],['ขาด',uncertain||!employee.active?'—':t.absent+' วัน'],['มาสาย',uncertain?'—':t.late+' วัน'],['OT วันธรรมดา',uncertain?'—':minutes(t.otWork)],['OT วันหยุด',uncertain?'—':minutes(t.otHoliday)],['OT รวม',uncertain?'—':minutes(t.ot)],['การลา',uncertain?'—':t.leave+' วัน'],['รอตรวจ',t.pending+' รายการ']];
-  totals.forEach(([label,value],i)=>{const n=start+i+1;sheet.mergeCells(n,7,n,8);const a=sheet.getCell(n,6),b=sheet.getCell(n,7);a.value=label;b.value=value;const category=label==='OT วันธรรมดา'?'work':label==='OT วันหยุด'?'holiday':null;const c=category==='holiday'?HOLIDAY_OT_COLOR:WORK_OT_COLOR;const bg=category==='holiday'?HOLIDAY_OT_FILL:WORK_OT_FILL;font(a,10,category?c:BLUE,true);font(b,11,category?c:INK,true);fill(a,category?bg:SOFT);if(category)fill(b,bg);a.alignment={vertical:'middle',horizontal:'left',wrapText:true};b.alignment={vertical:'middle',horizontal:'left'};a.border={left:thin(RED),bottom:thin(i===totals.length-1?RED:LINE)};b.border={right:thin(RED),bottom:thin(i===totals.length-1?RED:LINE)};sheet.getRow(n).height=category?28:22;});
+  totals.forEach(([label,value],i)=>{const n=start+i+1;sheet.mergeCells(n,7,n,8);const a=sheet.getCell(n,6),b=sheet.getCell(n,7);a.value=label;b.value=value;const category=label==='OT วันธรรมดา'?'work':label==='OT วันหยุด'?'holiday':label==='มาสาย'?'late':null;const c=category==='late'?LATE_COLOR:category==='holiday'?HOLIDAY_OT_COLOR:WORK_OT_COLOR;const bg=category==='late'?LATE_FILL:category==='holiday'?HOLIDAY_OT_FILL:WORK_OT_FILL;font(a,10,category?c:BLUE,true);font(b,11,category?c:INK,true);fill(a,category?bg:SOFT);if(category)fill(b,bg);a.alignment={vertical:'middle',horizontal:'left',wrapText:true};b.alignment={vertical:'middle',horizontal:'left'};a.border={left:thin(RED),bottom:thin(i===totals.length-1?RED:LINE)};b.border={right:thin(RED),bottom:thin(i===totals.length-1?RED:LINE)};sheet.getRow(n).height=category==='work'||category==='holiday'?28:22;});
   const noteRow=start+totals.length+1;sheet.mergeCells(noteRow,1,noteRow,8);const note=sheet.getCell(noteRow,1);note.value=(calendarComplete?'':'ปฏิทินบริษัทยังไม่ครบ · ช่อง — คือไม่สามารถสรุปได้ / ไม่มีข้อมูล · ')+'* เวลาที่กรอกเอง · OT รวมเฉพาะเวลาที่ตรวจสอบได้ · ชื่อพื้นที่ตามข้อมูลปัจจุบัน';font(note,8,MUTED);note.alignment={vertical:'middle',wrapText:true};sheet.getRow(noteRow).height=24;sheet.pageSetup.printArea='A1:H'+noteRow;
   return sheet;
 }

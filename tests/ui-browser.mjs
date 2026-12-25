@@ -480,7 +480,8 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
     assert.equal(all.getCell('A4').value,'DEMO01');
     assert.equal(all.getCell('A5').value,'DEMO02');
     for(const col of ['F','G','H'])assert.equal(all.getCell(col+'4').numFmt,'[h]" ชม. "mm" นาที"');
-    assert.equal(all.getCell('F4').font.color.argb,'FF082F79');assert.equal(all.getCell('G4').font.color.argb,'FF166534');
+    assert.equal(all.getCell('F4').font.color.argb,'FF432600');assert.equal(all.getCell('G4').font.color.argb,'FFFFFFFF');
+    assert.equal(all.getCell('F4').fill.fgColor.argb,'FFFFC107');assert.equal(all.getCell('G4').fill.fgColor.argb,'FF087F45');assert.equal(all.getCell('E3').fill.fgColor.argb,'FFC62828');
     const sheet=book.worksheets[1];
     assert.equal(sheet.getCell('A1').value,'S.TUNTIVIVAT ENGINEERING 2000 CO.,LTD.');
     assert.equal(sheet.getCell('A8').value,'วันที่');

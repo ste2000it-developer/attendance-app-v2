@@ -1,6 +1,6 @@
 import {attendanceCycleMonth,LEAVE_STATUS_LABELS,type Employee,type LeaveRequest} from './domain/attendanceRules';
 import { reportTotals, reportDate, type ReportRow } from './liveReports';
-import { addV1AttendanceSheet,exportSiteNames,WORK_OT_COLOR,HOLIDAY_OT_COLOR,WORK_OT_FILL,HOLIDAY_OT_FILL } from './exportV1AttendanceSheet';
+import { addV1AttendanceSheet,exportSiteNames,WORK_OT_COLOR,HOLIDAY_OT_COLOR,WORK_OT_FILL,HOLIDAY_OT_FILL,LATE_COLOR,LATE_FILL } from './exportV1AttendanceSheet';
 
 export async function exportAttendanceReport(employee:Employee,period:string,rows:ReportRow[],leaves:LeaveRequest[],calendarComplete:boolean){
   const ExcelJS=await import('exceljs');
@@ -26,10 +26,14 @@ export async function exportAttendanceReport(employee:Employee,period:string,row
   for(const l of leaves.filter(l=>l.employeeId===employee.id&&l.startDate<=rows[rows.length-1]?.date&&l.endDate>=rows[0]?.date))leaveSheet.addRow([l.type,reportDate(l.startDate),reportDate(l.endDate),l.portion==='full'?'เต็มวัน':l.portion==='morning'?'ครึ่งวันเช้า':'ครึ่งวันบ่าย',LEAVE_STATUS_LABELS[l.status],l.reason??'']);
   for(const sheet of [summary,leaveSheet])sheet.eachRow((row,i)=>{if(i<4)return;row.alignment={vertical:'middle',wrapText:true};if(i%2===0)row.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0F5F5'}};row.height=24;});
   // Apply category colors after row banding, so both totals stay distinct.
-  for(const [col,color,bg] of [[7,WORK_OT_COLOR,WORK_OT_FILL],[8,HOLIDAY_OT_COLOR,HOLIDAY_OT_FILL]] as const){
-    summary.getRow(3).getCell(col).fill={type:'pattern',pattern:'solid',fgColor:{argb:color}};
+  for(const [col,color,bg] of [[5,LATE_COLOR,LATE_FILL],[6,LATE_COLOR,LATE_FILL],[7,WORK_OT_COLOR,WORK_OT_FILL],[8,HOLIDAY_OT_COLOR,HOLIDAY_OT_FILL]] as const){
+    const header=summary.getRow(3).getCell(col);
+    header.font={...header.font,color:{argb:color}};
+    header.fill={type:'pattern',pattern:'solid',fgColor:{argb:bg}};
     for(let i=4;i<=summary.rowCount;i++){
-      const cell=summary.getRow(i).getCell(col);cell.font={...cell.font,bold:true,color:{argb:color}};
+      const cell=summary.getRow(i).getCell(col);
+      if(col<=6&&!(typeof cell.value==='number'&&cell.value>0))continue;
+      cell.font={...cell.font,bold:true,color:{argb:color}};
       cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:bg}};
     }
   }

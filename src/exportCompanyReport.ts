@@ -1,7 +1,7 @@
 import type { Employee } from './domain/attendanceRules';
 import type { summarizeAttendanceCycle } from './domain/attendanceRules';
 import { reportDate } from './liveReports';
-import { addV1AttendanceSheet,exportSiteNames,WORK_OT_COLOR,HOLIDAY_OT_COLOR,WORK_OT_FILL,HOLIDAY_OT_FILL } from './exportV1AttendanceSheet';
+import { addV1AttendanceSheet,exportSiteNames,WORK_OT_COLOR,HOLIDAY_OT_COLOR,WORK_OT_FILL,HOLIDAY_OT_FILL,LATE_COLOR,LATE_FILL } from './exportV1AttendanceSheet';
 export type CompanySummary={employee:Employee;summary:ReturnType<typeof summarizeAttendanceCycle>};
 export async function exportCompanyReport(period:string,from:string,through:string,rows:CompanySummary[],calendarMissing:boolean,preview=false){
   const ExcelJS=await import('exceljs');
@@ -19,7 +19,11 @@ export async function exportCompanyReport(period:string,from:string,through:stri
   sheet.mergeCells(2,1,2,heads.length);sheet.getCell('A2').value='ตั้งแต่วันที่ '+reportDate(from)+' – '+reportDate(through)+(calendarMissing?' · ปฏิทินบริษัทยังไม่ครบ':'');sheet.getRow(2).height=23;
   sheet.getRow(2).font={name:'Segoe UI',size:10,color:{argb:'FF64748B'}};sheet.getRow(2).alignment={vertical:'middle'};
   sheet.addRow(heads);sheet.getRow(3).font={name:'Segoe UI',size:11,bold:true,color:{argb:'FFFFFFFF'}};sheet.getRow(3).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF082F79'}};sheet.getRow(3).height=29;sheet.getRow(3).alignment={vertical:'middle',horizontal:'center',wrapText:true};
-  for(const [col,color] of [[6,WORK_OT_COLOR],[7,HOLIDAY_OT_COLOR]] as const)sheet.getRow(3).getCell(col).fill={type:'pattern',pattern:'solid',fgColor:{argb:color}};
+  for(const [col,color,bg] of [[5,LATE_COLOR,LATE_FILL],[6,WORK_OT_COLOR,WORK_OT_FILL],[7,HOLIDAY_OT_COLOR,HOLIDAY_OT_FILL]] as const){
+    const cell=sheet.getRow(3).getCell(col);
+    cell.font={...cell.font,color:{argb:color}};
+    cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:bg}};
+  }
   const number=(value:number|null)=>value===null?'—':value;
   const duration=(value:number|null)=>value===null?'—':value/1440;
   for(const {employee:e,summary:s} of rows){
@@ -35,6 +39,7 @@ export async function exportCompanyReport(period:string,from:string,through:stri
       c.border={bottom:{style:'thin',color:{argb:'FFD6DFE8'}},right:{style:'thin',color:{argb:'FFD6DFE8'}}};
       if(row.number%2===0)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF2F6FF'}};
       if(j===6||j===7){c.font={...c.font,color:{argb:j===6?WORK_OT_COLOR:HOLIDAY_OT_COLOR}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:j===6?WORK_OT_FILL:HOLIDAY_OT_FILL}};}
+      if(j===5&&s.late!==null&&s.late>0){c.font={...c.font,bold:true,color:{argb:LATE_COLOR}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:LATE_FILL}};}
     }
     // Allow long Thai full names to wrap rather than be clipped.
     if((e.firstName+' '+e.lastName).length>28)row.height=38;
