@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isScheduledWorkday, effectiveShift, shiftInstants, validateCheckIn, validateCheckOut,
-  latenessMinutes, overtimeMinutes, overtimeCycleBounds, sumOvertimeCycle,
+  latenessMinutes, overtimeMinutes, overtimeCycleBounds, sumOvertimeCycle, attendanceElapsedMinutes, bangkokInstant,
   fillEmptyPunch, monthlyTimecard, leaveDays, scheduledReminders, toThaiDate,
 } from '../src/domain/attendanceRules.ts';
 
@@ -71,6 +71,32 @@ test('OT starts at 19:00 and continues after midnight past 06:00', () => {
   assert.equal(overtimeMinutes({ ...rec, manualOut: true, hrReviewed: true }, false), 735);
   const holidayRec = { ...rec, checkIn: '2026-11-23T01:00:00Z', checkOut: '2026-11-23T05:00:00Z' };
   assert.equal(overtimeMinutes(holidayRec, true), 240);
+});
+
+test('holiday OT intersects 08:00–17:00 and 19:00 onwards with actual attendance',()=>{
+  const date='2026-12-05';
+  const row=(start,end,nextDay=false)=>({...rec,date,checkIn:new Date(bangkokInstant(date,start)).toISOString(),checkOut:new Date(bangkokInstant(date,end,nextDay)).toISOString()});
+  for(const [start,end,next,minutes] of [
+    ['07:00','07:59',false,0],['07:50','18:33',false,540],
+    ['07:55','16:30',false,510],['09:30','17:00',false,450],
+    ['17:00','19:00',false,0],['16:30','19:30',false,60],
+    ['08:00','22:00',false,720],['20:00','02:00',true,360],
+    ['07:00','02:00',true,960],['08:00','08:00',false,0],
+  ])assert.equal(overtimeMinutes(row(start,end,next),true),minutes,start+'–'+end);
+  assert.equal(overtimeMinutes(row('07:00','22:00'),false),180);
+  assert.equal(overtimeMinutes({...row('07:00','22:00'),manualIn:true},true),null);
+  assert.equal(overtimeMinutes({...row('07:00','22:00'),checkOut:null},true),null);
+});
+
+test('credited work duration starts no earlier than 08:00 but retains original punches',()=>{
+ const date='2026-12-05';
+ const original={date,checkIn:new Date(bangkokInstant(date,'06:45')).toISOString(),checkOut:new Date(bangkokInstant(date,'17:00')).toISOString()};
+ assert.equal(attendanceElapsedMinutes(original),540);
+ assert.equal(original.checkIn,'2026-12-04T23:45:00.000Z');
+ assert.equal(attendanceElapsedMinutes({...original,checkIn:new Date(bangkokInstant(date,'09:00')).toISOString()}),480);
+ assert.equal(attendanceElapsedMinutes({...original,checkOut:new Date(bangkokInstant(date,'07:30')).toISOString()}),0);
+ assert.equal(attendanceElapsedMinutes({...original,checkOut:new Date(bangkokInstant(date,'01:00',true)).toISOString()}),1020);
+ assert.equal(attendanceElapsedMinutes({...original,checkOut:null}),null);
 });
 
 test('OT summaries cycle 25th to 24th, and do not invent missing exit', () => {

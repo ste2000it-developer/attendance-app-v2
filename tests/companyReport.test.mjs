@@ -6,6 +6,13 @@ test('company summary splits workday and holiday OT and excludes unreviewed manu
  const s=summarizeAttendanceCycle(e,2026,12,[row('2026-11-25','08:00','21:00'),row('2026-11-29','08:00','10:00'),row('2026-11-30','08:00','22:00',{manualIn:true}),row('2026-12-01','08:00',null,{manualIn:true})],[],new Set(),new Set([2026]),'2026-12-02');
  assert.equal(s.otWork,120);assert.equal(s.otHoliday,120);assert.equal(s.ot,240);assert.equal(s.pending,2);assert.equal(s.incomplete,1);assert.equal(s.review,2);assert.equal(s.worked,4);
 });
+test('company and individual rows use identical holiday OT windows and exclude early time',()=>{
+ const s=summarizeAttendanceCycle(e,2026,12,[row('2026-12-05','07:50','18:33'),row('2026-12-06','07:00','22:00'),row('2026-12-07','06:00','20:00')],[],new Set(['2026-12-05']),new Set([2026]),'2026-12-10');
+ assert.equal(s.rows.find(r=>r.date==='2026-12-05').ot,540);
+ assert.equal(s.rows.find(r=>r.date==='2026-12-06').ot,720);
+ assert.equal(s.rows.find(r=>r.date==='2026-12-07').ot,60);
+ assert.equal(s.otHoliday,1260);assert.equal(s.otWork,60);assert.equal(s.ot,1320);
+});
 test('unknown holiday calendar and inactive employees do not imply absence',()=>{
  const missing=summarizeAttendanceCycle(e,2026,12,[],[],new Set(),new Set(),'2026-12-02');assert.equal(missing.absent,null);assert.equal(missing.ot,null);
  const inactive=summarizeAttendanceCycle({...e,active:false},2026,12,[],[],new Set(),new Set([2026]),'2026-12-02');assert.equal(inactive.absent,null);

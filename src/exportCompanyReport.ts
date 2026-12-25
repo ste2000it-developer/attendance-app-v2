@@ -6,18 +6,45 @@ export type CompanySummary={employee:Employee;summary:ReturnType<typeof summariz
 export async function exportCompanyReport(period:string,from:string,through:string,rows:CompanySummary[],calendarMissing:boolean,preview=false){
   const ExcelJS=await import('exceljs');
   const book=new ExcelJS.Workbook();book.creator='Attendance App V2';book.company='S.TUNTIVIVAT ENGINEERING 2000 CO.,LTD.';
+  // Same six metrics and ordering as the individual V1-style "ผลรวม".
+  // Keep the original per-person detail sheets, but open the company
+  // summary first and fit all summary columns on one print width.
+  const sheet=book.addWorksheet('สรุปรอบเดือน',{views:[{state:'normal',showGridLines:false}]});
+  const heads=['รหัสพนักงาน','ชื่อ-นามสกุล','เข้างาน (วัน)','ขาด (วัน)','มาสาย (วัน)','OT รวม','การลา (วัน)','รอตรวจ (รายการ)'];
+  sheet.columns=[16,32,13,12,13,22,13,19].map(width=>({width}));
+  sheet.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.3,right:.3,top:.4,bottom:.4,header:.15,footer:.15},printTitlesRow:'1:3'};
+  sheet.mergeCells(1,1,1,heads.length);
+  sheet.getCell('A1').value=(preview?'ตัวอย่าง · ':'')+'สรุปเวลาทำงานทุกคน';
+  sheet.getRow(1).height=29;sheet.getRow(1).font={name:'Segoe UI',bold:true,size:16,color:{argb:'FF082F79'}};sheet.getRow(1).alignment={vertical:'middle'};
+  sheet.mergeCells(2,1,2,heads.length);sheet.getCell('A2').value='ตั้งแต่วันที่ '+reportDate(from)+' – '+reportDate(through)+(calendarMissing?' · ปฏิทินบริษัทยังไม่ครบ':'');sheet.getRow(2).height=23;
+  sheet.getRow(2).font={name:'Segoe UI',size:10,color:{argb:'FF64748B'}};sheet.getRow(2).alignment={vertical:'middle'};
+  sheet.addRow(heads);sheet.getRow(3).font={name:'Segoe UI',size:11,bold:true,color:{argb:'FFFFFFFF'}};sheet.getRow(3).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF082F79'}};sheet.getRow(3).height=29;sheet.getRow(3).alignment={vertical:'middle',horizontal:'center'};
+  const number=(value:number|null)=>value===null?'—':value;
+  for(const {employee:e,summary:s} of rows){
+    const row=sheet.addRow([e.code,e.firstName+' '+e.lastName,number(s.worked),number(s.absent),number(s.late),s.ot===null?'—':s.ot/1440,number(s.leave),s.pending]);
+    // Numeric Excel duration, not a raw minute count or text, so HR can
+    // sum/filter OT normally even when the total exceeds 24 hours.
+    row.getCell(6).numFmt='[h]" ชม. "mm" นาที"';
+    row.height=26;
+    for(let j=1;j<=heads.length;j++){
+      const c=row.getCell(j);
+      c.font={name:'Segoe UI',size:11,color:{argb:'FF0F172A'},bold:j===6};
+      c.alignment={vertical:'middle',horizontal:j<=2?'left':'center',wrapText:j===2};
+      c.border={bottom:{style:'thin',color:{argb:'FFD6DFE8'}},right:{style:'thin',color:{argb:'FFD6DFE8'}}};
+      if(row.number%2===0)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF2F6FF'}};
+    }
+    // Allow long Thai full names to wrap rather than be clipped.
+    if((e.firstName+' '+e.lastName).length>28)row.height=38;
+  }
+  const lastDataRow=3+rows.length;
+  sheet.autoFilter={from:{row:3,column:1},to:{row:lastDataRow,column:heads.length}};
+  const noteRow=lastDataRow+2;
+  sheet.mergeCells(noteRow,1,noteRow,heads.length);
+  const note=sheet.getCell(noteRow,1);
+  note.value='— = ยังสรุปไม่ได้ · รอตรวจ = เวลาที่กรอกเองรอ HR ตรวจ · OT วันหยุด 08:00–17:00 และตั้งแต่ 19:00 · วันทำงานตั้งแต่ 19:00';
+  note.font={name:'Segoe UI',size:10,color:{argb:'FF64748B'}};note.alignment={vertical:'middle',wrapText:true};sheet.getRow(noteRow).height=30;
+  sheet.pageSetup.printArea='A1:H'+noteRow;
   const sites=await exportSiteNames(preview);
   for(const {employee,summary} of rows)addV1AttendanceSheet(book,employee,summary.rows,sites,!calendarMissing,preview);
-  const sheet=book.addWorksheet('สรุปรอบเดือน');
-  const heads=['รหัส','ชื่อ-นามสกุล','แผนก','สถานะบัญชี','เข้างาน (วัน)','ขาด (วัน)','ลา (วัน)','สาย (วัน)','สาย (นาที)','OT วันทำงาน (นาที)','OT วันหยุด (นาที)','OT รวม (นาที)','เวลาไม่ครบ','กรอกเองรอตรวจ','รายการต้องตรวจ'];
-  sheet.columns=[15,32,22,18,17,15,15,15,15,24,24,22,17,20,20].map(width=>({width}));
-  sheet.mergeCells(1,1,1,heads.length);
-  sheet.getCell('A1').value=(preview?'ข้อมูลตัวอย่าง | ':'')+'สรุปเวลาทำงาน '+reportDate(from)+' – '+reportDate(through);
-  sheet.getRow(1).height=28;sheet.getRow(1).font={bold:true,size:15,color:{argb:'FFFFFFFF'}};sheet.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1547B4'}};
-  sheet.mergeCells(2,1,2,heads.length);sheet.getCell('A2').value=(calendarMissing?'ปฏิทินบริษัทไม่ครบ · ช่องว่างคือข้อมูลที่ยังสรุปไม่ได้ | ':'')+'OT เฉพาะเวลาที่ตรวจสอบได้; รายการต้องตรวจนับไม่ซ้ำ; ไม่ใช่ยอดเงินเดือน';sheet.getRow(2).height=23;
-  sheet.addRow(heads);sheet.getRow(3).font={bold:true,color:{argb:'FFFFFFFF'}};sheet.getRow(3).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF254776'}};sheet.getRow(3).height=28;
-  for(const {employee:e,summary:s} of rows)sheet.addRow([e.code,e.firstName+' '+e.lastName,e.department,e.active?'ใช้งาน':'ปิดใช้งาน',s.worked,s.absent,s.leave,s.late,s.lateMinutes,s.otWork,s.otHoliday,s.ot,s.incomplete,s.pending,s.review]);
-  sheet.autoFilter={from:{row:3,column:1},to:{row:3,column:heads.length}};
-  sheet.eachRow((row,i)=>{if(i<4)return;row.height=24;row.alignment={vertical:'middle'};for(let j=1;j<=heads.length;j++){const cell=row.getCell(j);cell.border={bottom:{style:'thin',color:{argb:'FFB8C4D1'}},right:{style:'thin',color:{argb:'FFD6DFE8'}}};if(i%2===0)cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF1F5FA'}};}});
   const buffer=await book.xlsx.writeBuffer();const url=URL.createObjectURL(new Blob([buffer as BlobPart],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=document.createElement('a');a.href=url;a.download=(preview?'sample-':'')+'attendance-all-'+period+'.xlsx';document.body.append(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),10000);
 }

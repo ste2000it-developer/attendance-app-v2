@@ -188,16 +188,31 @@ export function latenessMinutes(actualIn: string | null, shift: DayShift, excuse
   const late = Math.max(0, Math.ceil((parseInstant(actualIn) - deadline) / MS_MIN));
   return excusedByHr ? 0 : late; // Actual clock-in remains unchanged.
 }
-/** Null is unknown, never 0, until actual or HR-reviewed check-out is available. */
+/** The original punch time is never rewritten. Only the credited start is
+ * clamped to 08:00 Bangkok time. Missing punches still have no duration. */
+export function attendanceElapsedMinutes(record:Pick<AttendanceRecord,'date'|'checkIn'|'checkOut'>):number|null {
+  if(!record.checkIn||!record.checkOut)return null;
+  const start=Math.max(parseInstant(record.checkIn),bangkokInstant(record.date,'08:00'));
+  return Math.max(0,Math.floor((parseInstant(record.checkOut)-start)/MS_MIN));
+}
+
+/** OT windows belong to the shift's starting date, even after midnight. */
+function overtimeWindows(date:string,isHoliday:boolean):[number,number][] {
+  const evening:[number,number]=[bangkokInstant(date,'19:00'),Infinity];
+  return isHoliday?[[bangkokInstant(date,'08:00'),bangkokInstant(date,'17:00')],evening]:[evening];
+}
+
+/** Null is unknown, never 0, until both punches and any HR review are available. */
 export function overtimeMinutes(record: AttendanceRecord, isHoliday: boolean): number | null {
   if (!record.checkIn || !record.checkOut) return null;
   if ((record.manualIn || record.manualOut) && !record.hrReviewed) return null;
   const start = parseInstant(record.checkIn), end = parseInstant(record.checkOut);
   if (end < start) throw new Error('เวลาออกงานต้องไม่ก่อนเวลาเข้างาน');
-  if (isHoliday) return Math.round((end - start) / MS_MIN);
-  // OT on regular working days is continuous from 19:00 of the starting shift date.
-  const otStart = bangkokInstant(record.date, '19:00');
-  return Math.max(0, Math.round((end - Math.max(start, otStart)) / MS_MIN));
+  // Intersect actual attendance with each eligible window. Never count
+  // before 08:00 or the 17:00–19:00 break, and round only the final total.
+  const elapsed=overtimeWindows(record.date,isHoliday).reduce((sum,[from,to])=>
+    sum+Math.max(0,Math.min(end,to)-Math.max(start,from)),0);
+  return Math.round(elapsed/MS_MIN);
 }
 /** Use this instead of a fixed 30-day offset, as real months vary. */
 export function overtimeCycleBounds(year: number, month: number): { from: string; through: string } {
@@ -332,7 +347,7 @@ export function dailyAttendanceStatus(employee:Employee,date:string,records:read
   const rowKnown=rowShift.kind!=='work'||synced.has(Number(rowShift.date.slice(0,4)));
   const rowAm=record?leaves.some(l=>l.employeeId===employee.id&&l.status==='approved'&&l.startDate<=record.date&&l.endDate>=record.date&&l.portion!=='afternoon'):am;
   const late=record&&rowKnown&&!rowAm?latenessMinutes(record.checkIn,rowShift,!!record.lateExemptionReason):null;
-  const overtime=!!open&&rowKnown&&(rowShift.kind!=='work'||now>=bangkokInstant(open.date,'19:00'));
+  const overtime=!!open&&rowKnown&&now>=parseInstant(open.checkIn!)&&overtimeWindows(open.date,rowShift.kind!=='work').some(([from,to])=>now>=from&&now<to);
   const incomplete=!!record&&(!record.checkIn||(!!record.checkIn&&!record.checkOut&&!open)||!!open&&open.date!==date);
   const ended=!!open&&rowKnown&&rowShift.kind==='work'&&now>=bangkokInstant(open.date,'17:00')&&!overtime;
   const eligible=employee.active&&!!employee.startDate&&employee.startDate<=date;

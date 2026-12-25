@@ -15,7 +15,7 @@ import { useSheetSwipe } from './useSheetSwipe';
 import type { LiveAccount } from './liveAccount';
 import {useReportHolidays} from './liveReports';
 import { saveBackfill } from './liveAttendance';
-import { bangkokInstant, fillEmptyPunch, attendanceCycleMonth, attendanceCycleBounds, cycleTimecard, toThaiDate, nextThaiDay, suggestCheckoutDate, type AttendanceRecord } from './domain/attendanceRules';
+import { bangkokInstant, fillEmptyPunch, attendanceCycleMonth, attendanceCycleBounds, cycleTimecard, toThaiDate, nextThaiDay, suggestCheckoutDate, attendanceElapsedMinutes, type AttendanceRecord } from './domain/attendanceRules';
 
 type DayStatus = 'work' | 'leave' | 'holiday';
 type DayEntry = {
@@ -126,7 +126,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
     const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     for(const row of records){
       if(row.date<bounds.from||row.date>bounds.through)continue;
-      entries[row.date]={status:'work',checkIn:row.checkIn?fmt.format(new Date(row.checkIn)):undefined,checkOut:row.checkOut?fmt.format(new Date(row.checkOut)):undefined,minutes:row.checkIn&&row.checkOut?Math.max(0,Math.floor((Date.parse(row.checkOut)-Date.parse(row.checkIn))/60000)):undefined,manual:!!(row.manualIn||row.manualOut),manualIn:row.manualIn,manualOut:row.manualOut,outDate:row.checkOut?toThaiDate(row.checkOut):undefined,note:row.hrCorrectedIn||row.hrCorrectedOut?'บันทึก/แก้ไขเวลาโดย HR'+(!row.checkIn||!row.checkOut?' · เวลาไม่ครบ':row.manualIn||row.manualOut?row.hrReviewed?' · ตรวจสอบแล้ว':' · รอ HR ตรวจสอบ':''):row.manualIn||row.manualOut?(row.hrReviewed?'กรอกย้อนหลัง · HR ตรวจสอบแล้ว':'กรอกย้อนหลัง · รอ HR ตรวจสอบ'):row.checkOut?'บันทึกจากระบบตอกบัตร':'ยังไม่ได้ตอกออก'};
+      entries[row.date]={status:'work',checkIn:row.checkIn?fmt.format(new Date(row.checkIn)):undefined,checkOut:row.checkOut?fmt.format(new Date(row.checkOut)):undefined,minutes:attendanceElapsedMinutes(row)??undefined,manual:!!(row.manualIn||row.manualOut),manualIn:row.manualIn,manualOut:row.manualOut,outDate:row.checkOut?toThaiDate(row.checkOut):undefined,note:row.hrCorrectedIn||row.hrCorrectedOut?'บันทึก/แก้ไขเวลาโดย HR'+(!row.checkIn||!row.checkOut?' · เวลาไม่ครบ':row.manualIn||row.manualOut?row.hrReviewed?' · ตรวจสอบแล้ว':' · รอ HR ตรวจสอบ':''):row.manualIn||row.manualOut?(row.hrReviewed?'กรอกย้อนหลัง · HR ตรวจสอบแล้ว':'กรอกย้อนหลัง · รอ HR ตรวจสอบ'):row.checkOut?'บันทึกจากระบบตอกบัตร':'ยังไม่ได้ตอกออก'};
     }
   }
   for (const [date, values] of Object.entries(account?{}:manualTimes)) {
@@ -135,6 +135,8 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
     entries[day] = { ...entries[day], status: 'work', checkIn: values.checkIn ?? entries[day]?.checkIn,
       checkOut: values.checkOut ?? entries[day]?.checkOut, outDate:values.checkOut?nextThaiDay(day,values.outNextDay?1:0):entries[day]?.outDate,manual: true,
       note: 'เวลาที่กรอกย้อนหลัง (ตัวอย่าง) · รอ HR ตรวจสอบ' };
+    const entry=entries[day];
+    if(entry.checkIn&&entry.checkOut)entry.minutes=attendanceElapsedMinutes({date:day,checkIn:new Date(bangkokInstant(day,entry.checkIn)).toISOString(),checkOut:new Date(bangkokInstant(entry.outDate??day,entry.checkOut)).toISOString()})??undefined;
   }
   const today = todayInBangkok();
   const allEntries = Object.values(entries) as DayEntry[];
@@ -322,7 +324,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
           </div>
           <div>
             <strong>{(account&&!loading&&!error)||isSampleMonth||sandbox ? formatPunchDuration(totalMinutes) : '—'}</strong>
-            <span>{account?'เวลาเข้า–ออกรวม':'ชั่วโมงรวม'}</span>
+            <span>ชั่วโมงรวม</span>
           </div>
         </div>
       </section>
@@ -383,7 +385,7 @@ function HistoryPage({onBack,account,uid,records=[],loading=false,error='',initi
                   </div>
                 </div>
                 {selectedEntry?.minutes !== undefined && !selectedEntry.manual && <div className="history-popup__line">
-                  <span>{account?'เวลารวมเข้า–ออก':'ชั่วโมงทำงานรวม'}</span>
+                  <span>ชั่วโมงทำงานรวม</span>
                   <strong>{formatDuration(selectedEntry.minutes)}</strong>
                 </div>}
                 {selectedEntry.note && <p className="history-popup__note">{selectedEntry.note}</p>}

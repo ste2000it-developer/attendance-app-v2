@@ -10,7 +10,7 @@ import TodayWorkCard,{demoTodayWork} from './TodayWorkCard';
 import { listenEmployeePush } from './employeePush';
 import { useAppUpdate } from './useAppUpdate';
 import AppUpdateSheet from './AppUpdateSheet';
-import { toThaiDate, validateCheckIn, bangkokInstant, type AttendanceRecord } from './domain/attendanceRules';
+import { toThaiDate, validateCheckIn, bangkokInstant, attendanceElapsedMinutes, type AttendanceRecord } from './domain/attendanceRules';
 import {
   CalendarDays,
   ChevronRight,
@@ -162,7 +162,7 @@ export function AppScreen({account:liveAccount,sandbox=false,onEnterSandbox,onEx
   const finished = state === 'finished';
   const checkIn=(account||sandbox)?(shownRecord?.checkIn?timeFormatter.format(new Date(shownRecord.checkIn)):'--:--'):state==='before'?'--:--':'08:32';
   const checkOut=(account||sandbox)?(shownRecord?.checkOut?timeFormatter.format(new Date(shownRecord.checkOut)):'--:--'):finished?'17:45':'--:--';
-  const elapsed=shownRecord?.checkIn&&shownRecord.checkOut?Math.max(0,Math.floor((Date.parse(shownRecord.checkOut)-Date.parse(shownRecord.checkIn))/60000)):null;
+  const elapsed=shownRecord?attendanceElapsedMinutes(shownRecord):null;
   const workHours=(account||sandbox)?(elapsed===null?'--':Math.floor(elapsed/60)+' ชม. '+elapsed%60+' นาที'):finished?'9 ชม. 13 นาที':active?'ตัวอย่าง':'--';
   const localMinute=new Date(now.getTime()+7*3600000).getUTCHours()*60+new Date(now.getTime()+7*3600000).getUTCMinutes();
   const checkoutLocked=(!!account||sandbox)&&active&&!previousOpenDate&&localMinute>=361&&localMinute<720;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 import ExcelJS from 'exceljs';
-import {summarizeAttendanceCycle} from '../src/domain/attendanceRules.ts';
+import {summarizeAttendanceCycle,bangkokInstant} from '../src/domain/attendanceRules.ts';
 
 // Bundle the real exporters for a headless, in-memory workbook round trip.
 // Substitute only Firestore access: the fixture must never contact production.
@@ -37,14 +37,37 @@ test('all Excel report worksheets scroll normally; existing print layout and tab
  const leaves=[{id:'qa-leave',employeeId:'qa',type:'ลาป่วย',startDate:'2026-12-02',endDate:'2026-12-02',portion:'full',status:'approved',reason:'Test'}];
  const summary=summarizeAttendanceCycle(employee,2026,12,[],leaves,new Set(),new Set([2026]),'2026-12-22');
  try{
-  await mod.exports.exportCompanyReport('2026-12','2026-11-25','2026-12-24',[{employee,summary}],false,true);
+  const records=['2026-12-05','2026-12-06','2026-12-07'].map(date=>({id:date,date,employeeId:employee.id,checkIn:new Date(bangkokInstant(date,'07:00')).toISOString(),checkOut:new Date(bangkokInstant(date,date==='2026-12-07'?'20:00':'23:30')).toISOString()}));
+  const withOT=summarizeAttendanceCycle(employee,2026,12,records,leaves,new Set(),new Set([2026]),'2026-12-22');
+  const second={...employee,id:'qa2',code:'QA002',firstName:'Second'};
+  const third={...employee,id:'qa3',code:'QA003',firstName:'Third',startDate:''};
+  const zero=summarizeAttendanceCycle(second,2026,12,[],[],new Set(),new Set([2026]),'2026-12-22');
+  const unknown=summarizeAttendanceCycle(third,2026,12,[],[],new Set(),new Set(),'2026-12-22');
+  await mod.exports.exportCompanyReport('2026-12','2026-11-25','2026-12-24',[{employee,summary:withOT},{employee:second,summary:zero},{employee:third,summary:unknown}],true,true);
   let book=await read();
-  assert.equal(book.worksheets.length,2);
+  assert.equal(book.worksheets.length,4);
+  assert.equal(book.worksheets[0].name,'สรุปรอบเดือน');
   assert.equal(book.worksheets[0].views[0].showGridLines,false);
-  assert.equal(book.worksheets[0].getCell('A8').value,'วันที่');
-  assert.equal(book.worksheets[0].pageSetup.paperSize,9);
-  assert.equal(book.worksheets[1].name,'สรุปรอบเดือน');
-  assert(book.worksheets[1].autoFilter);
+  const all=book.worksheets[0];
+  assert.equal(all.getCell('A3').value,'รหัสพนักงาน');
+  assert.deepEqual(all.getRow(3).values.slice(1),['รหัสพนักงาน','ชื่อ-นามสกุล','เข้างาน (วัน)','ขาด (วัน)','มาสาย (วัน)','OT รวม','การลา (วัน)','รอตรวจ (รายการ)']);
+  assert.equal(all.getCell('A4').value,'QA001');assert.equal(all.getCell('A5').value,'QA002');assert.equal(all.getCell('A6').value,'QA003');
+  assert.equal(withOT.ot,1680);
+  // ExcelJS decodes the elapsed-hour format as an Excel date on reload.
+  // Recover the underlying Excel serial for validation (Excel still stores
+  // and sums a numeric fraction of a day).
+  const asMinutes=value=>(value instanceof Date?value.getTime()/86400000+25569:value)*1440;
+  assert(Math.abs(asMinutes(all.getCell('F4').value)-1680)<0.001);
+  assert.equal(all.getCell('F4').numFmt,'[h]" ชม. "mm" นาที"');
+  assert.equal(asMinutes(all.getCell('F5').value),0);assert.equal(all.getCell('F6').value,'—');
+  assert.deepEqual([all.getCell('C4').value,all.getCell('D4').value,all.getCell('E4').value,all.getCell('G4').value,all.getCell('H4').value],[withOT.worked,withOT.absent,withOT.late,withOT.leave,withOT.pending]);
+  assert.equal(all.getCell('C6').value,'—');
+  assert(all.autoFilter);assert.equal(all.pageSetup.orientation,'landscape');assert.equal(all.pageSetup.fitToWidth,1);
+  assert.equal(book.worksheets[1].getCell('A8').value,'วันที่');
+  assert.equal(book.worksheets[1].pageSetup.paperSize,9);
+  const detail=book.worksheets[1],totalRow=withOT.rows.length+11;
+  assert.equal(detail.getCell(totalRow+4,6).value,'OT รวม');
+  assert.equal(detail.getCell(totalRow+4,7).value,'28 ชม.');
   assert(filename.endsWith('.xlsx'));
   await mod.exports.exportAttendanceReport(employee,'2026-12',summary.rows,leaves,true);
   book=await read();

@@ -474,13 +474,19 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
     await book.xlsx.readFile(await download.path());
     assert.equal(book.worksheets.length,3);
     for(const worksheet of book.worksheets)assert((worksheet.views??[]).every(view=>view.state==='normal'||view.state===undefined),'Exported worksheets must scroll freely');
-    const sheet=book.worksheets[0];
+    const all=book.worksheets[0];
+    assert.equal(all.name,'สรุปรอบเดือน');
+    assert.deepEqual(all.getRow(3).values.slice(1),['รหัสพนักงาน','ชื่อ-นามสกุล','เข้างาน (วัน)','ขาด (วัน)','มาสาย (วัน)','OT รวม','การลา (วัน)','รอตรวจ (รายการ)']);
+    assert.equal(all.getCell('A4').value,'DEMO01');
+    assert.equal(all.getCell('A5').value,'DEMO02');
+    assert.equal(all.getCell('F4').numFmt,'[h]" ชม. "mm" นาที"');
+    const sheet=book.worksheets[1];
     assert.equal(sheet.getCell('A1').value,'S.TUNTIVIVAT ENGINEERING 2000 CO.,LTD.');
     assert.equal(sheet.getCell('A8').value,'วันที่');
     assert.equal(sheet.getCell('H8').value,'หมายเหตุ');
     assert.equal(sheet.pageSetup.orientation,'portrait');
     assert.equal(sheet.pageSetup.paperSize,9);
-    assert.equal(book.worksheets[2].name,'สรุปรอบเดือน');
+    assert.equal(book.worksheets[2].getCell('A8').value,'วันที่');
   }
   await page.locator('.company-detail-toggle').first().click();
   await check(page,'.company-details');
