@@ -475,7 +475,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
     assert.equal(book.worksheets.length,3);
     for(const worksheet of book.worksheets)assert((worksheet.views??[]).every(view=>view.state==='normal'||view.state===undefined),'Exported worksheets must scroll freely');
     const all=book.worksheets[0];
-    assert.equal(all.name,'สรุปรอบเดือน');
+    assert.equal(all.name,'สรุปรวม');
     assert.deepEqual(all.getRow(3).values.slice(1),['รหัสพนักงาน','ชื่อ-นามสกุล','เข้างาน (วัน)','ขาด (วัน)','มาสาย (วัน)','OT รวม','การลา (วัน)','รอตรวจ (รายการ)']);
     assert.equal(all.getCell('A4').value,'DEMO01');
     assert.equal(all.getCell('A5').value,'DEMO02');

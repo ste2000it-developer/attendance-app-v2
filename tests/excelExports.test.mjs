@@ -46,18 +46,18 @@ test('all Excel report worksheets scroll normally; existing print layout and tab
   await mod.exports.exportCompanyReport('2026-12','2026-11-25','2026-12-24',[{employee,summary:withOT},{employee:second,summary:zero},{employee:third,summary:unknown}],true,true);
   let book=await read();
   assert.equal(book.worksheets.length,4);
-  assert.equal(book.worksheets[0].name,'สรุปรอบเดือน');
+  assert.equal(book.worksheets[0].name,'สรุปรวม');
   assert.equal(book.worksheets[0].views[0].showGridLines,false);
   const all=book.worksheets[0];
   assert.equal(all.getCell('A3').value,'รหัสพนักงาน');
   assert.deepEqual(all.getRow(3).values.slice(1),['รหัสพนักงาน','ชื่อ-นามสกุล','เข้างาน (วัน)','ขาด (วัน)','มาสาย (วัน)','OT รวม','การลา (วัน)','รอตรวจ (รายการ)']);
   assert.equal(all.getCell('A4').value,'QA001');assert.equal(all.getCell('A5').value,'QA002');assert.equal(all.getCell('A6').value,'QA003');
-  assert.equal(withOT.ot,1680);
+  assert.equal(withOT.ot,1560);
   // ExcelJS decodes the elapsed-hour format as an Excel date on reload.
   // Recover the underlying Excel serial for validation (Excel still stores
   // and sums a numeric fraction of a day).
   const asMinutes=value=>(value instanceof Date?value.getTime()/86400000+25569:value)*1440;
-  assert(Math.abs(asMinutes(all.getCell('F4').value)-1680)<0.001);
+  assert(Math.abs(asMinutes(all.getCell('F4').value)-1560)<0.001);
   assert.equal(all.getCell('F4').numFmt,'[h]" ชม. "mm" นาที"');
   assert.equal(asMinutes(all.getCell('F5').value),0);assert.equal(all.getCell('F6').value,'—');
   assert.deepEqual([all.getCell('C4').value,all.getCell('D4').value,all.getCell('E4').value,all.getCell('G4').value,all.getCell('H4').value],[withOT.worked,withOT.absent,withOT.late,withOT.leave,withOT.pending]);
@@ -67,7 +67,7 @@ test('all Excel report worksheets scroll normally; existing print layout and tab
   assert.equal(book.worksheets[1].pageSetup.paperSize,9);
   const detail=book.worksheets[1],totalRow=withOT.rows.length+11;
   assert.equal(detail.getCell(totalRow+4,6).value,'OT รวม');
-  assert.equal(detail.getCell(totalRow+4,7).value,'28 ชม.');
+  assert.equal(detail.getCell(totalRow+4,7).value,'26 ชม.');
   assert(filename.endsWith('.xlsx'));
   await mod.exports.exportAttendanceReport(employee,'2026-12',summary.rows,leaves,true);
   book=await read();

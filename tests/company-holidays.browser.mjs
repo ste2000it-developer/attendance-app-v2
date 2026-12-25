@@ -67,13 +67,13 @@ try{
  await field.locator('.company-detail-toggle').waitFor();
  console.log('COMPANY FIELD',await field.innerText());
  await field.locator('.company-detail-toggle').click();
- assert((await field.locator('.company-details').innerText()).includes('9 ชม.'));
+ assert((await field.locator('.company-details').innerText()).includes('8 ชม.'));
  await go('mode=company&duplicate=1');
  const duplicateField=page.locator('.company-person').filter({hasText:'Field'});
  await duplicateField.locator('.company-detail-toggle').waitFor();
  await duplicateField.locator('.company-detail-toggle').click();
  const holidayOT=duplicateField.locator('.company-details>div').filter({has:page.getByText('OT วันหยุด',{exact:true})}).locator('strong');
- assert.equal(await holidayOT.innerText(),'9 ชม. 0 นาที','Saturday and duplicate Monday must not both count as holiday OT');
+ assert.equal(await holidayOT.innerText(),'8 ชม. 0 นาที','Saturday and duplicate Monday must not both count as holiday OT');
  await go('mode=holiday');
  await page.getByText('บันทึกแล้ว · 1 วัน',{exact:true}).waitFor();
  await page.getByText('วันหยุดชดเชยตามตารางงาน (1 วัน)',{exact:true}).click();

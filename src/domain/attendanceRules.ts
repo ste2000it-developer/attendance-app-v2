@@ -199,7 +199,11 @@ export function attendanceElapsedMinutes(record:Pick<AttendanceRecord,'date'|'ch
 /** OT windows belong to the shift's starting date, even after midnight. */
 function overtimeWindows(date:string,isHoliday:boolean):[number,number][] {
   const evening:[number,number]=[bangkokInstant(date,'19:00'),Infinity];
-  return isHoliday?[[bangkokInstant(date,'08:00'),bangkokInstant(date,'17:00')],evening]:[evening];
+  return isHoliday?[
+    [bangkokInstant(date,'08:00'),bangkokInstant(date,'12:00')],
+    [bangkokInstant(date,'13:00'),bangkokInstant(date,'17:00')],
+    evening,
+  ]:[evening];
 }
 
 /** Null is unknown, never 0, until both punches and any HR review are available. */
@@ -209,7 +213,8 @@ export function overtimeMinutes(record: AttendanceRecord, isHoliday: boolean): n
   const start = parseInstant(record.checkIn), end = parseInstant(record.checkOut);
   if (end < start) throw new Error('เวลาออกงานต้องไม่ก่อนเวลาเข้างาน');
   // Intersect actual attendance with each eligible window. Never count
-  // before 08:00 or the 17:00–19:00 break, and round only the final total.
+  // before 08:00, during the holiday lunch break (12:00–13:00), or
+  // during the 17:00–19:00 break, and round only the final total.
   const elapsed=overtimeWindows(record.date,isHoliday).reduce((sum,[from,to])=>
     sum+Math.max(0,Math.min(end,to)-Math.max(start,from)),0);
   return Math.round(elapsed/MS_MIN);

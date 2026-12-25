@@ -9,7 +9,7 @@ export async function exportCompanyReport(period:string,from:string,through:stri
   // Same six metrics and ordering as the individual V1-style "ผลรวม".
   // Keep the original per-person detail sheets, but open the company
   // summary first and fit all summary columns on one print width.
-  const sheet=book.addWorksheet('สรุปรอบเดือน',{views:[{state:'normal',showGridLines:false}]});
+  const sheet=book.addWorksheet('สรุปรวม',{views:[{state:'normal',showGridLines:false}]});
   const heads=['รหัสพนักงาน','ชื่อ-นามสกุล','เข้างาน (วัน)','ขาด (วัน)','มาสาย (วัน)','OT รวม','การลา (วัน)','รอตรวจ (รายการ)'];
   sheet.columns=[16,32,13,12,13,22,13,19].map(width=>({width}));
   sheet.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.3,right:.3,top:.4,bottom:.4,header:.15,footer:.15},printTitlesRow:'1:3'};
@@ -41,7 +41,7 @@ export async function exportCompanyReport(period:string,from:string,through:stri
   const noteRow=lastDataRow+2;
   sheet.mergeCells(noteRow,1,noteRow,heads.length);
   const note=sheet.getCell(noteRow,1);
-  note.value='— = ยังสรุปไม่ได้ · รอตรวจ = เวลาที่กรอกเองรอ HR ตรวจ · OT วันหยุด 08:00–17:00 และตั้งแต่ 19:00 · วันทำงานตั้งแต่ 19:00';
+  note.value='— = ยังสรุปไม่ได้ · รอตรวจ = เวลาที่กรอกเองรอ HR ตรวจ · OT วันหยุด 08:00–12:00, 13:00–17:00 และตั้งแต่ 19:00 · วันทำงานตั้งแต่ 19:00';
   note.font={name:'Segoe UI',size:10,color:{argb:'FF64748B'}};note.alignment={vertical:'middle',wrapText:true};sheet.getRow(noteRow).height=30;
   sheet.pageSetup.printArea='A1:H'+noteRow;
   const sites=await exportSiteNames(preview);

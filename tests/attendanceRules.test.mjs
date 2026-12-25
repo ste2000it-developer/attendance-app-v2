@@ -73,15 +73,19 @@ test('OT starts at 19:00 and continues after midnight past 06:00', () => {
   assert.equal(overtimeMinutes(holidayRec, true), 240);
 });
 
-test('holiday OT intersects 08:00–17:00 and 19:00 onwards with actual attendance',()=>{
+test('holiday OT intersects actual attendance, excluding lunch and evening breaks',()=>{
   const date='2026-12-05';
   const row=(start,end,nextDay=false)=>({...rec,date,checkIn:new Date(bangkokInstant(date,start)).toISOString(),checkOut:new Date(bangkokInstant(date,end,nextDay)).toISOString()});
   for(const [start,end,next,minutes] of [
-    ['07:00','07:59',false,0],['07:50','18:33',false,540],
-    ['07:55','16:30',false,510],['09:30','17:00',false,450],
+    ['07:00','07:59',false,0],['07:50','18:33',false,480],
+    ['07:55','16:30',false,450],['09:30','17:00',false,390],
+    ['08:00','12:00',false,240],['12:00','13:00',false,0],
+    ['11:30','12:30',false,30],['12:30','13:30',false,30],
+    ['11:30','13:30',false,60],['13:00','17:00',false,240],
+    ['12:15','12:45',false,0],['08:00','17:00',false,480],
     ['17:00','19:00',false,0],['16:30','19:30',false,60],
-    ['08:00','22:00',false,720],['20:00','02:00',true,360],
-    ['07:00','02:00',true,960],['08:00','08:00',false,0],
+    ['08:00','22:00',false,660],['20:00','02:00',true,360],
+    ['07:00','02:00',true,900],['08:00','08:00',false,0],
   ])assert.equal(overtimeMinutes(row(start,end,next),true),minutes,start+'–'+end);
   assert.equal(overtimeMinutes(row('07:00','22:00'),false),180);
   assert.equal(overtimeMinutes({...row('07:00','22:00'),manualIn:true},true),null);

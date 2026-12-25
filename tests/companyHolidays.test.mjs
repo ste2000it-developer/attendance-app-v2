@@ -34,13 +34,13 @@ test('December cards immediately stop counting office absence on substitute Mond
 test('Saturday work is holiday OT; Monday normal field hours have zero OT',()=>{
  const records=[punch(sat),punch(mon)];
  const office=rows('office',records),field=rows('field',records);
- assert.equal(field.find(r=>r.date===sat).ot,540);
+ assert.equal(field.find(r=>r.date===sat).ot,480);
  assert.equal(field.find(r=>r.date===mon).ot,0);
- assert.equal(office.find(r=>r.date===mon).ot,540);
+ assert.equal(office.find(r=>r.date===mon).ot,480);
  assert.equal(rows('field',[punch(mon,'20:00')]).find(r=>r.date===mon).ot,60);
  const sets=dateSets(resolveCompanyHolidays([calendar(names)]));
  const summary=summarizeAttendanceCycle(person('field'),2026,12,records,[],sets.field,synced,'2026-12-22');
- assert.equal(summary.otHoliday,540);assert.equal(summary.otWork,0);
+ assert.equal(summary.otHoliday,480);assert.equal(summary.otWork,0);
 });
 test('holiday Monday is not leave and is not waiting for clock-in in office',()=>{
  const sets=dateSets(resolveCompanyHolidays([calendar(names)]));
@@ -95,7 +95,7 @@ test('legacy unnamed, duplicate and official Father’s Day substitute titles ca
   assert(result.field.has(sat));assert(!result.field.has(mon));assert(result.office.has(mon));assert(!result.office.has(tue));
   const sets=dateSets(result),records=[punch(sat),punch(mon)];
   const summary=summarizeAttendanceCycle(person('field'),2026,12,records,[],sets.field,synced,'2026-12-22');
-  assert.equal(summary.otHoliday,540);
+  assert.equal(summary.otHoliday,480);
   assert.equal(summary.otWork,0);
   const field=reportMonth(person('field'),2026,12,[punch(sat),punch(mon,'20:00')],[],sets.field,synced,'2026-12-22');
   assert.equal(field.find(r=>r.date===mon).ot,60);
@@ -107,7 +107,7 @@ test('duplicate substitute recorded as a holiday job must not bypass the group r
   const maps=resolveCompanyHolidays([raw],events);
   assert(maps.field.has(sat));assert(!maps.field.has(mon));assert(maps.office.has(mon));assert(!maps.office.has(tue));
   const summary=summarizeAttendanceCycle(person('field'),2026,12,[punch(sat),punch(mon)],[],new Set(maps.field.keys()),synced,'2026-12-22');
-  assert.equal(summary.otHoliday,540);
+  assert.equal(summary.otHoliday,480);
   assert.equal(summary.otWork,0);
  }
  const bothJobs=new Map([[sat,new Set(['วันพ่อ'])],[mon,new Set(['ชดเชยวันพ่อ'])]]);
