@@ -285,32 +285,16 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await timeRows.count(),31);
   await page.getByRole('button',{name:'เดือนก่อนหน้า'}).click();
   await page.locator('.history-timecard__row--entry').first().click();await check(page,'.history-popup');
-  const edit=page.locator('.history-edit-preview__actions button').first();
-  await edit.click();
-  await focusCheck(page,'.history-edit-preview__form input.attendance-time');
-  await page.locator('.history-edit-preview__form input.attendance-time').fill('08:00');
-  await checkFields(page,'.history-edit-preview__form',1);
+  assert.equal(await page.locator('.history-edit-preview').count(),0);
+  assert.equal(await page.locator('.history-timecard__stamp svg').count(),0);
+  assert.equal(await page.locator('.history-popup input').count(),0);
   await page.locator('.history-popup__done').click();await page.locator('.history-popup').waitFor({state:'hidden'});
-  // A technician entering midnight must see and save the following calendar date.
+  // A missing checkout is read-only, including the sandbox employee preview.
   await page.goto(base+'tests/ui-harness.html?overnight=1');
-  await page.getByRole('button',{name:'กรอกเวลาออก',exact:false}).click();
-  const outInput=page.locator('.history-edit-preview__form input.attendance-time');
-  await outInput.fill('2400');
-  assert.equal(await outInput.inputValue(),'24:00');
-  assert(await page.getByRole('button',{name:'บันทึกทดลอง',exact:true}).isDisabled());
-  await outInput.fill('');
-  await outInput.pressSequentially('0000');
-  assert.equal(await outInput.inputValue(),'00:00');
-  await checkFields(page,'.history-edit-preview__form',1);
-  assert(await page.getByRole('checkbox',{name:'ออกงานวันถัดไป'}).isChecked());
-  assert((await page.locator('.history-edit-preview__form .history-out-date').innerText()).includes('08/12/2026'));
-  await outInput.fill('17:00');
-  assert.equal(await page.getByRole('checkbox',{name:'ออกงานวันถัดไป'}).isChecked(),false);
-  await outInput.fill('00:00');
-  await page.getByRole('button',{name:'บันทึกทดลอง',exact:true}).click();
-  await page.getByText('บันทึกในโหมดทดลองแล้ว · รอ HR ตรวจสอบ (ไม่ได้ส่งข้อมูลจริง)',{exact:true}).waitFor();
-  assert((await page.locator('.history-popup__times').innerText()).includes('00:00'));
-  assert((await page.locator('.history-popup__times .history-out-date').innerText()).includes('08/12/2026'));
+  await page.locator('.history-popup__times').waitFor();
+  assert.equal(await page.getByRole('button',{name:'กรอกเวลาออก',exact:false}).count(),0);
+  assert.equal(await page.locator('.history-popup input').count(),0);
+  assert((await page.locator('.history-popup__times').innerText()).includes('—'));
   await page.goto(base+'?employee-preview=1');
 
   await page.getByRole('button',{name:'การลา',exact:true}).click();await check(page,'.leave-page');
@@ -349,20 +333,10 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.goto(base+'?hr-preview=1&hr-sample=1');
   await check(page,'.daily-list');
   assert.equal(await page.locator('.daily-review-queue').count(),0);
-  await page.locator('.daily-summary button[data-kind=manual]').click();
-  assert.equal(await page.locator('.daily-person').count(),1);
-  await page.locator('.daily-row').first().click();
-  await check(page,'.daily-manual');
-  const manualTime=page.locator('.daily-manual button .hr-manual-text').first();
-  assert.equal(await manualTime.innerText(),'08:00 *');
-  assert.equal(await manualTime.evaluate(e=>getComputedStyle(e).color),'rgb(118, 83, 181)');
-  assert.equal(await manualTime.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
-  // An explicit manual review opens the selected day, not the whole month.
-  await page.locator('.daily-manual button').first().click();
-  await page.locator('.hr-day-details').waitFor();
-  assert((await page.locator('.hr-day-details').innerText()).includes('08:00 *'));
-  assert(await page.getByRole('button',{name:'ยืนยันเวลาที่กรอกเอง'}).isDisabled());
-  await page.getByRole('button',{name:'กลับรายเดือน'}).click();
+  assert.equal(await page.locator('.daily-summary button[data-kind=manual]').count(),0);
+  assert.equal(await page.locator('.daily-manual').count(),0);
+  await page.locator('.hr-mobile-tabs:visible,.hr-sidebar:visible').getByRole('button',{name:'รายงาน',exact:true}).click();
+  await page.locator('.company-open').first().click();
   const timecard=page.locator('.hr-report-timecard--live');
   await timecard.waitFor({state:'visible'});
   assert.equal(await timecard.locator('tbody tr').count(),30);
@@ -373,12 +347,15 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   assert((await page.locator('.hr-report-breadcrumb').innerText()).includes('เดือน 12'));
   const manualRow=timecard.locator('tbody tr').filter({has:page.locator('.hr-manual-text')});
   assert((await manualRow.innerText()).includes('08:00 *'));
-  assert((await manualRow.innerText()).includes('17:00'));
-  await manualRow.getByRole('button',{name:'รอยืนยันเวลา'}).click();
+  assert((await manualRow.innerText()).includes('21:00'));
+  assert((await manualRow.innerText()).includes('2 ชม.'));
+  const manualTime=manualRow.locator('.hr-manual-text').first();
+  assert.equal(await manualTime.evaluate(e=>getComputedStyle(e).color),'rgb(118, 83, 181)');
+  await manualRow.locator('td').first().getByRole('button').click();
   const dayDetails=page.locator('.hr-day-details');
   await dayDetails.waitFor({state:'visible'});
   assert((await dayDetails.innerText()).includes('08:00 *'));
-  assert.equal(await dayDetails.getByRole('button',{name:'ยืนยันเวลาที่กรอกเอง'}).isDisabled(),true);
+  assert.equal(await dayDetails.getByRole('button',{name:'ยืนยันเวลาที่กรอกเอง'}).count(),0);
   // Isolated preview: correction changes only the selected time, records the
   // reason and previous pair, and clears the manual review action.
   await dayDetails.getByRole('button',{name:'แก้ไขเวลาเข้า–ออก'}).click();
@@ -386,7 +363,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await dayDetails.getByLabel('เวลาเข้าใหม่').inputValue(),'08:30');
   await checkFields(page,'.hr-correction-form',2);
   await dayDetails.getByLabel('เหตุผลการแก้ไข').fill('เวลาทดลอง');
-  await dayDetails.getByRole('button',{name:'บันทึกและยืนยันเวลา'}).click();
+  await dayDetails.getByRole('button',{name:'บันทึกเวลา',exact:true}).click();
   await dayDetails.getByText('บันทึกตัวอย่างแล้ว · ไม่ได้เขียนข้อมูลจริง',{exact:true}).waitFor();
   assert((await dayDetails.innerText()).includes('08:30 *'));
   assert.equal(await dayDetails.getByRole('button',{name:'ยืนยันเวลาที่กรอกเอง'}).count(),0);
@@ -396,11 +373,8 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   // The 25th belongs to the next month's cycle without opening a picker.
   await page.clock.setFixedTime(new Date('2026-12-26T03:00:00Z'));
   await page.goto(base+'?hr-preview=1&hr-sample=1');
-  await page.locator('.daily-summary button[data-kind=manual]').click();
   await page.locator('.daily-row').first().click();
-  await page.locator('.daily-manual button').first().click();
-  await page.locator('.hr-day-details').waitFor();
-  await page.getByRole('button',{name:'กลับรายเดือน'}).click();
+  await page.locator('.daily-report').first().click();
   await page.locator('.hr-report-timecard--live tbody tr').first().waitFor();
   assert.equal(await page.locator('.hr-report-timecard--live tbody tr').count(),31);
   assert((await page.locator('.hr-report-timecard--live tbody tr').first().innerText()).includes('25/12/2026'));
@@ -476,7 +450,7 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
     for(const worksheet of book.worksheets)assert((worksheet.views??[]).every(view=>view.state==='normal'||view.state===undefined),'Exported worksheets must scroll freely');
     const all=book.worksheets[0];
     assert.equal(all.name,'สรุปรวม');
-    assert.deepEqual(all.getRow(3).values.slice(1),['รหัสพนักงาน','ชื่อ-นามสกุล','เข้างาน (วัน)','ขาด (วัน)','มาสาย (วัน)','OT วันธรรมดา','OT วันหยุด','OT รวม','การลา (วัน)','รอตรวจ (รายการ)']);
+    assert.deepEqual(all.getRow(3).values.slice(1),['รหัสพนักงาน','ชื่อ-นามสกุล','เข้างาน (วัน)','ขาด (วัน)','มาสาย (วัน)','OT วันธรรมดา','OT วันหยุด','OT รวม','การลา (วัน)','เวลาไม่ครบ (รายการ)']);
     assert.equal(all.getCell('A4').value,'DEMO01');
     assert.equal(all.getCell('A5').value,'DEMO02');
     for(const col of ['F','G','H'])assert.equal(all.getCell(col+'4').numFmt,'[h]" ชม. "mm" นาที"');
@@ -493,16 +467,8 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('.company-detail-toggle').first().click();
   await check(page,'.company-details');
   assert((await page.locator('.company-details').innerText()).includes('OT วันหยุด'));
-  const bulkButton=page.getByRole('button',{name:'อนุมัติเวลาทั้งหมด',exact:true});
-  await bulkButton.click();
-  const bulkDialog=page.getByRole('dialog',{name:'ยืนยันอนุมัติเวลาทั้งหมด?',exact:true});
-  await bulkDialog.waitFor();
-  await bulkDialog.getByRole('button',{name:'ยกเลิก',exact:true}).click();
-  await bulkDialog.waitFor({state:'hidden'});
-  await bulkButton.click();
-  await bulkDialog.getByRole('button',{name:'ยืนยันอนุมัติ',exact:true}).click();
-  await page.getByText(/อนุมัติเวลาทดลอง 1 รายการ/).waitFor();
-  assert(await bulkButton.isDisabled());
+  assert.equal(await page.getByRole('button',{name:'อนุมัติเวลาทั้งหมด',exact:true}).count(),0);
+  assert.equal(await page.locator('.company-bulk-review').count(),0);
   await page.locator('.company-open').first().click();
   await page.locator('.hr-report-timecard--live').waitFor();
   assert.equal(await page.locator('.hr-report-timecard--live tbody tr').count(),30);

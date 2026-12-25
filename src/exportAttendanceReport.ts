@@ -19,8 +19,8 @@ export async function exportAttendanceReport(employee:Employee,period:string,row
     sheet.autoFilter={from:{row:3,column:1},to:{row:3,column:headers.length}};
     return sheet;
   };
-  const summary=setup('สรุป',['ช่วง','วันที่เข้างาน','ขาด (วัน)','ลา (วัน)','สาย (วัน)','สาย (นาที)','OT วันธรรมดา (นาที)','OT วันหยุด (นาที)','OT ที่ยืนยัน (นาที)','เวลาไม่ครบ','รอ HR ตรวจ'],[22,17,15,15,15,15,25,24,24,17,17]);
-  const addSummary=(label:string,data:ReportRow[])=>{const t=reportTotals(data);summary.addRow([label,t.worked,t.unknown||!employee.active?null:t.absent,t.unknown?null:t.leave,t.unknown?null:t.late,t.unknown?null:t.lateMinutes,t.unknown?null:t.otWork,t.unknown?null:t.otHoliday,t.unknown?null:t.ot,t.incomplete,t.pending]);};
+  const summary=setup('สรุป',['ช่วง','วันที่เข้างาน','ขาด (วัน)','ลา (วัน)','สาย (วัน)','สาย (นาที)','OT วันธรรมดา (นาที)','OT วันหยุด (นาที)','OT รวม (นาที)','เวลาไม่ครบ'],[22,17,15,15,15,15,25,24,24,17]);
+  const addSummary=(label:string,data:ReportRow[])=>{const t=reportTotals(data);summary.addRow([label,t.worked,t.unknown||!employee.active?null:t.absent,t.unknown?null:t.leave,t.unknown?null:t.late,t.unknown?null:t.lateMinutes,t.unknown?null:t.otWork,t.unknown?null:t.otHoliday,t.unknown?null:t.ot,t.incomplete]);};
   for(const [month,data] of groups)addSummary(month,data);addSummary('รวม',rows);
   const leaveSheet=setup('รายการลา',['ประเภท','เริ่มลา','สิ้นสุด','ระยะเวลา','สถานะ','เหตุผล'],[42,15,15,20,20,50]);
   for(const l of leaves.filter(l=>l.employeeId===employee.id&&l.startDate<=rows[rows.length-1]?.date&&l.endDate>=rows[0]?.date))leaveSheet.addRow([l.type,reportDate(l.startDate),reportDate(l.endDate),l.portion==='full'?'เต็มวัน':l.portion==='morning'?'ครึ่งวันเช้า':'ครึ่งวันบ่าย',LEAVE_STATUS_LABELS[l.status],l.reason??'']);

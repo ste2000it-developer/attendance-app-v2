@@ -53,15 +53,6 @@ export type AttendanceRecord = {
   lateExemptionReason?: string;
 };
 export type BackfillField = 'checkIn' | 'checkOut';
-export type BackfillAudit = {
-  recordId: string;
-  employeeId: string;
-  field: BackfillField;
-  oldValue: null;
-  newValue: string;
-  submittedAt: string;
-  requiresHrReview: true;
-};
 export type LeaveType =
   | 'ลาพักร้อนประจำปี' | 'ลาป่วย' | 'ลาเพื่อฝึกอบรม/พัฒนาความรู้'
   | 'ลารับราชการทหาร' | 'ลาอุปสมบท' | 'ลาคลอด'
@@ -206,10 +197,9 @@ function overtimeWindows(date:string,isHoliday:boolean):[number,number][] {
   ]:[evening];
 }
 
-/** Null is unknown, never 0, until both punches and any HR review are available. */
+/** Both timestamps are required. Historical employee backfills are counted without approval. */
 export function overtimeMinutes(record: AttendanceRecord, isHoliday: boolean): number | null {
   if (!record.checkIn || !record.checkOut) return null;
-  if ((record.manualIn || record.manualOut) && !record.hrReviewed) return null;
   const start = parseInstant(record.checkIn), end = parseInstant(record.checkOut);
   if (end < start) throw new Error('เวลาออกงานต้องไม่ก่อนเวลาเข้างาน');
   // Intersect actual attendance with each eligible window. Never count
@@ -230,7 +220,7 @@ export function sumOvertimeCycle(records: readonly AttendanceRecord[],
   year: number, month: number, holidays: ReadonlySet<string>,
   workPattern?: EmployeeWorkPattern, overrides: ReadonlyMap<string, DayShift> = new Map()) {
   const bounds = overtimeCycleBounds(year, month);
-  let minutes = 0, pending = 0, unverified = 0;
+  let minutes = 0, pending = 0;
   for (const row of records) {
     if (row.date < bounds.from || row.date > bounds.through) continue;
     const holiday = holidays.has(row.date)
@@ -238,31 +228,12 @@ export function sumOvertimeCycle(records: readonly AttendanceRecord[],
       || ['off', 'holiday'].includes(overrides.get(row.date)?.kind ?? '');
     const value = overtimeMinutes(row, holiday);
     if (value === null) {
-      if (!row.checkIn || !row.checkOut) pending++;
-      else unverified++;
+      pending++;
       continue;
     }
     minutes += value;
   }
-  return { ...bounds, minutes, hours: Number((minutes / 60).toFixed(2)), missingCheckoutCount: pending, pendingHrReviewCount: unverified };
-}
-export function fillEmptyPunch(record: AttendanceRecord, field: BackfillField, iso: string, submittedAt: string):
-  { record: AttendanceRecord; audit: BackfillAudit } {
-  if (record[field]) throw new Error('แก้ไขได้เฉพาะช่องเวลาที่ว่าง');
-  const instant = parseInstant(iso);
-  parseInstant(submittedAt);
-  const other = field === 'checkIn' ? record.checkOut : record.checkIn;
-  if (other) {
-    const otherAt = parseInstant(other);
-    if ((field === 'checkIn' && instant > otherAt) || (field === 'checkOut' && instant < otherAt)) {
-      throw new Error('เวลาเข้า–ออกไม่สัมพันธ์กัน');
-    }
-  }
-  return {
-    record: { ...record, [field]: iso, [field === 'checkIn' ? 'manualIn' : 'manualOut']: true, hrReviewed: false },
-    audit: { recordId: record.id, employeeId: record.employeeId, field,
-      oldValue: null, newValue: iso, submittedAt, requiresHrReview: true },
-  };
+  return { ...bounds, minutes, hours: Number((minutes / 60).toFixed(2)), missingCheckoutCount: pending };
 }
 /** Time-card periods are named for their END month: Dec = Nov 25–Dec 24. */
 export function attendanceCycleBounds(year:number,month:number){
@@ -281,7 +252,7 @@ export function cycleTimecard(year:number,month:number,records:readonly Attendan
   for(let at=parseDate(from);at<=parseDate(through);at+=MS_DAY){
     const date=new Date(at).toISOString().slice(0,10);
     const record=byDate.get(date)??null;
-    rows.push({date,checkIn:record?.checkIn??null,checkOut:record?.checkOut??null,editIn:!record?.checkIn,editOut:!record?.checkOut,record});
+    rows.push({date,checkIn:record?.checkIn??null,checkOut:record?.checkOut??null,record});
   }
   return rows;
 }
@@ -292,7 +263,7 @@ export function monthlyTimecard(year: number, month: number, records: readonly A
     const date = String(year) + '-' + String(month).padStart(2, '0') + '-' + String(i + 1).padStart(2, '0');
     const record = records.find(item => item.date === date) ?? null;
     return { date, checkIn: record?.checkIn ?? null, checkOut: record?.checkOut ?? null,
-      editIn: !record?.checkIn, editOut: !record?.checkOut, record };
+      record };
   });
 }
 export function leaveDays(request: Pick<LeaveRequest, 'startDate' | 'endDate' | 'portion'>,
@@ -384,7 +355,7 @@ export function reportMonth(employee:Employee,year:number,month:number,records:A
   });
 }
 export function reportTotals(rows:ReportRow[]){
-  return rows.reduce((s,r)=>({worked:s.worked+r.worked,absent:s.absent+r.absent,leave:s.leave+r.leave,late:s.late+Number((r.late??0)>0),lateMinutes:s.lateMinutes+(r.late??0),ot:s.ot+(r.ot??0),otWork:s.otWork+(r.otKind==='work'?r.ot??0:0),otHoliday:s.otHoliday+(r.otKind==='holiday'?r.ot??0:0),unknown:s.unknown+Number(r.unknown),incomplete:s.incomplete+Number(!!r.record&&(!r.record.checkIn||!r.record.checkOut)),pending:s.pending+Number(!!r.record&&!!(r.record.manualIn||r.record.manualOut)&&!r.record.hrReviewed)}),{worked:0,absent:0,leave:0,late:0,lateMinutes:0,ot:0,otWork:0,otHoliday:0,unknown:0,incomplete:0,pending:0});
+  return rows.reduce((s,r)=>({worked:s.worked+r.worked,absent:s.absent+r.absent,leave:s.leave+r.leave,late:s.late+Number((r.late??0)>0),lateMinutes:s.lateMinutes+(r.late??0),ot:s.ot+(r.ot??0),otWork:s.otWork+(r.otKind==='work'?r.ot??0:0),otHoliday:s.otHoliday+(r.otKind==='holiday'?r.ot??0:0),unknown:s.unknown+Number(r.unknown),incomplete:s.incomplete+Number(!!r.record&&(!r.record.checkIn||!r.record.checkOut))}),{worked:0,absent:0,leave:0,late:0,lateMinutes:0,ot:0,otWork:0,otHoliday:0,unknown:0,incomplete:0});
 }
 
 /** Same report rows as the individual report, with the existing OT rules split by shift date. */
@@ -392,10 +363,9 @@ export function summarizeAttendanceCycle(employee:Employee,year:number,month:num
   const rows=reportMonth(employee,year,month,records,leaves,holidays,synced,today);
   const t=reportTotals(rows);
   const unknown=!!t.unknown||!employee.startDate;
-  const review=rows.filter(r=>!!r.record&&(!r.record.checkIn||!r.record.checkOut||((r.record.manualIn||r.record.manualOut)&&!r.record.hrReviewed))).length;
   return {worked:employee.startDate?t.worked:null,absent:unknown||!employee.active?null:t.absent,leave:unknown?null:t.leave,late:unknown?null:t.late,lateMinutes:unknown?null:t.lateMinutes,
     otWork:unknown?null:t.otWork,otHoliday:unknown?null:t.otHoliday,ot:unknown?null:t.ot,
-    incomplete:t.incomplete,pending:t.pending,review,unknown,rows};
+    incomplete:t.incomplete,unknown,rows};
 }
 
 
@@ -424,7 +394,7 @@ export function prepareAttendanceCorrection(date:string,old:Pick<AttendanceRecor
   if(inMs>now||outMs>now)throw new Error('ไม่สามารถระบุเวลาในอนาคต');
   if(outMs<inMs)throw new Error('เวลาออกต้องไม่ก่อนเวลาเข้า');
   const checkIn=new Date(inMs).toISOString(),checkOut=new Date(outMs).toISOString();
-  if(oldIn&&oldOut&&inMs===parseInstant(oldIn)&&outMs===parseInstant(oldOut))throw new Error('เวลาไม่เปลี่ยนแปลง หากถูกต้องให้ใช้ปุ่มยืนยันเวลา');
+  if(oldIn&&oldOut&&inMs===parseInstant(oldIn)&&outMs===parseInstant(oldOut))throw new Error('เวลาไม่เปลี่ยนแปลง');
   return {checkIn,checkOut,reason:why,changedIn:!oldIn||inMs!==parseInstant(oldIn),changedOut:!oldOut||outMs!==parseInstant(oldOut)};
 }
 

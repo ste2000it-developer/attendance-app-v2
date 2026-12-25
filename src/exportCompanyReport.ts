@@ -10,7 +10,7 @@ export async function exportCompanyReport(period:string,from:string,through:stri
   // Keep the original per-person detail sheets, but open the company
   // summary first and fit all summary columns on one print width.
   const sheet=book.addWorksheet('สรุปรวม',{views:[{state:'normal',showGridLines:false}]});
-  const heads=['รหัสพนักงาน','ชื่อ-นามสกุล','เข้างาน (วัน)','ขาด (วัน)','มาสาย (วัน)','OT วันธรรมดา','OT วันหยุด','OT รวม','การลา (วัน)','รอตรวจ (รายการ)'];
+  const heads=['รหัสพนักงาน','ชื่อ-นามสกุล','เข้างาน (วัน)','ขาด (วัน)','มาสาย (วัน)','OT วันธรรมดา','OT วันหยุด','OT รวม','การลา (วัน)','เวลาไม่ครบ (รายการ)'];
   sheet.columns=[15,29,12,11,12,18,18,18,12,18].map(width=>({width}));
   sheet.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.3,right:.3,top:.4,bottom:.4,header:.15,footer:.15},printTitlesRow:'1:3'};
   sheet.mergeCells(1,1,1,heads.length);
@@ -27,7 +27,7 @@ export async function exportCompanyReport(period:string,from:string,through:stri
   const number=(value:number|null)=>value===null?'—':value;
   const duration=(value:number|null)=>value===null?'—':value/1440;
   for(const {employee:e,summary:s} of rows){
-    const row=sheet.addRow([e.code,e.firstName+' '+e.lastName,number(s.worked),number(s.absent),number(s.late),duration(s.otWork),duration(s.otHoliday),duration(s.ot),number(s.leave),s.pending]);
+    const row=sheet.addRow([e.code,e.firstName+' '+e.lastName,number(s.worked),number(s.absent),number(s.late),duration(s.otWork),duration(s.otHoliday),duration(s.ot),number(s.leave),s.incomplete]);
     // Numeric Excel duration, not a raw minute count or text, so HR can
     // sum/filter OT normally even when the total exceeds 24 hours.
     for(const col of [6,7,8])row.getCell(col).numFmt='[h]" ชม. "mm" นาที"';
@@ -49,7 +49,7 @@ export async function exportCompanyReport(period:string,from:string,through:stri
   const noteRow=lastDataRow+2;
   sheet.mergeCells(noteRow,1,noteRow,heads.length);
   const note=sheet.getCell(noteRow,1);
-  note.value='— = ยังสรุปไม่ได้ · รอตรวจ = เวลาที่กรอกเองรอ HR ตรวจ · OT วันหยุด 08:00–12:00, 13:00–17:00 และตั้งแต่ 19:00 · วันทำงานตั้งแต่ 19:00';
+  note.value='— = ยังสรุปไม่ได้ · เวลาไม่ครบ = ขาดเวลาเข้าหรือออก · OT วันหยุด 08:00–12:00, 13:00–17:00 และตั้งแต่ 19:00 · วันทำงานตั้งแต่ 19:00';
   note.font={name:'Segoe UI',size:10,color:{argb:'FF64748B'}};note.alignment={vertical:'middle',wrapText:true};sheet.getRow(noteRow).height=30;
   sheet.pageSetup.printArea='A1:J'+noteRow;
   const sites=await exportSiteNames(preview);

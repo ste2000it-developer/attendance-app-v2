@@ -8,7 +8,7 @@ const today=toThaiDate(Date.now()), yesterday=nextThaiDay(today,-1);
 const ts=(d,t)=>Timestamp.fromMillis(bangkokInstant(d,t));
 const now=ts(today,'00:00'), past=ts(yesterday,'08:00'), pastOut=ts(yesterday,'17:00');
 const base={active:true,firstName:'Test',lastName:'Time',nickname:'',department:'Field',position:'Tech',startDate:'2020-01-01',workPattern:'field'};
-const people={hr:{role:'employee',roles:['employee','admin']},worker:{role:'employee'},other:{role:'employee'},pair:{role:'employee'},partial:{role:'employee'},blocked:{role:'employee'},inactive:{role:'admin',active:false},remove:{role:'employee'},repunch:{role:'employee'},previous:{role:'employee'}};
+const people={hr:{role:'employee',roles:['employee','admin']},worker:{role:'employee'},other:{role:'employee'},pair:{role:'employee'},partial:{role:'employee'},blocked:{role:'employee'},inactive:{role:'admin',active:false},remove:{role:'employee'},repunch:{role:'employee'},previous:{role:'employee'},legacy:{role:'employee'},legacyOut:{role:'employee'}};
 const instances=new Map();
 const db=id=>{if(!instances.has(id))instances.set(id,env.authenticatedContext(id,{email:id+'@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}}).firestore());return instances.get(id);};
 const row=(database,uid,date)=>doc(database,'attendance',uid,'days',date);
@@ -37,8 +37,31 @@ try{
    await setDoc(state(c.firestore(),'repunch'),{date:today,open:true});
    await setDoc(row(c.firestore(),'previous',yesterday),{checkIn:past,checkOut:null});
    await setDoc(state(c.firestore(),'previous'),{date:yesterday,open:true});
+   await setDoc(row(c.firestore(),'legacy',yesterday),{checkIn:past,checkOut:pastOut,manualIn:true,manualOut:true});
+   await setDoc(row(c.firestore(),'legacyOut',yesterday),{checkIn:null,checkOut:pastOut,manualOut:true});
    await setDoc(doc(c.firestore(),'workSites','site'),{name:'Site',point:new GeoPoint(13,100),radiusMeters:500,enabled:true,kind:'site'});
  });
+ // Employee backfill creation and updates (including older installed clients)
+ // are rejected. Existing backfilled rows remain readable and unchanged.
+ const workerDb=db('worker');
+ await assertFails(setDoc(row(workerDb,'worker',yesterday),{checkIn:past,checkOut:null,manualIn:true,manualInAt:serverTimestamp()}));
+ await assertFails(setDoc(row(workerDb,'worker',yesterday),{checkIn:null,checkOut:pastOut,manualOut:true,manualOutAt:serverTimestamp()}));
+ const manualToday=writeBatch(workerDb);
+ manualToday.set(row(workerDb,'worker',today),{checkIn:now,checkOut:null,manualIn:true,manualInAt:serverTimestamp()});
+ manualToday.set(state(workerDb,'worker'),{date:today,open:true});
+ await assertFails(manualToday.commit());
+ const legacyOut=row(db('legacyOut'),'legacyOut',yesterday);
+ await assertFails(updateDoc(legacyOut,{checkIn:past,manualIn:true,manualInAt:serverTimestamp()}));
+ const oldOpen=row(db('other'),'other',yesterday);
+ await assertFails(updateDoc(oldOpen,{checkOut:pastOut,manualOut:true,manualOutAt:serverTimestamp()}));
+ const legacy=row(db('legacy'),'legacy',yesterday);
+ assert((await getDoc(legacy)).data().checkOut.isEqual(pastOut));
+ await assertFails(updateDoc(legacy,{hrReviewed:true,hrReviewedAt:serverTimestamp(),hrReviewedBy:'legacy'}));
+ await assertFails(updateDoc(row(db('hr'),'legacy',yesterday),{hrReviewed:true,hrReviewedAt:serverTimestamp(),hrReviewedBy:'hr'}));
+ assert.equal((await getDoc(legacy)).data().hrReviewed,undefined);
+ // HR can still perform an audited correction on a former employee backfill.
+ await assertSucceeds(correction('hr','legacy',yesterday,past,pastOut,past,ts(yesterday,'18:00'),{update:true}));
+ assert.equal((await getDoc(legacy)).data().manualIn,true);
  // Today, an HR check-in is allowed only with an atomic, audited open state.
  await assertFails(correction('hr','worker',today,null,null,now,null));
  await assertFails(correction('worker','worker',today,null,null,now,null,{open:true}));

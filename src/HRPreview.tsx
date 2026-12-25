@@ -65,7 +65,7 @@ const tabDescriptions: Record<Tab, string> = {
   employees: 'ข้อมูลพนักงาน แผนก และสถานะการทำงาน',
   holidays: 'วันหยุดบริษัทสำหรับการคำนวณตารางงานและการลา',
   leave: 'ตรวจสอบคำขอ อนุมัติ และส่งออกเอกสาร',
-  reports: 'ตรวจเวลางาน การมาสาย และรอบสรุป OT',
+  reports: 'เวลางาน การมาสาย และรอบสรุป OT',
   sites: 'จัดการพิกัดสำนักงานและไซต์งาน',
 };
 const today = toThaiDate(new Date());
@@ -118,7 +118,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
       if (theme?.getAttribute('content') === chrome) theme.setAttribute('content', '#ffffff');
     };
   }, [tab, touchLayout, leaveNight]);
-  const [dailyReportTarget,setDailyReportTarget]=useState<{id:string;date:string;record?:AttendanceRecord|null;reviewDay?:boolean}|null>(null);
+  const [dailyReportTarget,setDailyReportTarget]=useState<{id:string;date:string;record?:AttendanceRecord|null;openDay?:boolean}|null>(null);
   const [reportScope,setReportScope]=useState<'company'|'individual'>('company');
   const [summaryPeriod,setSummaryPeriod]=useState(()=>attendanceCycleMonth(toThaiDate(new Date())));
   const [showEmployeeForm, setShowEmployeeForm] = useState(false);
@@ -145,7 +145,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   const [leaveFilter, setLeaveFilter] = useState<LeaveFilter>('pending');
   const [reportLevel, setReportLevel] = useState<'year' | 'month' | 'day'>('year');
   const [reportDay, setReportDay] = useState(today);
-  const navigate = (next: Tab, target: {id:string;date:string;record?:AttendanceRecord|null;reviewDay?:boolean}|null = null) => {
+  const navigate = (next: Tab, target: {id:string;date:string;record?:AttendanceRecord|null;openDay?:boolean}|null = null) => {
     setDailyReportTarget(target);
     if(next==='reports'){setReportScope(target?'individual':'company');if(target)setSummaryPeriod(attendanceCycleMonth(target.date));}
     setTab(next);
@@ -277,8 +277,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
       id: nextId(), employeeId: selected.id, date,
       checkIn: inTime ? new Date(bangkokInstant(date, inTime)).toISOString() : null,
       checkOut: outTime ? new Date(bangkokInstant(date, outTime, nextDay)).toISOString() : null,
-      manualIn: d.get('manual') === 'on', manualOut: d.get('manual') === 'on',
-      hrReviewed: d.get('manual') !== 'on',
+      hrCorrectedIn: !!inTime, hrCorrectedOut: !!outTime,
     };
     if (record.checkIn && record.checkOut && Date.parse(record.checkOut) < Date.parse(record.checkIn)) {
       setNotice('เวลาออกต้องอยู่หลังเวลาเข้า เลือกช่องข้ามวันถ้าทำงานข้ามคืน'); return;
@@ -387,7 +386,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
           </div>}
           <main className="hr-content">
         {tab === 'overview' && <>
-          {(live||samplePreview)&&<DailyAttendanceDashboard employees={employees} employeesReady={!live||live.loaded} employeesError={live?.error??''} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} preview={!live} onReport={(id,date,record,reviewDay)=>navigate('reports',{id,date,record,reviewDay})}/>}
+          {(live||samplePreview)&&<DailyAttendanceDashboard employees={employees} employeesReady={!live||live.loaded} employeesError={live?.error??''} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} preview={!live} onReport={(id,date,record,openDay)=>navigate('reports',{id,date,record,openDay})}/>}
           {!live&&!samplePreview&&<section className="hr-today">
             <div>
               <span className="hr-today__eyebrow">ภาพรวมระบบ</span><span className="hr-today__mobile">วันนี้</span>
@@ -529,7 +528,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
             <button type="button" aria-pressed={reportScope==='company'} onClick={()=>{setDailyReportTarget(null);setReportScope('company');}}><Users size={19}/> สรุปทุกคน</button>
             <button type="button" aria-pressed={reportScope==='individual'} onClick={()=>setReportScope('individual')}><ClipboardList size={19}/> รายบุคคล</button>
           </nav>
-          {reportScope==='company'?<CompanyReportPanel employees={employees} employeesReady={!live||live.loaded} employeesError={live?.error??''} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} period={summaryPeriod} onPeriod={setSummaryPeriod} preview={!live} onEmployee={(id,date,record)=>navigate('reports',{id,date,record})}/>:<LiveReportPanel key={dailyReportTarget?dailyReportTarget.id+':'+dailyReportTarget.date+':'+(dailyReportTarget.reviewDay?'review':'month'):'reports'} employees={employees} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} initialEmployeeId={dailyReportTarget?.id} initialDate={dailyReportTarget?.date} initialRecord={dailyReportTarget?.record} initialReviewDay={dailyReportTarget?.reviewDay} preview={!live}/>}
+          {reportScope==='company'?<CompanyReportPanel employees={employees} employeesReady={!live||live.loaded} employeesError={live?.error??''} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} period={summaryPeriod} onPeriod={setSummaryPeriod} preview={!live} onEmployee={(id,date,record)=>navigate('reports',{id,date,record})}/>:<LiveReportPanel key={dailyReportTarget?dailyReportTarget.id+':'+dailyReportTarget.date+':'+(dailyReportTarget.openDay?'day':'month'):'reports'} employees={employees} leaves={leaves} leavesReady={!live||liveLeaves.ready} leavesError={live?liveLeaves.error:''} initialEmployeeId={dailyReportTarget?.id} initialDate={dailyReportTarget?.date} initialRecord={dailyReportTarget?.record} initialDay={dailyReportTarget?.openDay} preview={!live}/>}
         </>}
         {live&&tab==='holidays'&&<LiveHolidayPanel/>}
         {!live&&tab === 'holidays' && <>
@@ -685,7 +684,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               <div className="hr-stats">
                 <article><Clock3 /><strong>{formatMinutes(overtime.minutes)}</strong><span>OT ทดลอง</span></article>
                 <article><Info /><strong>{overtime.missingCheckoutCount}</strong><span>ข้อมูลเข้า–ออกไม่ครบ</span></article>
-                <article><ShieldCheck /><strong>{overtime.pendingHrReviewCount}</strong><span>รอ HR ตรวจ</span></article>
+                
               </div>
             </section>
             {!showPunchForm && <section className="hr-card hr-list-card">
@@ -702,7 +701,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
                     shifts.find(s => s.employeeId === selected.id && s.shift.date === row.date)?.shift);
                   const otResult = row.record && row.checkOut
                     ? sumOvertimeCycle([row.record], cycleStart.getUTCFullYear(), cycleStart.getUTCMonth()+1, holidaySet, selected.workPattern, overrides) : null;
-                  const ot = otResult && otResult.pendingHrReviewCount === 0 && otResult.missingCheckoutCount === 0
+                  const ot = otResult && otResult.missingCheckoutCount === 0
                     ? otResult.minutes : null;
                   const originalLate = row.record ? latenessMinutes(row.record.checkIn, shift) : null;
                   const late = row.record ? latenessMinutes(row.record.checkIn, shift, Boolean(lateExemptions[row.record.id])) : null;
@@ -735,11 +734,6 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
                       )}
                     </td>
                     <td>{ot === null ? '—' : formatMinutes(ot)}
-                      {row.record?.manualOut && !row.record.hrReviewed && (
-                        <button type="button" className="hr-text-button" onClick={() => {
-                          setPunches(prev => prev.map(item => item.id === row.record!.id ? { ...item, hrReviewed: true } : item));
-                        }}>HR ตรวจแล้ว</button>
-                      )}
                     </td>
                   </tr>;
                 })}</tbody>
@@ -758,7 +752,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
                   <label>เวลาเข้า<AttendanceTime name="inTime" /></label>
                   <label>เวลาออก<AttendanceTime name="outTime" /></label>
                   <label className="hr-check"><input name="nextDay" type="checkbox" /> เวลาออกเป็นวันถัดไป</label>
-                  <label className="hr-check"><input name="manual" type="checkbox" /> พนักงานกรอกย้อนหลัง (รอ HR ตรวจ)</label>
+                  
                 </div>
                 <div className="hr-inline-actions">
                   <button type="button" className="hr-secondary" onClick={() => setShowPunchForm(false)}>ยกเลิก</button>

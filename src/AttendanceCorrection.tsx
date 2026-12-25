@@ -37,7 +37,7 @@ export default function AttendanceCorrection({uid,date,record,allowed,preview,bu
         await saveAttendanceCorrection(uid,date,base,inClock,outDate,outClock,reason,editing,removeFields);
         onSaved(updated);
       }
-      setEditing(null);setNotice(preview?'บันทึกตัวอย่างแล้ว · ไม่ได้เขียนข้อมูลจริง':editing==='remove'?'ลบเวลาที่เลือกแล้ว · เก็บประวัติไว้':c.checkIn&&c.checkOut?'บันทึกและยืนยันเวลาแล้ว':'เพิ่มเวลาแล้ว · ยังมีช่องเวลาที่ว่าง');
+      setEditing(null);setNotice(preview?'บันทึกตัวอย่างแล้ว · ไม่ได้เขียนข้อมูลจริง':editing==='remove'?'ลบเวลาที่เลือกแล้ว · เก็บประวัติไว้':c.checkIn&&c.checkOut?'บันทึกเวลาแล้ว':'เพิ่มเวลาแล้ว · ยังมีช่องเวลาที่ว่าง');
     }catch(e){
       const error=e as {code?:string;message?:string};
       setNotice(error.code==='permission-denied'?'ยังไม่มีสิทธิ์แก้ไขเวลา กรุณาตรวจสอบ Firestore Rules':error.message||'บันทึกไม่สำเร็จ');
@@ -72,8 +72,8 @@ export default function AttendanceCorrection({uid,date,record,allowed,preview,bu
         <label>เวลาออก<AttendanceTime aria-label="เวลาออกใหม่" required={editing==='edit'} value={outClock} disabled={saving||editing==='add'&&!!base?.checkOut} onChange={e=>{setOutClock(e.target.value);if(!outDateChosen)setOutDate(suggestCheckoutDate(date,inClock,e.target.value));}}/></label>
       </div>
       <label>เหตุผลการแก้ไข<textarea required maxLength={500} rows={2} value={reason} disabled={saving} onChange={e=>setReason(e.target.value)} placeholder={editing==='add'?'เช่น พนักงานลืมตอกบัตร':'เช่น พนักงานกรอกเวลาผิด'}/></label>
-      <p>{editing==='add'?'เมื่อเวลาเข้า–ออกครบจะถือว่ายืนยันแล้ว · หากเพิ่มเฉพาะเวลาเข้าของวันนี้ พนักงานตอกออกเองได้':'บันทึกแล้วถือว่ายืนยันเวลานี้ · หากเป็นกะที่เปิดอยู่ ระบบจะปิดกะด้วย'} · พิกัดเดิมจะไม่ถูกแก้ไข</p>
-      <div className="hr-inline-actions"><button type="button" className="hr-secondary" disabled={saving} onClick={()=>{setEditing(null);setNotice('');}}>ยกเลิก</button><button type="submit" className="hr-primary" disabled={saving||!allowed||!reason.trim()||editing==='add'&&(!inClock||!!base?.checkIn)&&(!outClock||!!base?.checkOut)}>{saving?'กำลังบันทึก…':editing==='add'?'บันทึกเวลา':'บันทึกและยืนยันเวลา'}</button></div>
+      <p>{editing==='add'?'หากเพิ่มเฉพาะเวลาเข้าของวันนี้ พนักงานตอกออกเองได้':'หากเป็นกะที่เปิดอยู่ ระบบจะปิดกะด้วย'} · พิกัดเดิมจะไม่ถูกแก้ไข</p>
+      <div className="hr-inline-actions"><button type="button" className="hr-secondary" disabled={saving} onClick={()=>{setEditing(null);setNotice('');}}>ยกเลิก</button><button type="submit" className="hr-primary" disabled={saving||!allowed||!reason.trim()||editing==='add'&&(!inClock||!!base?.checkIn)&&(!outClock||!!base?.checkOut)}>{saving?'กำลังบันทึก…':editing==='add'?'บันทึกเวลา':'บันทึกเวลา'}</button></div>
     </form>}
     {notice&&<p role="status">{notice}</p>}
     {(record?.hrCorrectedIn||record?.hrCorrectedOut||rows.length>0)&&<details className="hr-correction-history"><summary>ประวัติการแก้ไขเวลา {rows.length?('('+rows.length+')'):''}</summary>

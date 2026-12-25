@@ -178,8 +178,8 @@ service cloud.firestore {
       let row = getAfter(/databases/$(database)/documents/attendance/$(uid)/days/$(s.date)).data;
       return s.keys().hasOnly(['date','open']) && s.date is string
         && ((s.open == true && s.date == bangkokDate() && row.checkOut == null
-            && (row.checkIn == request.time || row.get('manualInAt', null) == request.time))
-          || (s.open == false && (row.checkOut == request.time || row.get('manualOutAt', null) == request.time)));
+            && (row.checkIn == request.time ))
+          || (s.open == false && (row.checkOut == request.time )));
     }
     match /workSites/{siteId} {
       allow read: if activeUser();
@@ -216,43 +216,6 @@ service cloud.firestore {
         && (bangkokDateOf(value) == date
           || (out && bangkokDateOf(value - duration.value(24,'h')) == date));
     }
-    function validManualPair(row) {
-      return row.checkIn == null || row.checkOut == null || row.checkIn <= row.checkOut;
-    }
-    function manualInState(uid,date,row) {
-      return date != bangkokDate() || row.checkOut != null
-        || (stateBeforeAllowsIn(uid) && stateAfter(uid,date,true));
-    }
-    function manualOutState(uid,date) {
-      return !exists(/databases/$(database)/documents/attendanceState/$(uid))
-        || get(/databases/$(database)/documents/attendanceState/$(uid)).data.open == false
-        || get(/databases/$(database)/documents/attendanceState/$(uid)).data.date != date
-        || stateAfter(uid,date,false);
-    }
-    function manualCreate(uid,date) {
-      let row = request.resource.data;
-      return validManualPair(row) && (
-        (row.keys().hasOnly(['checkIn','checkOut','manualIn','manualInAt'])
-          && row.checkOut == null && row.manualIn == true && row.manualInAt == request.time
-          && manualTimeValid(date,row.checkIn,false) && manualInState(uid,date,row))
-        || (row.keys().hasOnly(['checkIn','checkOut','manualOut','manualOutAt'])
-          && row.checkIn == null && row.manualOut == true && row.manualOutAt == request.time
-          && manualTimeValid(date,row.checkOut,true) && manualOutState(uid,date))
-      );
-    }
-    function manualUpdate(uid,date) {
-      let row = request.resource.data;
-      let diff = row.diff(resource.data).affectedKeys();
-      return validManualPair(row) && (
-        (resource.data.checkIn == null && diff.hasOnly(['checkIn','manualIn','manualInAt'])
-          && row.manualIn == true && row.manualInAt == request.time
-          && manualTimeValid(date,row.checkIn,false) && manualInState(uid,date,row))
-        || (resource.data.checkOut == null && diff.hasOnly(['checkOut','manualOut','manualOutAt'])
-          && row.manualOut == true && row.manualOutAt == request.time
-          && manualTimeValid(date,row.checkOut,true) && manualOutState(uid,date))
-      );
-    }
-
     // Admin additions and corrections have an immutable, atomically linked audit record.
     // Add/edit cannot erase a timestamp. A separate removal transition permits
     // only existing selected timestamps to become null (no simultaneous replacements).
@@ -363,7 +326,6 @@ service cloud.firestore {
         && request.resource.data.checkIn == request.time && request.resource.data.checkOut == null
         && siteValid(request.resource.data.inSiteId,request.resource.data.inPoint,request.resource.data.inAccuracy,false)
         && stateBeforeAllowsIn(uid) && stateAfter(uid,date,true);
-      allow create: if employeeOwner(uid) && manualCreate(uid,date);
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(['checkIn','checkOut','hrCorrectedIn','hrCorrectedOut','hrReviewed','hrReviewedAt','hrReviewedBy','correctionId'])
         && correctionValid(uid,date,request.resource.data,{});
@@ -385,13 +347,6 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/attendanceState/$(uid)).data.open == true
         && get(/databases/$(database)/documents/attendanceState/$(uid)).data.date == date
         && stateAfter(uid,date,false);
-      allow update: if employeeOwner(uid) && manualUpdate(uid,date);
-      allow update: if isAdmin() && resource.data.checkIn is timestamp && resource.data.checkOut is timestamp
-        && (resource.data.get('manualIn',false) || resource.data.get('manualOut',false))
-        && resource.data.get('hrReviewed',false) == false
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hrReviewed','hrReviewedAt','hrReviewedBy'])
-        && request.resource.data.hrReviewed == true && request.resource.data.hrReviewedAt == request.time
-        && request.resource.data.hrReviewedBy == request.auth.uid;
       allow update: if isAdmin() && resource.data.checkIn is timestamp
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lateExemptionReason','lateExemptedAt','lateExemptedBy'])
         && textField(request.resource.data.lateExemptionReason,1,500)

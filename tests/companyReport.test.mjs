@@ -2,9 +2,9 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {summarizeAttendanceCycle,bangkokInstant} from '../src/domain/attendanceRules.ts';
 const e={id:'e',code:'01',firstName:'A',lastName:'B',department:'',position:'',startDate:'2026-11-25',workPattern:'office',active:true};
 const row=(date,checkIn,checkOut,extra={})=>({id:date,employeeId:'e',date,checkIn:new Date(bangkokInstant(date,checkIn)).toISOString(),checkOut:checkOut?new Date(bangkokInstant(date,checkOut)).toISOString():null,...extra});
-test('company summary splits workday and holiday OT and excludes unreviewed manual time',()=>{
+test('company summary splits workday and holiday OT and counts complete historical backfills without approval',()=>{
  const s=summarizeAttendanceCycle(e,2026,12,[row('2026-11-25','08:00','21:00'),row('2026-11-29','08:00','10:00'),row('2026-11-30','08:00','22:00',{manualIn:true}),row('2026-12-01','08:00',null,{manualIn:true})],[],new Set(),new Set([2026]),'2026-12-02');
- assert.equal(s.otWork,120);assert.equal(s.otHoliday,120);assert.equal(s.ot,240);assert.equal(s.pending,2);assert.equal(s.incomplete,1);assert.equal(s.review,2);assert.equal(s.worked,4);
+ assert.equal(s.otWork,300);assert.equal(s.otHoliday,120);assert.equal(s.ot,420);assert.equal(s.incomplete,1);assert(!("pending" in s));assert(!("review" in s));assert.equal(s.worked,4);
 });
 test('company and individual rows use identical holiday OT windows and exclude early time',()=>{
  const s=summarizeAttendanceCycle(e,2026,12,[row('2026-12-05','07:50','18:33'),row('2026-12-06','07:00','22:00'),row('2026-12-07','06:00','20:00')],[],new Set(['2026-12-05']),new Set([2026]),'2026-12-10');

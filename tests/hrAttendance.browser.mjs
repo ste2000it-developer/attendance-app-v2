@@ -9,12 +9,10 @@ try{
   const page=await context.newPage();page.setDefaultTimeout(15000);
   await page.clock.setFixedTime(new Date('2026-12-22T03:00:00Z'));
   await page.goto(base+'?hr-preview=1&hr-sample=1');
-  await page.locator('.daily-summary button[data-kind=manual]').click();
-  await page.locator('.daily-row').first().click();
-  await page.locator('.daily-manual button').first().click();
+  assert.equal(await page.locator('.daily-summary button[data-kind=manual]').count(),0);
+  await page.locator('.hr-mobile-tabs:visible,.hr-sidebar:visible').getByRole('button',{name:'รายงาน',exact:true}).click();
+  await page.locator('.company-open').first().click();
   const detail=page.locator('.hr-day-details');
-  await detail.waitFor();
-  await detail.getByRole('button',{name:'กลับรายเดือน'}).click();
   const today=page.locator('.hr-report-timecard--live tbody tr').filter({hasText:'22/12/2026'});
   await today.getByRole('button',{name:'เพิ่มเวลา',exact:true}).click();
   await detail.getByRole('button',{name:'เพิ่มเวลาทำงาน'}).click();

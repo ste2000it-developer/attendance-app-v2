@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   isScheduledWorkday, effectiveShift, shiftInstants, validateCheckIn, validateCheckOut,
   latenessMinutes, overtimeMinutes, overtimeCycleBounds, sumOvertimeCycle, attendanceElapsedMinutes, bangkokInstant,
-  fillEmptyPunch, monthlyTimecard, leaveDays, scheduledReminders, toThaiDate,
+  monthlyTimecard, leaveDays, scheduledReminders, toThaiDate,
 } from '../src/domain/attendanceRules.ts';
 
 const holidays = new Set(['2026-11-25']);
@@ -67,7 +67,8 @@ test('OT starts at 19:00 and continues after midnight past 06:00', () => {
   assert.equal(overtimeMinutes({...rec, checkIn:'2026-11-23T01:00:00Z',checkOut:'2026-11-23T12:00:00Z'},false),0); // 19:00 BKK
   assert.equal(overtimeMinutes({...rec, checkIn:'2026-11-23T01:00:00Z',checkOut:'2026-11-23T13:00:00Z'},false),60); // 20:00 BKK
   assert.equal(overtimeMinutes({ ...rec, checkOut: null }, false), null);
-  assert.equal(overtimeMinutes({ ...rec, manualOut: true }, false), null);
+  assert.equal(overtimeMinutes({ ...rec, manualOut: true }, false), 735);
+  assert.equal(overtimeMinutes({ ...rec, manualIn: true, hrReviewed:false }, false),735);
   assert.equal(overtimeMinutes({ ...rec, manualOut: true, hrReviewed: true }, false), 735);
   const holidayRec = { ...rec, checkIn: '2026-11-23T01:00:00Z', checkOut: '2026-11-23T05:00:00Z' };
   assert.equal(overtimeMinutes(holidayRec, true), 240);
@@ -88,7 +89,8 @@ test('holiday OT intersects actual attendance, excluding lunch and evening break
     ['07:00','02:00',true,900],['08:00','08:00',false,0],
   ])assert.equal(overtimeMinutes(row(start,end,next),true),minutes,start+'–'+end);
   assert.equal(overtimeMinutes(row('07:00','22:00'),false),180);
-  assert.equal(overtimeMinutes({...row('07:00','22:00'),manualIn:true},true),null);
+  assert.equal(overtimeMinutes({...row('07:00','22:00'),manualIn:true},true),660);
+  assert.equal(overtimeMinutes({...row('07:00','22:00'),manualOut:true,hrReviewed:false},true),660);
   assert.equal(overtimeMinutes({...row('07:00','22:00'),checkOut:null},true),null);
 });
 
@@ -117,16 +119,10 @@ test('OT summaries cycle 25th to 24th, and do not invent missing exit', () => {
   assert.equal(result.missingCheckoutCount, 1);
 });
 
-test('employees may fill only empty fields with recorded HR audit', () => {
-  const row = { ...rec, checkOut: null };
-  const { record, audit } = fillEmptyPunch(row, 'checkOut', '2026-11-24T00:15:00Z', '2026-11-24T01:00:00Z');
-  assert.equal(record.checkOut, '2026-11-24T00:15:00Z');
-  assert.equal(record.manualOut, true);
-  assert.equal(record.hrReviewed, false);
-  assert.equal(audit.requiresHrReview, true);
-  assert.throws(() => fillEmptyPunch(record, 'checkOut', '2026-11-24T01:00:00Z', '2026-11-24T01:00:00Z'));
-  assert.equal(monthlyTimecard(2026, 11, [row]).length, 30);
-  assert.equal(monthlyTimecard(2026, 11, [row])[22].editOut, true);
+test('monthly timecard keeps missing times blank with no employee edit flags',()=>{
+ const rows=monthlyTimecard(2026,11,[{...rec,checkOut:null}]);
+ assert.equal(rows.length,30);assert.equal(rows[22].checkOut,null);
+ assert(!('editOut' in rows[22]));assert(!('editIn' in rows[22]));
 });
 
 test('leave full day or half day counts workdays but not scheduled days off', () => {
