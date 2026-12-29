@@ -22,6 +22,7 @@ import LiveReportPanel from './LiveReportPanel';
 import CompanyReportPanel from './CompanyReportPanel';
 import DailyAttendanceDashboard from './DailyAttendanceDashboard';
 import LiveHolidayPanel from './LiveHolidayPanel';
+import {holidayDateRange} from './domain/holidayRange';
 import './hr-touch-app.css';
 import './hr-leave-native.css';
 import './hr-desktop-blue.css';
@@ -97,7 +98,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   const previewParams = !live ? new URLSearchParams(window.location.search) : null;
   const samplePreview = previewParams?.get('hr-sample') === '1';
   const touchLayout = useAdminTouchLayout();
-  const [tab, setTab] = useState<Tab>(() => previewParams?.get('hr-page') === 'leave' ? 'leave' : previewParams?.get('hr-page') === 'sites' ? 'sites' : previewParams?.get('hr-page') === 'employees' ? 'employees' : 'overview');
+  const [tab, setTab] = useState<Tab>(() => previewParams?.get('hr-page') === 'holidays' ? 'holidays' : previewParams?.get('hr-page') === 'leave' ? 'leave' : previewParams?.get('hr-page') === 'sites' ? 'sites' : previewParams?.get('hr-page') === 'employees' ? 'employees' : 'overview');
   const [dailyReportTarget,setDailyReportTarget]=useState<{id:string;date:string;record?:AttendanceRecord|null;openDay?:boolean}|null>(null);
   const [reportScope,setReportScope]=useState<'company'|'individual'>('company');
   const [summaryPeriod,setSummaryPeriod]=useState(()=>attendanceCycleMonth(toThaiDate(new Date())));
@@ -120,6 +121,9 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   const [employeeQuery, setEmployeeQuery] = useState('');
   const [openEmployeeId, setOpenEmployeeId] = useState<string | null>(null);
   const [showHolidayForm, setShowHolidayForm] = useState(false);
+  const [holidayStart,setHolidayStart]=useState(today),[holidayEnd,setHolidayEnd]=useState(today);
+  const [holidayName,setHolidayName]=useState('');
+  const [holidayNames,setHolidayNames]=useState<Record<string,string>>({});
   const [showLeaveForm, setShowLeaveForm] = useState(false);
   const [showPunchForm, setShowPunchForm] = useState(false);
   const [leaveFilter, setLeaveFilter] = useState<LeaveFilter>('pending');
@@ -220,12 +224,14 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   };
   const addHoliday = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const date = formString(new FormData(event.currentTarget), 'holiday');
-    if (date) {
-      setHolidays(prev => [...new Set([...prev, date])].sort());
+    try{
+      const days=holidayDateRange(holidayStart,holidayEnd);
+      if(!holidayName.trim())throw new Error('กรุณาระบุชื่อวันหยุด');
+      setHolidays(prev=>[...new Set([...prev,...days])].sort());
+      setHolidayNames(prev=>({...prev,...Object.fromEntries(days.map(day=>[day,holidayName.trim()]))}));
       setShowHolidayForm(false);
-      setNotice('เพิ่มวันหยุดในตัวอย่างแล้ว');
-    }
+      setNotice('เพิ่มวันหยุด '+days.length+' วันในตัวอย่างแล้ว');
+    }catch(e){setNotice(e instanceof Error?e.message:'วันที่ไม่ถูกต้อง');}
   };
   const createLeave = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -515,7 +521,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
           {!showHolidayForm && <section className="hr-card hr-list-card">
             <div className="hr-card-heading hr-card-heading--actions">
               <div><h3>วันหยุดบริษัท</h3><p>ตรวจสอบวันหยุดที่ใช้กับตารางงานและการลา</p></div>
-              <button type="button" className="hr-primary" onClick={() => setShowHolidayForm(true)}>
+              <button type="button" className="hr-primary" onClick={() => {setHolidayStart(today);setHolidayEnd(today);setHolidayName('');setShowHolidayForm(true);}}>
                 <Plus size={18} /> เพิ่มวันหยุด
               </button>
             </div>
@@ -524,7 +530,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               <p>เพิ่มวันที่ต้องการเพื่อใช้คำนวณตารางงานทดลอง</p>
             </div> : <div className="hr-holiday-list">
               {holidays.map(date => <div key={date}>
-                <span><CalendarDays size={18} /> {prettyDate(date)}</span>
+                <span><CalendarDays size={18} /> {prettyDate(date)}</span><strong>{holidayNames[date]||'วันหยุดบริษัท'}</strong>
                 <button type="button" className="hr-text-button" onClick={() =>
                   setHolidays(current => current.filter(item => item !== date))}>ลบวันหยุด</button>
               </div>)}
@@ -538,7 +544,9 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
             </div>
             <form className="hr-form" onSubmit={addHoliday}>
               <div className="hr-form-grid hr-form-grid--two">
-                <label>วันที่<AttendanceDate  name="holiday" defaultValue={today} required /></label>
+                <label>วันที่เริ่มต้น<AttendanceDate aria-label="วันที่เริ่มต้น" value={holidayStart} onChange={e=>{setHolidayStart(e.target.value);if(holidayEnd<e.target.value)setHolidayEnd(e.target.value);}} required /></label>
+                <label>วันที่สิ้นสุด<AttendanceDate aria-label="วันที่สิ้นสุด" value={holidayEnd} onChange={e=>setHolidayEnd(e.target.value)} required /></label>
+                <label>ชื่อวันหยุด<input aria-label="ชื่อวันหยุด" value={holidayName} onChange={e=>setHolidayName(e.target.value)} maxLength={150} required /></label>
               </div>
               <div className="hr-inline-actions">
                 <button type="button" className="hr-secondary" onClick={() => setShowHolidayForm(false)}>ยกเลิก</button>
@@ -546,7 +554,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               </div>
             </form>
           </section>}
-          <p className="hr-helper-note">ปฏิทินบริษัทจาก Google Calendar ยังไม่ได้เชื่อมต่อ — รายการนี้เป็นข้อมูลทดลองเท่านั้น</p>
+          <p className="hr-helper-note">รายการนี้เป็นข้อมูลทดลองเท่านั้น ไม่บันทึกข้อมูลจริง</p>
         </>}
         {tab === 'leave' && <>
           {!showLeaveForm && <AdminLeavePanel
