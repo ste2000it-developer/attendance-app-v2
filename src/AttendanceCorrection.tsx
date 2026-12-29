@@ -68,7 +68,7 @@ export default function AttendanceCorrection({uid,date,record,allowed,preview,bu
       <p>เวลาเดิม: {stamp(base?.checkIn??null)} → {stamp(base?.checkOut??null)}</p>
       <div className="hr-correction-fields">
         <label>เวลาเข้า ({reportDate(date)})<AttendanceTime aria-label="เวลาเข้าใหม่" required={editing==='edit'} value={inClock} disabled={saving||editing==='add'&&!!base?.checkIn} onChange={e=>{setInClock(e.target.value);if(!outDateChosen&&outClock&&!(editing==='add'&&base?.checkOut))setOutDate(suggestCheckoutDate(date,e.target.value,outClock));}}/></label>
-        <label>วันที่ออก<AttendanceDate aria-label="วันที่ออกใหม่" value={outDate} disabled={saving||editing==='add'&&(!!base?.checkOut||!outClock)} onChange={e=>{setOutDateChosen(true);setOutDate(e.target.value);}}/></label>
+        <label>วันที่ออก<AttendanceDate calendar aria-label="วันที่ออกใหม่" value={outDate} disabled={saving||editing==='add'&&(!!base?.checkOut||!outClock)} onChange={e=>{setOutDateChosen(true);setOutDate(e.target.value);}}/></label>
         <label>เวลาออก<AttendanceTime aria-label="เวลาออกใหม่" required={editing==='edit'} value={outClock} disabled={saving||editing==='add'&&!!base?.checkOut} onChange={e=>{setOutClock(e.target.value);if(!outDateChosen)setOutDate(suggestCheckoutDate(date,inClock,e.target.value));}}/></label>
       </div>
       <label>เหตุผลการแก้ไข<textarea required maxLength={500} rows={2} value={reason} disabled={saving} onChange={e=>setReason(e.target.value)} placeholder={editing==='add'?'เช่น พนักงานลืมตอกบัตร':'เช่น พนักงานกรอกเวลาผิด'}/></label>

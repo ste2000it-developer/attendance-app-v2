@@ -149,6 +149,34 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   await page.getByRole('heading',{name:'ปฏิทินกำหนดการงาน'}).waitFor();
   assert.equal(await page.locator('.engineer-workspace').count(),0);
   console.log('PASS single calendar edit/team/cancel '+engine+' '+viewport.width+'x'+viewport.height);
+  // Admin dates use the employee calendar visual language with quick month/year navigation.
+  await page.goto(base+'?hr-preview=1&hr-sample=1&hr-page=employees');
+  await page.getByRole('button',{name:'เพิ่มพนักงาน',exact:true}).click();
+  const adminDateField=page.locator('.hr-edit-panel input[name=startDate]');
+  const initialAdminDate=await adminDateField.inputValue();
+  const adminDateTrigger=page.getByRole('button',{name:'วันที่เริ่มงาน',exact:true});
+  await adminDateTrigger.click();
+  const adminDatePicker=page.getByRole('dialog',{name:'เลือกวันที่',exact:true});
+  await check(page,'.attendance-picker-sheet');
+  assert(await adminDatePicker.locator('.attendance-holiday-day').count()>=28);
+  assert.equal(await adminDatePicker.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
+  assert((await adminDatePicker.evaluate(e=>getComputedStyle(e).fontFamily)).includes('Kanit'));
+  await adminDatePicker.getByRole('button',{name:'เลือกเดือนและปี',exact:true}).click();
+  await adminDatePicker.getByRole('button',{name:'เลือกปี',exact:true}).click();
+  await adminDatePicker.getByRole('button',{name:'2024',exact:true}).click();
+  await adminDatePicker.locator('.attendance-calendar-month-grid button').nth(1).click();
+  await adminDatePicker.getByRole('button',{name:'29/02/2024',exact:true}).click();
+  assert.equal(await adminDatePicker.getByRole('button',{name:'29/02/2024',exact:true}).getAttribute('aria-pressed'),'true');
+  await adminDatePicker.getByRole('button',{name:'ยืนยัน',exact:true}).click();
+  await adminDatePicker.waitFor({state:'hidden'});
+  assert.equal(await adminDateField.inputValue(),'2024-02-29');
+  await adminDateTrigger.click();
+  await adminDatePicker.getByRole('button',{name:'01/02/2024',exact:true}).click();
+  await adminDatePicker.getByRole('button',{name:'ยกเลิก',exact:true}).click();
+  await adminDatePicker.waitFor({state:'hidden'});
+  assert.equal(await adminDateField.inputValue(),'2024-02-29');
+  assert.notEqual(initialAdminDate,'');
+  console.log('PASS admin calendar date navigation '+engine+' '+viewport.width);
   // Multi-role list layout and protected accounts, without Firebase.
   await page.goto(base+'?hr-preview=1&hr-sample=1&hr-role-sample=1&hr-page=employees');
   const rolePanel=page.getByRole('region',{name:'จัดการสิทธิ์'});
@@ -434,6 +462,30 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
     assert(Math.abs(periodControls[i].top-periodControls[0].top)<=1,'Month controls align vertically');
     assert(Math.abs(periodControls[i].bottom-periodControls[0].bottom)<=1,'Month controls have equal heights');
   }
+
+  // Monthly report selector is a calendar month grid, preserving the selected period on cancel.
+  const reportCalendarTrigger=page.getByRole('button',{name:'เลือกรอบเดือน',exact:true});
+  const initialReportMonth=await reportCalendarTrigger.innerText();
+  const selectedMonth=Number(initialReportMonth.slice(0,2))-1;
+  await reportCalendarTrigger.click();
+  const reportCalendar=page.getByRole('dialog',{name:'เลือกเดือน',exact:true});
+  await check(page,'.attendance-picker-sheet');
+  assert.equal(await reportCalendar.locator('.attendance-calendar-month-grid button').count(),12);
+  const alternateMonth=(selectedMonth+1)%12;
+  await reportCalendar.locator('.attendance-calendar-month-grid button').nth(alternateMonth).click();
+  await reportCalendar.getByRole('button',{name:'ยกเลิก',exact:true}).click();
+  await reportCalendar.waitFor({state:'hidden'});
+  assert.equal(await reportCalendarTrigger.innerText(),initialReportMonth);
+  await reportCalendarTrigger.click();
+  await reportCalendar.locator('.attendance-calendar-month-grid button').nth(alternateMonth).click();
+  await reportCalendar.getByRole('button',{name:'ยืนยัน',exact:true}).click();
+  await reportCalendar.waitFor({state:'hidden'});
+  assert.equal((await reportCalendarTrigger.innerText()).slice(0,2),String(alternateMonth+1).padStart(2,'0'));
+  await reportCalendarTrigger.click();
+  await reportCalendar.locator('.attendance-calendar-month-grid button').nth(selectedMonth).click();
+  await reportCalendar.getByRole('button',{name:'ยืนยัน',exact:true}).click();
+  await reportCalendar.waitFor({state:'hidden'});
+  assert.equal(await reportCalendarTrigger.innerText(),initialReportMonth);
 
   const exportButton=page.getByRole('button',{name:'Export Excel',exact:true});
   assert(await exportButton.isVisible());

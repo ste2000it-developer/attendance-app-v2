@@ -142,12 +142,13 @@ function dateParts(iso: string): NumericDate {
   if (!Number.isInteger(year)||year<1900||year>2100||!Number.isInteger(month)||month<1||month>12) return dateParts(nowDate());
   return {year,month,day:Math.max(1,Math.min(Number.isInteger(day)?day:1,daysInMonth(year,month)))};
 }
-export function AttendanceDate({name,value,defaultValue,onChange,required,disabled,mode='date','aria-label':ariaLabel,'aria-invalid':invalid,'aria-describedby':describedBy}:FieldProps&{mode?:'date'|'month'}) {
+export function AttendanceDate({name,value,defaultValue,onChange,required,disabled,mode='date',calendar=false,'aria-label':ariaLabel,'aria-invalid':invalid,'aria-describedby':describedBy}:FieldProps&{mode?:'date'|'month';calendar?:boolean}) {
   const [local,setLocal]=useState(defaultValue??'');
   const current=value??local;
   const [open,setOpen]=useState(false);
   const [draft,setDraft]=useState<NumericDate>(()=>dateParts(nowDate()));
   const [part,setPart]=useState<DatePart|null>(null);
+  const [calendarMonth,setCalendarMonth]=useState(nowDate().slice(0,7));
   const listRef=useRef<HTMLDivElement>(null);
   const listId=useId();
   const parts:DatePart[]=mode==='month'?['month','year']:['day','month','year'];
@@ -174,9 +175,11 @@ export function AttendanceDate({name,value,defaultValue,onChange,required,disabl
   const display=current?(mode==='month'?current.slice(5,7)+'/'+current.slice(0,4):current.split('-').reverse().join('/')):(mode==='month'?'ดด/ปปปป':'วว/ดด/ปปปป');
   return <div className="attendance-picker">
     {name&&<input type="hidden" name={name} value={current} disabled={disabled}/>}
-    <button type="button" className="attendance-picker-trigger" disabled={disabled} aria-label={ariaLabel??(mode==='month'?'เลือกเดือน':'เลือกวันที่')} aria-haspopup="dialog" aria-expanded={open} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} onClick={()=>{setDraft(dateParts(current||nowDate()));setPart(null);setOpen(true);}}><span>{display}</span><CalendarDays size={18} aria-hidden="true"/></button>
+    <button type="button" className="attendance-picker-trigger" disabled={disabled} aria-label={ariaLabel??(mode==='month'?'เลือกเดือน':'เลือกวันที่')} aria-haspopup="dialog" aria-expanded={open} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} onClick={()=>{setDraft(dateParts(current||nowDate()));setCalendarMonth((current||nowDate()).slice(0,7));setPart(null);setOpen(true);}}><span>{display}</span><CalendarDays size={18} aria-hidden="true"/></button>
     {open&&<Sheet title={mode==='month'?'เลือกเดือน':'เลือกวันที่'} onDismiss={()=>{setOpen(false);setPart(null);}} onConfirm={confirm}>
-      {()=><><div className={'attendance-date-parts'+(mode==='month'?' is-month':'')}>
+      {()=>calendar?<CalendarChooser month={calendarMonth} onMonth={next=>{setCalendarMonth(next);if(mode==='month')setDraft(dateParts(next));}} mode={mode}
+        first={String(draft.year)+'-'+pad(draft.month)+'-'+pad(draft.day)} onDay={next=>setDraft(dateParts(next))}
+        minDate="1900-01-01" maxDate="2100-12-31"/>:<><div className={'attendance-date-parts'+(mode==='month'?' is-month':'')}>
         {parts.map(key=><div className="attendance-date-part" key={key}><span>{partLabels[key]}</span><button type="button" className="attendance-date-dropdown" aria-label={partLabels[key]+' '+(key==='year'?draft[key]:pad(draft[key]))} aria-expanded={part===key} aria-controls={part===key?listId:undefined} onClick={()=>setPart(old=>old===key?null:key)}><strong>{key==='year'?draft[key]:pad(draft[key])}</strong><ChevronDown size={16} aria-hidden="true"/></button></div>)}
       </div>
       {part&&<div id={listId} ref={listRef} className="attendance-date-options" role="group" aria-label={'เลือก'+partLabels[part]}>
@@ -188,18 +191,61 @@ export function AttendanceDate({name,value,defaultValue,onChange,required,disabl
 }
 
 const holidayMonthLabel=new Intl.DateTimeFormat('th-TH-u-ca-gregory',{month:'long',year:'numeric',timeZone:'UTC'});
+const monthName=new Intl.DateTimeFormat('th-TH-u-ca-gregory',{month:'short',timeZone:'UTC'});
 const shortWeekdays=['อา','จ','อ','พ','พฤ','ศ','ส'];
 const rangeLabel=(start:string,end:string)=>start===end?start.split('-').reverse().join('/'):start.split('-').reverse().join('/')+' – '+end.split('-').reverse().join('/');
-/** Calendar selection for holiday ranges only. Other attendance date inputs are unchanged. */
+/** Shared admin date/month/range calendar, styled like the employee leave calendar.
+ * The numeric registration and employee date pickers retain their existing behaviour. */
+function CalendarChooser({month,onMonth,first,last='',onDay,mode='date',minDate,maxDate}:{month:string;onMonth:(month:string)=>void;first:string;last?:string;onDay:(date:string)=>void;mode?:'date'|'month'|'range';minDate:string;maxDate:string}){
+  const [level,setLevel]=useState<'days'|'months'|'years'>(mode==='month'?'months':'days');
+  const [y,m]=month.split('-').map(Number);
+  const minYear=Number(minDate.slice(0,4)),maxYear=Number(maxDate.slice(0,4));
+  const minMonth=minDate.slice(0,7),maxMonth=maxDate.slice(0,7);
+  const yearList=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(level==='years'){
+      const list=yearList.current,selected=list?.querySelector('button[aria-pressed="true"]');
+      if(list&&selected instanceof HTMLElement)list.scrollTop=Math.max(0,selected.offsetTop-(list.clientHeight-selected.offsetHeight)/2);
+    }
+  },[level]);
+  const bounded=(next:string)=>next<minMonth?minMonth:next>maxMonth?maxMonth:next;
+  const move=(n:number)=>onMonth(bounded(new Date(Date.UTC(y,m-1+n*(level==='months'?12:1),1)).toISOString().slice(0,7)));
+  const chooseMonth=(n:number)=>{onMonth(bounded(String(y)+'-'+pad(n)));if(mode!=='month')setLevel('days');};
+  const chooseYear=(n:number)=>{onMonth(bounded(String(n)+'-'+pad(m)));setLevel('months');};
+  const offset=new Date(Date.UTC(y,m-1,1)).getUTCDay();
+  const count=daysInMonth(y,m);
+  const length=first?Math.round((Date.parse((last||first)+'T00:00:00Z')-Date.parse(first+'T00:00:00Z'))/86400000)+1:0;
+  return <div className="attendance-holiday-calendar">
+    {level!=='years'?<div className="attendance-holiday-month">
+      <button type="button" aria-label={level==='days'?'เดือนก่อนหน้า':'ปีก่อนหน้า'} disabled={level==='days'?month<=minMonth:y<=minYear} onClick={()=>move(-1)}><ChevronLeft size={21}/></button>
+      <button type="button" className="attendance-calendar-jump" aria-label={level==='days'?'เลือกเดือนและปี':'เลือกปี'} onClick={()=>setLevel(level==='days'?'months':'years')}><strong>{level==='days'?holidayMonthLabel.format(new Date(Date.UTC(y,m-1,1))):y}</strong><ChevronDown size={16}/></button>
+      <button type="button" aria-label={level==='days'?'เดือนถัดไป':'ปีถัดไป'} disabled={level==='days'?month>=maxMonth:y>=maxYear} onClick={()=>move(1)}><ChevronRight size={21}/></button>
+    </div>:<div className="attendance-calendar-year-heading"><strong>เลือกปี (ค.ศ.)</strong><button type="button" onClick={()=>setLevel('months')}>กลับ</button></div>}
+    {level==='days'&&<>
+      <div className="attendance-holiday-grid attendance-calendar-weekdays" aria-hidden="true">{shortWeekdays.map(day=><span key={day} className="attendance-holiday-weekday">{day}</span>)}</div>
+      <div className="attendance-holiday-grid" role="group" aria-label={mode==='range'?'เลือกวันเริ่มต้นและวันสิ้นสุด':'เลือกวันในปฏิทิน'}>
+        {Array.from({length:offset},(_,i)=><span key={'empty-'+i}/>)}
+        {Array.from({length:count},(_,i)=>{
+          const date=month+'-'+pad(i+1);
+          const boundary=date===first||date===last;
+          const inRange=!!first&&!!last&&date>first&&date<last;
+          return <button key={date} type="button" aria-label={date.split('-').reverse().join('/')} aria-pressed={boundary||inRange} aria-current={date===nowDate()?'date':undefined} disabled={date<minDate||date>maxDate} className={'attendance-holiday-day'+(boundary?' is-boundary':inRange?' is-range':'')} onClick={()=>onDay(date)}>{i+1}</button>;
+        })}
+      </div>
+    </>}
+    {level==='months'&&<div className="attendance-calendar-month-grid" role="group" aria-label="เลือกเดือนในปฏิทิน">{Array.from({length:12},(_,i)=>{
+      const iso=String(y)+'-'+pad(i+1);
+      return <button type="button" key={iso} disabled={iso<minMonth||iso>maxMonth} aria-pressed={m===i+1} onClick={()=>chooseMonth(i+1)}>{monthName.format(new Date(Date.UTC(y,i,1)))}</button>;
+    })}</div>}
+    {level==='years'&&<div ref={yearList} className="attendance-calendar-year-grid" role="group" aria-label="เลือกปีในปฏิทิน">{Array.from({length:maxYear-minYear+1},(_,i)=>maxYear-i).map(year=><button type="button" key={year} aria-pressed={year===y} onClick={()=>chooseYear(year)}>{year}</button>)}</div>}
+    <div className="attendance-holiday-selection" role="status"><CalendarDays size={22} aria-hidden="true"/><span><strong>{mode==='month'?holidayMonthLabel.format(new Date(Date.UTC(y,m-1,1))):first?rangeLabel(first,last||first)+(mode==='range'?' · '+length+' วัน':''):'เลือกวันเริ่มต้น'}</strong><small>{mode==='range'?(first&&!last?'เลือกวันสิ้นสุด หรือกดยืนยันหากหยุดวันเดียว':first?'แตะอีกครั้งเพื่อเลือกช่วงใหม่':'แตะวันที่เริ่มต้นและวันที่สิ้นสุด'):mode==='month'?'เดือนที่เลือก':'วันที่เลือก'}</small></span></div>
+  </div>;
+}
 export function AttendanceHolidayRange({start,end,onChange,disabled,minDate,maxDate}:{start:string;end:string;onChange:(start:string,end:string)=>void;disabled?:boolean;minDate:string;maxDate:string}){
   const [open,setOpen]=useState(false);
   const [month,setMonth]=useState(nowDate().slice(0,7));
   const [first,setFirst]=useState('');
   const [last,setLast]=useState('');
-  const [y,m]=month.split('-').map(Number);
-  const offset=new Date(Date.UTC(y,m-1,1)).getUTCDay();
-  const count=daysInMonth(y,m);
-  const move=(n:number)=>setMonth(new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7));
   const select=(date:string)=>{
     if(!first||last){setFirst(date);setLast('');}
     else if(date<first){setLast(first);setFirst(date);}
@@ -210,23 +256,9 @@ export function AttendanceHolidayRange({start,end,onChange,disabled,minDate,maxD
     const bounded=initial<minDate?minDate:initial>maxDate?maxDate:initial;
     setMonth(bounded.slice(0,7));setFirst(start);setLast(end);setOpen(true);
   };
-  const length=first?Math.round((Date.parse((last||first)+'T00:00:00Z')-Date.parse(first+'T00:00:00Z'))/86400000)+1:0;
   return <div className="attendance-picker"><button type="button" className="attendance-picker-trigger" aria-label="เลือกช่วงวันหยุด" aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={show}><span>{start&&end?rangeLabel(start,end):'เลือกวันที่จากปฏิทิน'}</span><CalendarDays size={18} aria-hidden="true"/></button>
     {open&&<Sheet title="เลือกช่วงวันหยุด" onDismiss={()=>setOpen(false)} onConfirm={()=>onChange(first,last||first)} confirmDisabled={!first}>
-      {()=> <div className="attendance-holiday-calendar">
-        <div className="attendance-holiday-month"><button type="button" aria-label="เดือนก่อนหน้า" disabled={month<=minDate.slice(0,7)} onClick={()=>move(-1)}><ChevronLeft size={21}/></button><strong>{holidayMonthLabel.format(new Date(Date.UTC(y,m-1,1)))}</strong><button type="button" aria-label="เดือนถัดไป" disabled={month>=maxDate.slice(0,7)} onClick={()=>move(1)}><ChevronRight size={21}/></button></div>
-        <div className="attendance-holiday-grid" aria-hidden="true">{shortWeekdays.map(day=><span key={day} className="attendance-holiday-weekday">{day}</span>)}</div>
-        <div className="attendance-holiday-grid" role="group" aria-label="เลือกวันเริ่มต้นและวันสิ้นสุด">
-          {Array.from({length:offset},(_,i)=><span key={'empty-'+i}/>)}
-          {Array.from({length:count},(_,i)=>{
-            const date=month+'-'+pad(i+1);
-            const boundary=date===first||date===last;
-            const inRange=!!first&&!!last&&date>first&&date<last;
-            return <button key={date} type="button" aria-label={date.split('-').reverse().join('/')} aria-pressed={boundary||inRange} aria-current={date===nowDate()?'date':undefined} disabled={date<minDate||date>maxDate} className={'attendance-holiday-day'+(boundary?' is-boundary':inRange?' is-range':'')} onClick={()=>select(date)}>{i+1}</button>;
-          })}
-        </div>
-        <div className="attendance-holiday-selection" role="status"><strong>{first?rangeLabel(first,last||first)+' · '+length+' วัน':'เลือกวันเริ่มต้น'}</strong><small>{first&&!last?'เลือกวันสิ้นสุด หรือกดยืนยันหากหยุดวันเดียว':first?'แตะอีกครั้งเพื่อเลือกช่วงใหม่':'แตะวันที่เริ่มต้นและวันที่สิ้นสุด'}</small></div>
-      </div>}
+      {()=> <CalendarChooser mode="range" month={month} onMonth={setMonth} first={first} last={last} onDay={select} minDate={minDate} maxDate={maxDate}/>}
     </Sheet>}
   </div>;
 }

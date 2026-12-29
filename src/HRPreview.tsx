@@ -31,6 +31,7 @@ import './hr-avatar-surfaces.css';
 import './hr-employees-compact.css';
 import './hr-phone.css';
 import './hr-excel.css';
+import './hr-ui-polish.css';
 import EmployeeRoleEditor from './EmployeeRoleEditor';
 import {effectiveRoles,ROLE_LABEL,type EmployeeRole} from './domain/adminAccess';
 import { useAdminTouchLayout } from './useAdminTouchLayout';
@@ -493,7 +494,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
                 <label>ชื่อเล่น<input name="nickname" defaultValue={editingEmployee?.nickname ?? ''} /></label>
                 <label>แผนก<input name="department" aria-invalid={employeeMissing.includes('department')} maxLength={100} defaultValue={editingEmployee?.department ?? ''} required /></label>
                 <label>ตำแหน่ง<input name="position" aria-invalid={employeeMissing.includes('position')} maxLength={100} defaultValue={editingEmployee?.position ?? ''} required /></label>
-                <label>วันที่เริ่มงาน<AttendanceDate name="startDate" aria-invalid={employeeMissing.includes('startDate')} required defaultValue={editingEmployee?.startDate ?? today} onChange={()=>setEmployeeMissing(old=>old.filter(x=>x!=='startDate'))}/></label>
+                <label>วันที่เริ่มงาน<AttendanceDate calendar name="startDate" aria-label="วันที่เริ่มงาน" aria-invalid={employeeMissing.includes('startDate')} required defaultValue={editingEmployee?.startDate ?? today} onChange={()=>setEmployeeMissing(old=>old.filter(x=>x!=='startDate'))}/></label>
                 <label>ลักษณะงาน<AttendanceSelect name="workPattern" defaultValue={editingEmployee?.workPattern ?? 'office'}>
                   <option value="office">สำนักงาน (จ.–ศ.)</option><option value="field">ช่าง / ภาคสนาม (จ.–ส.)</option>
                 </AttendanceSelect></label>
@@ -581,8 +582,8 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
                 <label>ประเภทการลา<AttendanceSelect name="type">
                   {sampleLeaveTypes.map(type => <option key={type}>{type}</option>)}
                 </AttendanceSelect></label>
-                <label>เริ่มลา<AttendanceDate name="startDate"  defaultValue={today} required /></label>
-                <label>สิ้นสุด<AttendanceDate name="endDate"  defaultValue={today} required /></label>
+                <label>เริ่มลา<AttendanceDate calendar name="startDate"  defaultValue={today} required /></label>
+                <label>สิ้นสุด<AttendanceDate calendar name="endDate"  defaultValue={today} required /></label>
                 <label>ระยะเวลา<AttendanceSelect name="portion">
                   <option value="full">เต็มวัน</option><option value="morning">ครึ่งวันเช้า</option>
                   <option value="afternoon">ครึ่งวันบ่าย</option>
@@ -663,7 +664,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               <div className="hr-card-heading hr-card-heading--actions">
                 <div><h3>รายงานประจำเดือน</h3><p>รอบ OT {prettyDate(attendanceCycleBounds(year, month).from)} – {prettyDate(overtime.through)}</p></div>
                 <label className="hr-month-field">เดือน
-                  <AttendanceDate mode="month" value={reportMonth} onChange={event => {
+                  <AttendanceDate calendar mode="month" value={reportMonth} onChange={event => {
                     if (event.target.value) setReportMonth(event.target.value);
                   }} />
                 </label>
@@ -735,7 +736,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
               </div>
               <form className="hr-form" onSubmit={addPunch}>
                 <div className="hr-form-grid">
-                  <label>วันทำงาน<AttendanceDate name="date"  defaultValue={today} required /></label>
+                  <label>วันทำงาน<AttendanceDate calendar name="date"  defaultValue={today} required /></label>
                   <label>เวลาเข้า<AttendanceTime name="inTime" /></label>
                   <label>เวลาออก<AttendanceTime name="outTime" /></label>
                   <label className="hr-check"><input name="nextDay" type="checkbox" /> เวลาออกเป็นวันถัดไป</label>

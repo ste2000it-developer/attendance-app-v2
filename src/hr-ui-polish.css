@@ -1,0 +1,82 @@
+/* Admin visual polish — use the same STE design tokens as the employee app.
+   Keep report layouts, status colours and existing feature behaviour intact. */
+:root.hr-admin-active {
+  --hr-ui-font:'Kanit','Noto Sans Thai',system-ui,sans-serif;
+  --hr-ui-card-radius:20px;
+  --hr-ui-control-radius:12px;
+  --hr-ui-sheet-radius:24px;
+  --hr-ui-border:#e1e5ed;
+  --hr-ui-field-border:#d4dce5;
+  --hr-ui-ink:#20242c;
+  --hr-ui-muted:#67717f;
+  color-scheme:light;
+}
+.hr-page[data-hr-view]{
+  font-family:var(--hr-ui-font,'Kanit','Noto Sans Thai',system-ui,sans-serif);
+  --hr-accent:var(--employee-primary,#1547b4);
+  --hr-accent-dark:#123a94;
+  --hr-soft:var(--employee-primary-soft,#eaf0fa);
+  --hr-border:var(--hr-ui-border,#e1e5ed);
+  --hr-ink:var(--hr-ui-ink,#20242c);
+  --hr-muted:var(--hr-ui-muted,#67717f);
+}
+.hr-page[data-hr-view] :is(.hr-card,.daily-board,.company-report,.hr-task-grid button){
+  border-radius:var(--hr-ui-card-radius,20px);
+  box-shadow:none;
+}
+.hr-page[data-hr-view] :is(.hr-header h1,.hr-card h3,.hr-section-head h3,.daily-title h2){font-weight:600;letter-spacing:normal}
+.hr-page[data-hr-view] :is(.hr-card p,.hr-header p,.hr-section-head p){font-weight:400}
+.hr-page[data-hr-view] :is(.hr-primary,.hr-secondary,.hr-icon-button,.hr-header__back,.hr-leave-action,.hr-report-scope button,.hr-tabs button,.hr-mobile-tabs button){
+  border-radius:var(--hr-ui-control-radius,12px);
+  box-shadow:none;
+  font-weight:500;
+}
+.hr-page[data-hr-view] .hr-primary:not(.hr-excel-export,.hr-confirm-remove-time){background:var(--hr-accent);border-color:var(--hr-accent);color:#fff}
+.hr-page[data-hr-view] .hr-primary:hover:not(:disabled,.hr-excel-export,.hr-confirm-remove-time){background:var(--hr-accent-dark);border-color:var(--hr-accent-dark)}
+/* Do not override Excel, approval/rejection, OT, late or destructive colours. */
+.hr-page[data-hr-view] .hr-card :is(input:not([type=hidden],[type=checkbox],[type=radio],[type=file],[type=search]),textarea,select,.attendance-picker-trigger){
+  box-sizing:border-box;
+  min-width:0;max-width:100%;
+  border-color:var(--hr-ui-field-border,#d4dce5);
+  border-radius:var(--hr-ui-control-radius,12px);
+  color:var(--hr-ink);
+  font-family:inherit;
+  font-size:16px;
+  font-weight:400;
+}
+.hr-page[data-hr-view] .hr-card .attendance-picker-trigger{
+  width:100%;min-height:46px;padding:10px 12px;background:#fff;text-align:left;
+}
+.hr-page[data-hr-view] .attendance-picker-trigger svg{width:20px;height:20px;color:var(--hr-accent)}
+.hr-page[data-hr-view] :is(.hr-form-grid,.hr-correction-fields)>label{min-width:0}
+.hr-page[data-hr-view] :is(.hr-card label,.hr-form-grid label){font-weight:500}
+.hr-page[data-hr-view] :is(.hr-card,.daily-board,.company-report) :is(input:not([type=hidden],[type=checkbox],[type=radio],[type=file],[type=search]),textarea):focus:not([aria-invalid=true]){
+  outline:none;border-color:var(--hr-accent);box-shadow:inset 0 0 0 1px var(--hr-accent);
+}
+.hr-page[data-hr-view] :is(button,a,summary,.attendance-picker-trigger):focus-visible{outline:2px solid var(--hr-accent);outline-offset:2px}
+.hr-page[data-hr-view] :is(.hr-message,.hr-empty-state,.company-metrics,.company-details,.hr-employee-account,.hr-holiday-list>div,.hr-correction-form){border-radius:var(--hr-ui-control-radius,12px)}
+/* Portalled controls must share the theme too. Scope to active admin only. */
+:root.hr-admin-active .attendance-picker-sheet,
+:root.hr-admin-active .hr-leave-dialog,
+:root.hr-admin-active .hr-leave-detail-sheet{
+  font-family:var(--hr-ui-font);background:#fff;color:var(--hr-ui-ink);color-scheme:light;
+}
+:root.hr-admin-active .attendance-picker-sheet{border-radius:var(--hr-ui-sheet-radius) var(--hr-ui-sheet-radius) 0 0;max-height:calc(100dvh - 20px);box-shadow:0 -12px 50px #14263d26}
+:root.hr-admin-active .attendance-picker-sheet::backdrop,
+:root.hr-admin-active .hr-leave-dialog::backdrop,
+:root.hr-admin-active .hr-leave-detail-sheet::backdrop{background:#14263d80}
+:root.hr-admin-active .attendance-picker-inner{padding:10px 18px max(18px,env(safe-area-inset-bottom))}
+:root.hr-admin-active .attendance-picker-handle{height:4px;background:#d2d9e1;margin-bottom:14px}
+:root.hr-admin-active .attendance-picker-heading h2{font-size:21px;font-weight:600;line-height:1.4}
+:root.hr-admin-active .attendance-picker-sheet button{border-radius:var(--hr-ui-control-radius)}
+:root.hr-admin-active .attendance-picker-sheet button:is(.attendance-picker-option,.attendance-date-dropdown){font-weight:500}
+:root.hr-admin-active .attendance-picker-sheet button:is(.attendance-picker-option,.attendance-date-dropdown,.attendance-date-options button):is([aria-pressed=true],[aria-expanded=true],.is-selected){background:var(--employee-primary-soft);color:var(--employee-primary);border-color:#b4c8ef}
+:root.hr-admin-active .attendance-picker-sheet .attendance-date-actions button{min-height:50px;font-size:16px;font-weight:500;border-radius:14px}
+:root.hr-admin-active .attendance-picker-sheet .attendance-date-actions button:not(.attendance-picker-done){color:var(--employee-primary);border-color:var(--hr-ui-field-border)}
+:root.hr-admin-active .attendance-picker-sheet .attendance-picker-done{min-height:50px;border-radius:14px;font-weight:500;background:var(--employee-primary);color:#fff;border-color:var(--employee-primary)}
+:root.hr-admin-active .attendance-picker-sheet .attendance-holiday-day{border-radius:11px}
+:root.hr-admin-active .attendance-picker-sheet .attendance-holiday-day.is-range{border-radius:7px}
+:root.hr-admin-active .attendance-picker-sheet button:disabled{opacity:.4;cursor:not-allowed}
+html.hr-admin-active:has(.attendance-picker-sheet[open]),body.hr-admin-active:has(.attendance-picker-sheet[open]){overflow:hidden!important}
+@media(min-width:700px){:root.hr-admin-active .attendance-picker-sheet{border-radius:var(--hr-ui-sheet-radius);max-height:calc(100dvh - 48px)}}
+@media(max-width:355px){:root.hr-admin-active .attendance-picker-inner{padding-inline:12px}.hr-page[data-hr-view] :is(.hr-card,.daily-board,.company-report){border-radius:16px}}

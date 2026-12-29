@@ -56,18 +56,32 @@ input.attendance-time { cursor:pointer; text-align:center; font-variant-numeric:
 :root[data-period=night] :is(.attendance-time-wheel-label,.attendance-time-colon){color:#dbe9ff}
 :root[data-period=night] .attendance-picker-sheet .attendance-time-clear{background:transparent;color:#b0c9ff;border:0}
 
-/* Company holiday range calendar: same light sheet and blue calendar selection. */
-.attendance-holiday-month{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin-bottom:12px;text-align:center}
-.attendance-holiday-month button{display:grid;place-items:center;color:#1547b4}
-.attendance-holiday-month button:disabled,.attendance-holiday-day:disabled{opacity:.35;cursor:default}
+/* Admin date/month/range calendar: employee leave calendar visual language. */
+.attendance-holiday-calendar{--picker-accent:var(--employee-primary,#1547b4);--picker-soft:var(--employee-primary-soft,#eaf0fa);--picker-line:#e1e5ed;--picker-ink:#20242c;--picker-muted:#67717f;min-width:0}
+.attendance-holiday-month{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;gap:8px;margin-bottom:12px;text-align:center}
+.attendance-picker-sheet .attendance-holiday-month>button:not(.attendance-calendar-jump){display:grid;place-items:center;min-height:40px;background:var(--picker-soft);color:var(--picker-accent);border:0;border-radius:12px;padding:0}
+.attendance-picker-sheet .attendance-calendar-jump{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 4px;border:0;background:transparent;color:var(--picker-accent);font-size:16px;font-weight:600;min-width:0}
+.attendance-calendar-jump svg{flex:none}
+.attendance-holiday-calendar button:disabled{opacity:.35;cursor:default}
 .attendance-holiday-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
-.attendance-holiday-weekday{padding:6px 0;color:#67717f;font-size:12px;font-weight:600}
-.attendance-picker-sheet .attendance-holiday-day{width:100%;min-width:0;padding:0;min-height:40px;aspect-ratio:1.05;border:1px solid transparent;border-radius:9px;background:#f7f8fa;color:#20242c;font-weight:650}
-.attendance-picker-sheet .attendance-holiday-day[aria-current=date]{border-color:#1547b4;color:#1547b4}
-.attendance-picker-sheet .attendance-holiday-day.is-range{background:#eaf0fa;color:#1547b4;border-color:transparent}
-.attendance-picker-sheet .attendance-holiday-day.is-boundary{background:#1547b4;color:#fff;border-color:#1547b4}
-.attendance-holiday-selection{display:grid;gap:4px;margin-top:14px;padding:11px 12px;border-radius:10px;background:#f1f5fb;color:#1547b4}
-.attendance-holiday-selection small{color:#526075;font-size:12px}
+.attendance-calendar-weekdays{padding-bottom:8px;border-bottom:1px solid var(--picker-line);margin-bottom:5px}
+.attendance-holiday-weekday{color:var(--picker-muted);font-size:12px;font-weight:600}
+.attendance-holiday-weekday:first-child{color:#ad4652}
+.attendance-picker-sheet .attendance-holiday-day{width:100%;min-width:0;padding:0;min-height:40px;aspect-ratio:1;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--picker-ink);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.attendance-picker-sheet .attendance-holiday-day[aria-current=date]{border-color:var(--picker-accent);color:var(--picker-accent)}
+.attendance-picker-sheet .attendance-holiday-day.is-range{background:var(--picker-soft);color:var(--picker-accent);border-color:transparent;border-radius:7px}
+.attendance-picker-sheet .attendance-holiday-day.is-boundary{background:var(--picker-accent);color:#fff;border-color:var(--picker-accent)}
+.attendance-holiday-selection{display:flex;align-items:center;gap:11px;margin-top:15px;padding:12px 13px;border-radius:13px;background:var(--picker-soft);color:var(--picker-accent);min-width:0}
+.attendance-holiday-selection>svg{flex:none}
+.attendance-holiday-selection>span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.attendance-holiday-selection strong{font-size:15px;font-weight:600}
+.attendance-holiday-selection small{color:var(--picker-muted);font-size:12px;font-weight:400}
+.attendance-calendar-month-grid,.attendance-calendar-year-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.attendance-calendar-year-grid{position:relative;max-height:240px;overflow:auto;overscroll-behavior:contain;padding:2px}
+.attendance-calendar-year-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;color:var(--picker-accent)}
+.attendance-picker-sheet .attendance-calendar-year-heading button{padding:0 12px;color:var(--picker-accent)}
+.attendance-picker-sheet :is(.attendance-calendar-month-grid,.attendance-calendar-year-grid) button{min-height:44px;padding:4px;border-radius:11px;font-weight:500}
+.attendance-picker-sheet :is(.attendance-calendar-month-grid,.attendance-calendar-year-grid) button[aria-pressed=true]{background:var(--picker-accent);color:#fff;border-color:var(--picker-accent)}
 .attendance-holiday-form .attendance-picker-trigger span{white-space:normal;overflow-wrap:anywhere}
 .hr-page .hr-holiday-confirm{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:10px;text-align:left}
 .hr-page .hr-holiday-confirm input[type=checkbox]{flex:none;width:20px;height:20px;margin:2px 0 0}
