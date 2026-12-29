@@ -32,7 +32,7 @@
 @media(min-width:1101px){.company-person{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);align-items:center}.company-person-head{flex-wrap:wrap;gap:2px}.company-details{grid-column:1/-1}.company-detail-toggle{min-width:0;flex-wrap:wrap}.company-metrics>div{padding:10px 3px}}
 @media(max-width:520px){.hr-page .company-report{padding:12px}.company-heading h3{font-size:17px}.company-heading button{font-size:13px;padding:8px}.company-tools{gap:6px}.company-tools>button{font-size:12px;padding:8px}.company-metrics span,.company-details span{font-size:12px}.company-metrics strong{font-size:19px}.company-name strong{font-size:15px}}
 @media(max-width:780px){.hr-page:not([data-hr-dark=true]) :is(.hr-employee-table,.hr-report-timecard,.hr-assignment-table) tbody tr{border-color:#b9c6d1}.hr-page:not([data-hr-dark=true]) .hr-employee-table td:first-child{border-bottom-color:#b9c6d1!important}}
-@media(max-width:1100px),(max-width:1400px) and (hover:none) and (pointer:coarse){.hr-page[data-hr-view=leave]:not([data-hr-dark=true]){--la-line:#dce2e9;--la-muted:#4e5e6d}.hr-page[data-hr-view=leave][data-hr-dark=true]{--la-line:#415b75}}
+@media(max-width:1100px),(max-width:1400px) and (hover:none) and (pointer:coarse){.hr-page[data-hr-view=leave]:not([data-hr-dark=true]){--la-line:#dce2e9;--la-muted:#4e5e6d}}
 
 /* Keep stronger separators only where neighboring records need to be distinguished. */
 .hr-page:not([data-hr-dark=true]) .daily-list{border-top-color:#b9c6d1}

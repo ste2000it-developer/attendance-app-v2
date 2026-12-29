@@ -1,4 +1,5 @@
 /* Attendance V2 HR workspace — responsive, accessible and isolated from the employee UI. */
+html.hr-admin-active { color-scheme: light !important; }
 body.hr-admin-active {
   margin: 0 !important;
   padding: 0 !important;

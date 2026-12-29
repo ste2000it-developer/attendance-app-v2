@@ -46,7 +46,7 @@
 .hr-page .hr-sites-page .hr-employee-account{border-color:#e1e5eb;border-bottom-color:#b9c6d1}
 
 /* Shared employee-app palette, for admin only. Keep layout, divider weights
-   and dark leave surfaces unchanged. No new independent accent colors. */
+   unchanged. Admin uses the light palette at all hours. */
 .hr-page:not([data-hr-dark=true]) {
   --hr-accent:var(--employee-primary,#1547b4);
   --hr-soft:var(--employee-primary-soft,#eaf0fa);

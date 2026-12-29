@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowLeft, BarChart3, CalendarDays, CalendarOff, CheckCircle2, ChevronDown,
   ChevronRight, ClipboardList, Clock3, Info, LayoutDashboard,
@@ -32,7 +32,6 @@ import './hr-phone.css';
 import './hr-excel.css';
 import EmployeeRoleEditor from './EmployeeRoleEditor';
 import {effectiveRoles,ROLE_LABEL,type EmployeeRole} from './domain/adminAccess';
-import { getBangkokPeriod } from './theme';
 import { useAdminTouchLayout } from './useAdminTouchLayout';
 
 type Tab = 'overview' | 'employees' | 'holidays' | 'leave' | 'reports' | 'sites';
@@ -79,8 +78,16 @@ function formString(data: FormData, name: string) { return String(data.get(name)
 function prettyDate(date: string) { return date.split('-').reverse().join('/'); }
 function formatMinutes(minutes: number) { return Math.floor(minutes / 60) + ' ชม. ' + (minutes % 60) + ' นาที'; }
 export default function HRPreview({live}: {live?:LiveHR} = {}) {
-  useEffect(() => {
-    document.documentElement.classList.add('hr-admin-active');
+  useLayoutEffect(() => {
+    // All admin tabs stay light, including at night and after switching from employee view.
+    const root = document.documentElement;
+    delete root.dataset.bootTheme;
+    delete root.dataset.period;
+    delete root.dataset.view;
+    delete root.dataset.calendarOpen;
+    root.style.removeProperty('--calendar-chrome-color');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content','#ffffff');
+    root.classList.add('hr-admin-active');
     document.body.classList.add('hr-admin-active');
     return () => {
       document.documentElement.classList.remove('hr-admin-active');
@@ -89,35 +96,8 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
   }, []);
   const previewParams = !live ? new URLSearchParams(window.location.search) : null;
   const samplePreview = previewParams?.get('hr-sample') === '1';
-  const overrideTheme = previewParams?.get('hr-theme');
   const touchLayout = useAdminTouchLayout();
   const [tab, setTab] = useState<Tab>(() => previewParams?.get('hr-page') === 'leave' ? 'leave' : previewParams?.get('hr-page') === 'sites' ? 'sites' : previewParams?.get('hr-page') === 'employees' ? 'employees' : 'overview');
-  const [night, setNight] = useState(() => getBangkokPeriod(new Date()) === 'night');
-  useEffect(() => {
-    if (tab !== 'leave' || !touchLayout) return;
-    const sync = () => setNight(getBangkokPeriod(new Date()) === 'night');
-    sync();
-    const timer = window.setInterval(sync, 30000);
-    document.addEventListener('visibilitychange', sync);
-    window.addEventListener('focus', sync);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', sync);
-      window.removeEventListener('focus', sync);
-    };
-  }, [tab, touchLayout]);
-  // The first redesigned screen follows the clock app's Bangkok day/night palette.
-  // Only the sandbox can force a theme for design comparison.
-  const leaveNight = tab === 'leave' && touchLayout && (overrideTheme === 'night' || (overrideTheme !== 'light' && night));
-  useEffect(() => {
-    if (tab !== 'leave' || !touchLayout) return;
-    const theme = document.querySelector('meta[name="theme-color"]');
-    const chrome = leaveNight ? '#0e233b' : '#ffffff';
-    theme?.setAttribute('content', chrome);
-    return () => {
-      if (theme?.getAttribute('content') === chrome) theme.setAttribute('content', '#ffffff');
-    };
-  }, [tab, touchLayout, leaveNight]);
   const [dailyReportTarget,setDailyReportTarget]=useState<{id:string;date:string;record?:AttendanceRecord|null;openDay?:boolean}|null>(null);
   const [reportScope,setReportScope]=useState<'company'|'individual'>('company');
   const [summaryPeriod,setSummaryPeriod]=useState(()=>attendanceCycleMonth(toThaiDate(new Date())));
@@ -306,7 +286,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
     }
   };
   return (
-    <AdminAvatarCacheProvider key={live?live.email:'preview'}><div className="hr-page" data-hr-view={tab} data-hr-dark={leaveNight ? 'true' : undefined}>
+    <AdminAvatarCacheProvider key={live?live.email:'preview'}><div className="hr-page" data-hr-view={tab}>
       <aside className="hr-sidebar" aria-label="เมนูจัดการ HR">
         <div className="hr-brand">
           <span className="hr-brand__icon" aria-hidden="true"><img src={import.meta.env.BASE_URL + 'icon.svg'} alt="" /></span>

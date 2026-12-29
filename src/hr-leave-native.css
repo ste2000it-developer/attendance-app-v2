@@ -22,30 +22,6 @@
     --la-scrim: #14263d70;
     background: var(--la-bg); color: var(--la-ink);
   }
-  .hr-page[data-hr-view="leave"][data-hr-dark="true"] {
-    --la-bg: #0e233b;
-    --la-card: #182e47;
-    --la-soft: #203b55;
-    --la-line: #35516e;
-    --la-ink: #f0f6ff;
-    --la-muted: #b1c4d5;
-    --la-blue: #9bbdff;
-    --la-blue-soft: #29455f;
-    --la-green: #89e2ad;
-    --la-green-bg: #193e37;
-    --la-red: #ffaaa9;
-    --la-red-bg: #492d3b;
-    --la-amber: #ffdc91;
-    --la-amber-bg: #493d23;
-    --la-scrim: #0008;
-    color-scheme: dark;
-  }
-  html.hr-admin-active:has(.hr-page[data-hr-view="leave"][data-hr-dark="true"]),
-  body.hr-admin-active:has(.hr-page[data-hr-view="leave"][data-hr-dark="true"]),
-  body.hr-admin-active:has(.hr-page[data-hr-view="leave"][data-hr-dark="true"]) #root {
-    background: #0e233b !important;
-    color-scheme: dark !important;
-  }
   .hr-page[data-hr-view="leave"] .hr-header {
     background: var(--la-bg); border-bottom: 0;
     padding-block-start: calc(13px + env(safe-area-inset-top,0px)); padding-block-end: 10px;
@@ -157,12 +133,6 @@
   .hr-page[data-hr-view="leave"] .hr-leave-person-3 { --person-bg: #fbe9d8; --person-text: #90601c; }
   .hr-page[data-hr-view="leave"] .hr-leave-person-4 { --person-bg: #f7e3ee; --person-text: #9b416e; }
   .hr-page[data-hr-view="leave"] .hr-leave-person-5 { --person-bg: #e3eedf; --person-text: #4b7132; }
-  .hr-page[data-hr-view="leave"][data-hr-dark="true"] .hr-leave-person-0 { --person-bg: #1e4941; --person-text: #a6e5cb; }
-  .hr-page[data-hr-view="leave"][data-hr-dark="true"] .hr-leave-person-1 { --person-bg: #294966; --person-text: #b5d4ff; }
-  .hr-page[data-hr-view="leave"][data-hr-dark="true"] .hr-leave-person-2 { --person-bg: #473b67; --person-text: #dfc9ff; }
-  .hr-page[data-hr-view="leave"][data-hr-dark="true"] .hr-leave-person-3 { --person-bg: #4d4029; --person-text: #ffdb9e; }
-  .hr-page[data-hr-view="leave"][data-hr-dark="true"] .hr-leave-person-4 { --person-bg: #50344b; --person-text: #ffb8db; }
-  .hr-page[data-hr-view="leave"][data-hr-dark="true"] .hr-leave-person-5 { --person-bg: #334b35; --person-text: #c7eeb3; }
   .hr-page[data-hr-view="leave"] .hr-leave-avatar {
     grid-area: avatar; display: grid; place-items: center; flex: none;
     width: 42px; height: 42px; border-radius: 50%;
@@ -338,10 +308,6 @@
   .hr-page[data-hr-view="leave"] .hr-leave-confirm-summary { background: var(--la-soft); color: var(--la-ink); border: 0; border-radius: 12px; }
   /* The sandbox creation form shares the prototype's colors without changing its behavior. */
   .hr-page[data-hr-view="leave"] .hr-edit-panel { background: var(--la-card); border-color: var(--la-line); color: var(--la-ink); }
-  .hr-page[data-hr-view="leave"][data-hr-dark="true"] .hr-edit-panel :is(h3,label,strong) { color: var(--la-ink); }
-  .hr-page[data-hr-view="leave"][data-hr-dark="true"] .hr-edit-panel p { color: var(--la-muted); }
-  .hr-page[data-hr-view="leave"][data-hr-dark="true"] .hr-edit-panel :is(input,select,textarea,.attendance-picker-trigger) { background: var(--la-soft); color: var(--la-ink); border-color: var(--la-line); }
-  .hr-page[data-hr-view="leave"][data-hr-dark="true"] .hr-edit-panel .hr-secondary { background: var(--la-soft); color: var(--la-blue); border-color: var(--la-line); }
 
   @container (min-width: 720px) {
     .hr-page[data-hr-view="leave"] .hr-leave-summary {
@@ -433,4 +399,3 @@
   .hr-page[data-hr-view="leave"] .hr-leave-filters button > span { white-space:normal; overflow-wrap:anywhere; }
 }
 .hr-page[data-hr-view="leave"] .hr-leave-detail-actions > .hr-leave-action.hr-leave-cancel { color:#a83239!important; border:1px solid #e5babc; }
-.hr-page[data-hr-view="leave"][data-hr-dark="true"] .hr-leave-detail-actions > .hr-leave-action.hr-leave-cancel { color:#ffc1ca!important; border-color:#895661; background:transparent; }

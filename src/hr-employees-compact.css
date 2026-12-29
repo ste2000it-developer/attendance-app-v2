@@ -50,7 +50,4 @@
 .hr-page .hr-role-reason svg{flex:none;margin-top:1px}
 .hr-page .hr-role-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
 .hr-page .hr-role-actions button{min-height:44px}
-.hr-page[data-hr-dark=true] .hr-role-option__text strong{color:#f0f6ff}
-.hr-page[data-hr-dark=true] .hr-role-option__text small,.hr-page[data-hr-dark=true] .hr-role-reason{color:#bacbe0}
-.hr-page[data-hr-dark=true] .hr-role-tag,.hr-page[data-hr-dark=true] .hr-role-reason{background:#29455f;color:#d3e3ff}
 @media(max-width:360px){.hr-page .hr-card .hr-role-editor{padding:10px}.hr-page .hr-card .hr-role-editor label.hr-role-option{gap:8px}}

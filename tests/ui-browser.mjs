@@ -601,27 +601,35 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await page.locator('.hr-leave-request').count(),4);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
   if(viewport.width===390 || viewport.width===768){
-    // The same real leave screen in the opt-in design preview. No Firebase data.
+    // The admin must remain light after dark employee mode and OS dark preference.
+    // The legacy preview query can no longer activate a dark admin theme.
+    await page.clock.setFixedTime(new Date('2026-12-08T16:38:00Z'));
+    await page.emulateMedia({colorScheme:'dark'});
     await page.goto(base+'?hr-preview=1&hr-page=leave&hr-sample=1&hr-theme=night');
     await page.locator('.hr-leave-panel').waitFor();
-    assert.equal(await page.locator('.hr-page').getAttribute('data-hr-dark'),'true');
-    assert.equal(await page.locator('.hr-page').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(14, 35, 59)');
-    assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'),'#0e233b');
+    const checkAdminLight=async()=>{
+      assert.equal(await page.locator('.hr-page').getAttribute('data-hr-dark'),null);
+      assert.equal(await page.locator('.hr-page').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(239, 239, 239)');
+      assert.equal(await page.locator('html').evaluate(e=>getComputedStyle(e).colorScheme),'light');
+      assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'),'#ffffff');
+    };
+    await checkAdminLight();
     assert.equal(await page.locator('.hr-leave-request').count(),2);
     await page.locator('.hr-leave-summary').first().click();
-    const darkSheet=page.getByRole('dialog',{name:'รายละเอียดใบลา'});
-    await darkSheet.waitFor();
-    assert.equal(await darkSheet.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(24, 46, 71)');
-    assert.equal(await darkSheet.evaluate(e=>getComputedStyle(e).color),'rgb(240, 246, 255)');
-    await darkSheet.getByRole('button',{name:'ปิดรายละเอียดใบลา'}).click();
-    await darkSheet.waitFor({state:'hidden'});
-    await page.locator('.hr-mobile-tabs').getByRole('button',{name:'ภาพรวม',exact:true}).click();
-    assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'),'#ffffff');
-    await page.goto(base+'?hr-preview=1&hr-page=leave&hr-sample=1&hr-theme=light');
-    await page.locator('.hr-leave-panel').waitFor();
-    assert.equal(await page.locator('.hr-page').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(239, 239, 239)');
+    const lightSheet=page.getByRole('dialog',{name:'รายละเอียดใบลา'});
+    await lightSheet.waitFor();
+    assert.equal(await lightSheet.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
+    assert.equal(await lightSheet.evaluate(e=>getComputedStyle(e).color),'rgb(32, 36, 44)');
+    await lightSheet.getByRole('button',{name:'ปิดรายละเอียดใบลา'}).click();
+    await lightSheet.waitFor({state:'hidden'});
+    for(const [name,tab] of [['ภาพรวม','overview'],['รายงาน','reports'],['พนักงาน','employees'],['วันหยุด','holidays'],['พื้นที่ตอกบัตร','sites'],['การลา','leave']]){
+      await page.locator('.hr-mobile-tabs').getByRole('button',{name,exact:true}).click();
+      await page.locator('.hr-page[data-hr-view="'+tab+'"]').waitFor();
+      await checkAdminLight();
+    }
     assert.equal(await page.locator('.hr-leave-panel').evaluate(e=>getComputedStyle(e).borderTopWidth),'0px');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.emulateMedia({colorScheme:'light'});
   }
   console.log('PASS admin leave review '+engine+' '+viewport.width+'x'+viewport.height);
   await page.goto(base+'tests/ui-harness.html?sandbox=1');

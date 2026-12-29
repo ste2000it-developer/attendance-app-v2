@@ -5,6 +5,5 @@
 .hr-page .hr-leave-summary .hr-leave-avatar.hr-employee-avatar{display:grid;grid-area:avatar;width:42px;height:42px;overflow:hidden}
 .hr-page .hr-leave-sheet-person .hr-leave-avatar.hr-employee-avatar{width:46px;height:46px;overflow:hidden}
 .hr-page .hr-leave-avatar.hr-employee-avatar img,.hr-page .daily-avatar.hr-employee-avatar img{width:100%;height:100%;object-fit:cover}
-.hr-page[data-hr-dark=true] .hr-employee-avatar{background:#29455f;color:#c4d9ff}
 @media(max-width:520px){.hr-page .daily-person .daily-avatar.hr-employee-avatar{width:34px;height:34px}.daily-avatar svg{width:19px;height:19px}}
 @media(max-width:420px){.hr-page .hr-leave-summary .hr-leave-avatar.hr-employee-avatar{width:36px;height:36px}.hr-page .hr-leave-sheet-person .hr-leave-avatar.hr-employee-avatar{width:40px;height:40px}.hr-leave-avatar svg{width:20px;height:20px}}
