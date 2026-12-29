@@ -16,7 +16,7 @@ import { getAuth } from 'firebase/auth';
 import { countLeaveForExport, cancelLeave, reviewLeave, useLiveLeaves, readLeaveAttachment } from './liveLeave';
 import AdminLeavePanel, { type LeaveFilter } from './AdminLeavePanel';
 import { sortEmployeesByCode, validateEmployeeIdentity } from './domain/employeeIdentity';
-import { AttendanceDate, AttendanceSelect, AttendanceTime } from './AttendanceControls';
+import { AttendanceDate, AttendanceSelect, AttendanceTime, AttendanceHolidayRange } from './AttendanceControls';
 import { LiveSitesPanel, SandboxSitesPanel } from './LiveAttendanceAdmin';
 import LiveReportPanel from './LiveReportPanel';
 import CompanyReportPanel from './CompanyReportPanel';
@@ -544,8 +544,7 @@ export default function HRPreview({live}: {live?:LiveHR} = {}) {
             </div>
             <form className="hr-form" onSubmit={addHoliday}>
               <div className="hr-form-grid hr-form-grid--two">
-                <label>วันที่เริ่มต้น<AttendanceDate aria-label="วันที่เริ่มต้น" value={holidayStart} onChange={e=>{setHolidayStart(e.target.value);if(holidayEnd<e.target.value)setHolidayEnd(e.target.value);}} required /></label>
-                <label>วันที่สิ้นสุด<AttendanceDate aria-label="วันที่สิ้นสุด" value={holidayEnd} onChange={e=>setHolidayEnd(e.target.value)} required /></label>
+                <label>ช่วงวันหยุด<AttendanceHolidayRange start={holidayStart} end={holidayEnd} onChange={(start,end)=>{setHolidayStart(start);setHolidayEnd(end);}} minDate={today.slice(0,4)+'-01-01'} maxDate={String(Number(today.slice(0,4))+1)+'-12-31'}/></label>
                 <label>ชื่อวันหยุด<input aria-label="ชื่อวันหยุด" value={holidayName} onChange={e=>setHolidayName(e.target.value)} maxLength={150} required /></label>
               </div>
               <div className="hr-inline-actions">

@@ -1,6 +1,6 @@
 import { Children, isValidElement, useEffect, useId, useRef, useState, type ReactNode, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, ChevronDown, Check } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Check } from 'lucide-react';
 import { useSheetSwipe } from './useSheetSwipe';
 import './attendance-controls.css';
 import {CLOCK_24_PATTERN,formatClockEntry,isClock24} from './domain/clock24';
@@ -81,7 +81,7 @@ function TimeWheel({label,count,value,onChange}:{label:string;count:number;value
   </div>;
 }
 
-function Sheet({ title, children, onDismiss, onConfirm }: { title: string; children: (close: () => void) => ReactNode; onDismiss: () => void; onConfirm?: () => void }) {
+function Sheet({ title, children, onDismiss, onConfirm, confirmDisabled=false }: { title: string; children: (close: () => void) => ReactNode; onDismiss: () => void; onConfirm?: () => void; confirmDisabled?:boolean }) {
   const ref=useRef<HTMLDialogElement>(null);
   const id=useId();
   const [closing,setClosing]=useState(false);
@@ -110,7 +110,7 @@ function Sheet({ title, children, onDismiss, onConfirm }: { title: string; child
       <div className="attendance-picker-handle" data-sheet-drag aria-hidden="true"/>
       <header className="attendance-picker-heading" data-sheet-drag><h2 id={id}>{title}</h2></header>
       {children(close)}
-      {onConfirm ? <div className="attendance-date-actions"><button type="button" onClick={close}>ยกเลิก</button><button type="button" className="attendance-picker-done" disabled={closing} onClick={()=>{if(confirmLock.current)return;confirmLock.current=true;onConfirm();close();}}>ยืนยัน</button></div> : <button type="button" className="attendance-picker-done" onClick={close}>ปิด</button>}
+      {onConfirm ? <div className="attendance-date-actions"><button type="button" onClick={close}>ยกเลิก</button><button type="button" className="attendance-picker-done" disabled={closing||confirmDisabled} onClick={()=>{if(confirmLock.current)return;confirmLock.current=true;onConfirm();close();}}>ยืนยัน</button></div> : <button type="button" className="attendance-picker-done" onClick={close}>ปิด</button>}
     </div>
   </dialog>, document.body);
 }
@@ -183,6 +183,50 @@ export function AttendanceDate({name,value,defaultValue,onChange,required,disabl
         {options.map(n=><button type="button" key={n} aria-pressed={draft[part]===n} onClick={()=>changePart(part,n)}><span>{part==='year'?n:pad(n)}</span>{draft[part]===n&&<Check size={17} aria-hidden="true"/>}</button>)}
       </div>}
       </>}
+    </Sheet>}
+  </div>;
+}
+
+const holidayMonthLabel=new Intl.DateTimeFormat('th-TH-u-ca-gregory',{month:'long',year:'numeric',timeZone:'UTC'});
+const shortWeekdays=['อา','จ','อ','พ','พฤ','ศ','ส'];
+const rangeLabel=(start:string,end:string)=>start===end?start.split('-').reverse().join('/'):start.split('-').reverse().join('/')+' – '+end.split('-').reverse().join('/');
+/** Calendar selection for holiday ranges only. Other attendance date inputs are unchanged. */
+export function AttendanceHolidayRange({start,end,onChange,disabled,minDate,maxDate}:{start:string;end:string;onChange:(start:string,end:string)=>void;disabled?:boolean;minDate:string;maxDate:string}){
+  const [open,setOpen]=useState(false);
+  const [month,setMonth]=useState(nowDate().slice(0,7));
+  const [first,setFirst]=useState('');
+  const [last,setLast]=useState('');
+  const [y,m]=month.split('-').map(Number);
+  const offset=new Date(Date.UTC(y,m-1,1)).getUTCDay();
+  const count=daysInMonth(y,m);
+  const move=(n:number)=>setMonth(new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7));
+  const select=(date:string)=>{
+    if(!first||last){setFirst(date);setLast('');}
+    else if(date<first){setLast(first);setFirst(date);}
+    else setLast(date);
+  };
+  const show=()=>{
+    const initial=start||nowDate();
+    const bounded=initial<minDate?minDate:initial>maxDate?maxDate:initial;
+    setMonth(bounded.slice(0,7));setFirst(start);setLast(end);setOpen(true);
+  };
+  const length=first?Math.round((Date.parse((last||first)+'T00:00:00Z')-Date.parse(first+'T00:00:00Z'))/86400000)+1:0;
+  return <div className="attendance-picker"><button type="button" className="attendance-picker-trigger" aria-label="เลือกช่วงวันหยุด" aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={show}><span>{start&&end?rangeLabel(start,end):'เลือกวันที่จากปฏิทิน'}</span><CalendarDays size={18} aria-hidden="true"/></button>
+    {open&&<Sheet title="เลือกช่วงวันหยุด" onDismiss={()=>setOpen(false)} onConfirm={()=>onChange(first,last||first)} confirmDisabled={!first}>
+      {()=> <div className="attendance-holiday-calendar">
+        <div className="attendance-holiday-month"><button type="button" aria-label="เดือนก่อนหน้า" disabled={month<=minDate.slice(0,7)} onClick={()=>move(-1)}><ChevronLeft size={21}/></button><strong>{holidayMonthLabel.format(new Date(Date.UTC(y,m-1,1)))}</strong><button type="button" aria-label="เดือนถัดไป" disabled={month>=maxDate.slice(0,7)} onClick={()=>move(1)}><ChevronRight size={21}/></button></div>
+        <div className="attendance-holiday-grid" aria-hidden="true">{shortWeekdays.map(day=><span key={day} className="attendance-holiday-weekday">{day}</span>)}</div>
+        <div className="attendance-holiday-grid" role="group" aria-label="เลือกวันเริ่มต้นและวันสิ้นสุด">
+          {Array.from({length:offset},(_,i)=><span key={'empty-'+i}/>)}
+          {Array.from({length:count},(_,i)=>{
+            const date=month+'-'+pad(i+1);
+            const boundary=date===first||date===last;
+            const inRange=!!first&&!!last&&date>first&&date<last;
+            return <button key={date} type="button" aria-label={date.split('-').reverse().join('/')} aria-pressed={boundary||inRange} aria-current={date===nowDate()?'date':undefined} disabled={date<minDate||date>maxDate} className={'attendance-holiday-day'+(boundary?' is-boundary':inRange?' is-range':'')} onClick={()=>select(date)}>{i+1}</button>;
+          })}
+        </div>
+        <div className="attendance-holiday-selection" role="status"><strong>{first?rangeLabel(first,last||first)+' · '+length+' วัน':'เลือกวันเริ่มต้น'}</strong><small>{first&&!last?'เลือกวันสิ้นสุด หรือกดยืนยันหากหยุดวันเดียว':first?'แตะอีกครั้งเพื่อเลือกช่วงใหม่':'แตะวันที่เริ่มต้นและวันที่สิ้นสุด'}</small></div>
+      </div>}
     </Sheet>}
   </div>;
 }

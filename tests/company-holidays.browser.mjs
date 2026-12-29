@@ -12,6 +12,7 @@ await ctx.route('**/node_modules/.vite/deps/firebase_firestore.js*',async route=
  body=body.replace('  onSnapshot,','  qaOnSnapshot as onSnapshot,').replace('  runTransaction,','  qaHolidayTransaction as runTransaction,')+`
  function qaCalendar(path){
    const duplicate=location.search.includes('duplicate=1');
+   if(path==='companyHolidays/2026'&&location.search.includes('range=1'))return {dates:['2026-12-05','2026-12-31'],names:{'2026-12-05':'วันพ่อ','2026-12-31':'วันสิ้นปี'}};
    if(path==='companyHolidays/2026')return {dates:duplicate?['2026-12-05','2026-12-07']:['2026-12-05'],names:{'2026-12-05':'วันพ่อ'}};
    if(path==='companyHolidays/2027'&&location.search.includes('range=1'))return {dates:['2027-04-13'],names:{'2027-04-13':'สงกรานต์'}};
    return undefined;
@@ -19,7 +20,9 @@ await ctx.route('**/node_modules/.vite/deps/firebase_firestore.js*',async route=
  async function qaHolidayTransaction(db,fn){
    const writes=[];
    const tx={
-     get:async ref=>{if(writes.length)throw Error('All reads must precede writes');const data=qaCalendar(ref.path);return {exists:()=>!!data,data:()=>data};},
+     get:async ref=>{if(writes.length)throw Error('All reads must precede writes');let data=qaCalendar(ref.path);
+       if(ref.path==='companyHolidays/2026'&&location.search.includes('range=1'))data={dates:['2026-12-31','2026-12-10','2026-12-05'],names:{'2026-12-31':'วันสิ้นปี','2026-12-10':'วันรัฐธรรมนูญ','2026-12-05':'วันพ่อ'}};
+       return {exists:()=>!!data,data:()=>data};},
      set:(ref,data)=>{writes.push({path:ref.path,data});return tx;}
    };
    await fn(tx);
@@ -101,50 +104,50 @@ try{
  await page.setViewportSize({width:390,height:844});
  await go('mode=holiday&range=1');
  await page.getByRole('button',{name:'แก้ไขวันหยุดบริษัท',exact:true}).click();
- const chooseDate=async(label,year,month,day)=>{
-  await page.getByRole('button',{name:label,exact:true}).click();
-  const picker=page.getByRole('dialog',{name:'เลือกวันที่',exact:true});
-  for(const [part,value] of [['ปี',year],['เดือน',month],['วัน',day]]){
-   await picker.getByRole('button',{name:new RegExp('^'+part+' ')}).click();
-   await picker.getByRole('group',{name:'เลือก'+part,exact:true}).getByRole('button',{name:value,exact:true}).click();
-  }
-  await picker.getByRole('button',{name:'ยืนยัน',exact:true}).click();
-  await picker.waitFor({state:'hidden'});
- };
- await chooseDate('วันที่เริ่มต้น','2026','12','30');
- assert.equal(await page.getByRole('button',{name:'วันที่สิ้นสุด',exact:true}).innerText(),'30/12/2026');
- await chooseDate('วันที่สิ้นสุด','2026','12','29');
- await page.getByText('วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มต้น',{exact:true}).waitFor();
- assert(await page.getByRole('button',{name:'เพิ่ม / แก้ไขวันหยุด',exact:true}).isDisabled());
- await chooseDate('วันที่สิ้นสุด','2027','01','03');
+ const openCalendar=()=>page.getByRole('button',{name:'เลือกช่วงวันหยุด',exact:true}).click();
+ const picker=page.getByRole('dialog',{name:'เลือกช่วงวันหยุด',exact:true});
+ const dateButton=date=>picker.getByRole('button',{name:date,exact:true});
+ await openCalendar();
+ await dateButton('29/12/2026').click();
+ await picker.getByRole('button',{name:'ยืนยัน',exact:true}).click();
+ await picker.waitFor({state:'hidden'});
+ await page.getByText('ช่วงวันหยุด 1 วัน',{exact:true}).waitFor();
+ await openCalendar();
+ await dateButton('29/12/2026').click();
+ await picker.getByRole('button',{name:'เดือนถัดไป',exact:true}).click();
+ await dateButton('03/01/2027').click();
+ assert.equal(await dateButton('01/01/2027').getAttribute('aria-pressed'),'true');
+ await picker.getByRole('button',{name:'ยืนยัน',exact:true}).click();
+ await picker.waitFor({state:'hidden'});
+ const save=page.getByRole('button',{name:'บันทึกวันหยุด',exact:true});
+ assert(await save.isDisabled(),'incomplete form cannot save');
  await page.getByRole('textbox',{name:'ชื่อวันหยุด'}).fill('หยุดปีใหม่');
- await page.getByText('ช่วงวันหยุด 5 วัน · รวมปี 2027',{exact:true}).waitFor();
- await page.getByRole('button',{name:'เพิ่ม / แก้ไขวันหยุด',exact:true}).click();
- for(const d of ['2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03']){
+ await page.getByText('ช่วงวันหยุด 6 วัน · รวมปี 2027 · พร้อมบันทึก',{exact:true}).waitFor();
+ for(const d of ['2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03']){
   await page.getByRole('button',{name:'ลบวันหยุด '+d,exact:true}).waitFor();
  }
  await page.getByText('สงกรานต์',{exact:true}).waitFor();
- const save=page.getByRole('button',{name:'บันทึกวันหยุด',exact:true});
  assert(await save.isDisabled());
  const confirm=page.getByRole('checkbox',{name:/ยืนยันว่ารายการนี้ถูกต้องและครบทั้งปี 2026 .* และปี 2027/});
  await confirm.check();
+ // No click on add: save must include the visible range.
  await save.click();
  await page.getByText('บันทึกวันหยุดบริษัทแล้ว',{exact:true}).waitFor();
  const writes=await page.evaluate(()=>window.__holidayWrites);
  assert.equal(writes.length,2);
  assert.deepEqual(writes.map(w=>w.path),['companyHolidays/2026','companyHolidays/2027']);
- assert.deepEqual(writes[0].data.dates,['2026-12-05','2026-12-30','2026-12-31']);
+ assert.deepEqual(writes[0].data.dates,['2026-12-05','2026-12-10','2026-12-29','2026-12-30','2026-12-31']);
  assert.deepEqual(writes[1].data.dates,['2027-01-01','2027-01-02','2027-01-03','2027-04-13']);
  for(const {path,data} of writes){
    const y=path.slice(-4);
    assert.equal(data.coverageFrom,y+'-01-01');assert.equal(data.coverageTo,y+'-12-31');
-   for(const d of data.dates.filter(d=>d.startsWith('2026-12-3')||d.startsWith('2027-01-')))assert.equal(data.names[d],'หยุดปีใหม่');
+   for(const d of data.dates.filter(d=>d==='2026-12-29'||d.startsWith('2026-12-3')||d.startsWith('2027-01-')))assert.equal(data.names[d],'หยุดปีใหม่');
  }
  for(const width of [320,390,768,1280]){
   await page.setViewportSize({width,height:844});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  }
- console.log('PASS annual holiday range, invalid date order, atomic New Year save');
+ console.log('PASS calendar picker, direct cross-year save, unrelated concurrent changes preserved');
  await page.clock.setFixedTime(new Date('2026-12-07T02:00:00Z'));
  await go('mode=daily');
  await page.locator('.daily-row').filter({hasText:'Office'}).getByText('วันหยุด',{exact:true}).waitFor();

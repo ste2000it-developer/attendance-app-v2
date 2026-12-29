@@ -34,3 +34,21 @@ export function applyHolidayRange(drafts:Readonly<Record<string,Readonly<Record<
   }
   return {drafts:next,added,updated};
 }
+
+/** Three-way merge by civil date, not by Firestore map order or timestamps.
+ * Never overwrite another admin's different edit to the same date. */
+export function mergeHolidayDraft(
+  baseline:Readonly<Record<string,string>>,
+  desired:Readonly<Record<string,string>>,
+  latest:Readonly<Record<string,string>>,
+):Record<string,string>{
+  const result={...latest};
+  for(const date of new Set([...Object.keys(baseline),...Object.keys(desired)])){
+    const before=baseline[date],after=desired[date],remote=latest[date];
+    if(before===after)continue;
+    if(remote!==before&&remote!==after)throw new Error('วันหยุด '+date.split('-').reverse().join('/')+' ถูกแก้ไขโดยผู้อื่น กรุณายกเลิกและเปิดแก้ไขใหม่');
+    if(after===undefined)delete result[date];
+    else result[date]=after;
+  }
+  return result;
+}

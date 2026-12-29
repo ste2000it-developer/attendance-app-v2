@@ -31,3 +31,14 @@ test('range crossing New Year is split by year and preserves existing holidays',
  assert.throws(()=>applyHolidayRange({'2026':{}},days,'ปีใหม่'),/ยังไม่ได้โหลด/);
  assert.throws(()=>applyHolidayRange(original,days,' '),/ระบุชื่อ/);
 });
+
+test('holiday edits merge independent of field order and retain concurrent unrelated changes',async()=>{
+ const {mergeHolidayDraft}=await import('../src/domain/holidayRange.ts');
+ const base={'2026-12-05':'วันพ่อ','2026-12-31':'วันสิ้นปี'};
+ const target={'2026-12-05':'วันพ่อ','2026-12-29':'หยุดปีใหม่','2026-12-30':'หยุดปีใหม่','2026-12-31':'หยุดปีใหม่'};
+ const latest={'2026-12-31':'วันสิ้นปี','2026-12-10':'วันรัฐธรรมนูญ','2026-12-05':'วันพ่อ'};
+ assert.deepEqual(mergeHolidayDraft(base,target,latest),{...target,'2026-12-10':'วันรัฐธรรมนูญ'});
+ assert.deepEqual(mergeHolidayDraft(base,target,{...latest,'2026-12-31':'หยุดปีใหม่'}),{...target,'2026-12-10':'วันรัฐธรรมนูญ'});
+ assert.throws(()=>mergeHolidayDraft(base,target,{...latest,'2026-12-31':'หยุดพิเศษ'}),/31\/12\/2026/);
+ assert.deepEqual(mergeHolidayDraft(base,{'2026-12-05':'วันพ่อ'},latest),{'2026-12-05':'วันพ่อ','2026-12-10':'วันรัฐธรรมนูญ'});
+});
