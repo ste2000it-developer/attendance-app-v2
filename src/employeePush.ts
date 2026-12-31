@@ -88,8 +88,13 @@ type SendResult={sent:number;devices?:number;errors?:string[]};
 export function testEmployeePush(progress:(message:string)=>void=()=>{}){
   return awaitPushTest(()=>httpsCallable<unknown,SendResult>(functions,'testEmployeePush',{timeout:20000})({}).then(r=>r.data),progress);
 }
+export function testNewYearPush(uid:string,progress:(message:string)=>void=()=>{}){
+  if(auth.currentUser?.uid!==uid||!pushEnabledHere(uid))throw new Error('กรุณาเปิดการแจ้งเตือนบนอุปกรณ์นี้ก่อน');
+  const token=localStorage.getItem(key+'-token');
+  return awaitPushTest(()=>httpsCallable<{token:string|null},SendResult>(functions,'testNewYearPush',{timeout:20000})({token}).then(r=>r.data),progress,'new-year');
+}
 // Injectable send transport lets browser tests exercise the real receipt logic without Firebase writes.
-export async function awaitPushTest(send:()=>Promise<SendResult>,progress:(message:string)=>void=()=>{}){
+export async function awaitPushTest(send:()=>Promise<SendResult>,progress:(message:string)=>void=()=>{},kind:'regular'|'new-year'='regular'){
   type TestResult=SendResult&{received:boolean;displayed:boolean};
   const started=Date.now();
   let completed=false,checking=false,timer=0,poll=0,receiptTimer=0;
@@ -99,8 +104,9 @@ export async function awaitPushTest(send:()=>Promise<SendResult>,progress:(messa
   const result=new Promise<TestResult>((resolve,reject)=>{resolveResult=resolve;rejectResult=reject;});
   const finish=(value:TestResult)=>{if(completed)return;completed=true;resolveResult(value);};
   const fail=(error:unknown)=>{if(completed)return;completed=true;rejectResult(error);};
-  // Existing server protocol uses a timestamp tag and one test per minute.
-  const matches=(tag:string)=>/^test-\d+$/.test(tag)&&Number(tag.slice(5))>=started-2000;
+  // The two test types use separate timestamp tags; neither matches live pushes.
+  const prefix=kind==='new-year'?'test-new-year-':'test-';
+  const matches=(tag:string)=>tag.startsWith(prefix)&&/^\d+$/.test(tag.slice(prefix.length))&&Number(tag.slice(prefix.length))>=started-2000;
   const receive=(value:Receipt)=>{
     if(!matches(value.tag)||completed)return;
     // A local receipt is sufficient even if the multi-device callable is still running.
