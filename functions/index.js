@@ -102,6 +102,18 @@ exports.employeeAttendanceReminders=onSchedule({region,schedule:"*/5 * * * *",ti
   if(!slot&&!hourly)return;
   const users=await db.collection("users").where("active","==",true).get();
   const year=Number(date.slice(0,4));
+  // The existing Bangkok scheduler already runs at midnight. Keep the greeting
+  // independent of the holiday calendar, leave and open attendance records.
+  if(minute===0&&date.endsWith("-01-01")){
+    const recipients=users.docs.filter(user=>validAccount(user.data()));
+    for(let i=0;i<recipients.length;i+=10){
+      await Promise.all(recipients.slice(i,i+10).map(async user=>{
+        try{
+          await once(user.id,"new-year-"+year,"🎉 สวัสดีปีใหม่ "+year+"!","ขอให้ปีนี้เต็มไปด้วยรอยยิ้ม สุขภาพแข็งแรง และเดินทางปลอดภัย ขอบคุณที่เป็นส่วนหนึ่งของทีม STE 💙");
+        }catch(e){console.error("New Year greeting failed",e.code||"unknown");}
+      }));
+    }
+  }
   const {resolveCompanyHolidays,weeklyDayOff}=await import("./company-holidays.mjs");
   const [previous,current]=await Promise.all([year-1,year].map(y=>db.doc("companyHolidays/"+y).get()));
   const known=Array.isArray(current.data()?.dates);
