@@ -45,10 +45,10 @@ exports.disableEmployeeDevice=onCall({region},async request=>{
   });
   return {ok:true};
 });
-async function send(uid,title,body,tag,diagnostics=null){
+async function send(uid,title,body,tag,diagnostics=null,onlyToken=null){
   if(!validAccount((await db.doc("users/"+uid).get()).data()))return 0;
   const snap=await db.collection("employeePushDevices").where("uid","==",uid).get();
-  const devices=snap.docs.filter(d=>d.data().active===true&&(validToken(d.data().token)||validFid(d.data().fid)));
+  const devices=snap.docs.filter(d=>d.data().active===true&&(validToken(d.data().token)||validFid(d.data().fid))&&(onlyToken===null||d.data().token===onlyToken));
   if(diagnostics)diagnostics.devices=devices.length;
   let success=0;
   for(const type of ["token","fid"]){
@@ -78,6 +78,29 @@ exports.testEmployeePush=onCall({region},async request=>{
   const sent=await send(uid,"Attendance","ทดสอบการแจ้งเตือนสำเร็จ","test-"+Date.now(),diagnostics);
   return {sent,...diagnostics};
 });
+function newYearGreeting(year){
+  return {title:"🎉 สวัสดีปีใหม่ "+year+"!",body:"ขอให้ปีนี้เต็มไปด้วยรอยยิ้ม สุขภาพแข็งแรง และเดินทางปลอดภัย ขอบคุณที่เป็นส่วนหนึ่งของทีม STE 💙"};
+}
+// A Dev-only test of the real greeting, addressed strictly to the caller's
+// current registered device. Never claims a production New Year push event.
+exports.testNewYearPush=onCall({region},async request=>{
+  const uid=await employee(request);
+  const token=request.data?.token;
+  const profile=db.doc("users/"+uid),ref=db.doc("employeePushTest/"+uid+":new-year");
+  await db.runTransaction(async tx=>{
+    const account=(await tx.get(profile)).data();
+    if(account?.active!==true||account.role!=="dev")throw new HttpsError("permission-denied","เฉพาะ Dev เท่านั้น");
+    if(!validToken(token))throw new HttpsError("invalid-argument","กรุณาเปิดแจ้งเตือนบนอุปกรณ์นี้ก่อน");
+    const row=await tx.get(ref);
+    if(Date.now()-(row.data()?.at?.toMillis()||0)<60000)throw new HttpsError("resource-exhausted","ทดสอบได้หนึ่งครั้งต่อนาที");
+    tx.set(ref,{at:FieldValue.serverTimestamp()});
+  });
+  const date=dateOf(Date.now()),year=Number(date.slice(0,4))+(date.endsWith("-01-01")?0:1);
+  const {title,body}=newYearGreeting(year);
+  const diagnostics={devices:0,errors:[]};
+  const sent=await send(uid,title,body,"test-new-year-"+Date.now(),diagnostics,token);
+  return {sent,...diagnostics};
+});
 // At-most-once claim prevents duplicate notifications when scheduler or event retries.
 async function once(uid,id,title,body){
   const ref=db.doc("employeePushEvents/"+hash(uid+":"+id));
@@ -105,11 +128,12 @@ exports.employeeAttendanceReminders=onSchedule({region,schedule:"*/5 * * * *",ti
   // The existing Bangkok scheduler already runs at midnight. Keep the greeting
   // independent of the holiday calendar, leave and open attendance records.
   if(minute===0&&date.endsWith("-01-01")){
+    const {title,body}=newYearGreeting(year);
     const recipients=users.docs.filter(user=>validAccount(user.data()));
     for(let i=0;i<recipients.length;i+=10){
       await Promise.all(recipients.slice(i,i+10).map(async user=>{
         try{
-          await once(user.id,"new-year-"+year,"🎉 สวัสดีปีใหม่ "+year+"!","ขอให้ปีนี้เต็มไปด้วยรอยยิ้ม สุขภาพแข็งแรง และเดินทางปลอดภัย ขอบคุณที่เป็นส่วนหนึ่งของทีม STE 💙");
+          await once(user.id,"new-year-"+year,title,body);
         }catch(e){console.error("New Year greeting failed",e.code||"unknown");}
       }));
     }
