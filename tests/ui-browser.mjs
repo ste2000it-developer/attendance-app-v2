@@ -753,6 +753,14 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
     assert.equal(await pushPage.locator('#qa-push').innerText(),'pending');
     await emit(0);
     await pushPage.locator('#qa-push').filter({hasText:'received'}).waitFor({timeout:2000});
+    await pushPage.goto(base+'tests/ui-harness.html?push=1&new-year=1');
+    await pushPage.getByRole('button',{name:'test push'}).click();
+    await emit(0); // A regular test receipt is not a New Year confirmation.
+    assert.equal(await pushPage.locator('#qa-push').innerText(),'pending');
+    await pushPage.evaluate(()=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'attendance-push-received',tag:'new-year-2027',title:'Test',body:'Test',displayed:true}})));
+    assert.equal(await pushPage.locator('#qa-push').innerText(),'pending');
+    await pushPage.evaluate(()=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'attendance-push-received',tag:'test-new-year-'+Date.now(),title:'Test',body:'Test',displayed:true}})));
+    await pushPage.locator('#qa-push').filter({hasText:'received'}).waitFor({timeout:2000});
     await pushContext.close();
     console.log('PASS PUSH early local receipt '+engine);
     for(const permission of ['granted','prompt','unknown','denied']){
