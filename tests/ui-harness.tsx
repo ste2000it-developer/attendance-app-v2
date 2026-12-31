@@ -33,7 +33,7 @@ const isGps=location.search.includes('gps=1');
 const isPush=location.search.includes('push=1');
 function PushFixture(){
  const [status,setStatus]=React.useState('idle');
- const begin=()=>{setStatus('pending');void awaitPushTest(()=>new Promise(()=>{})).then(r=>setStatus(r.received&&r.displayed?'received':'unconfirmed'),()=>setStatus('error'));};
+ const begin=()=>{setStatus('pending');void awaitPushTest(()=>new Promise(()=>{}),()=>{},location.search.includes('new-year=1')?'new-year':'regular').then(r=>setStatus(r.received&&r.displayed?'received':'unconfirmed'),()=>setStatus('error'));};
  return <div><button onClick={begin}>test push</button><output id="qa-push">{status}</output></div>;
 }
 function GpsFixture(){
