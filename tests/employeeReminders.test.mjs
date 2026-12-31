@@ -96,3 +96,55 @@ test('New Year greeting follows Bangkok midnight, is sent once per year and pres
   assert.equal(greetings().length,6);
  }finally{Module._load=originalLoad;Date.now=originalNow;delete require.cache[modulePath];}
 });
+
+test('Dev New Year test targets only the current registered device; live greeting stays independent',async()=>{
+ const originalLoad=Module._load,originalNow=Date.now,modulePath=require.resolve('../functions/index.js');
+ let now=Date.parse('2026-12-31T16:55:00Z');
+ const token='dev-'+ 'a'.repeat(48),otherDevice='dev-'+ 'b'.repeat(48),employeeToken='emp-'+ 'c'.repeat(48);
+ const people={dev:{role:'dev',active:true},employee:{role:'employee',active:true},inactive:{role:'dev',active:false}};
+ const devices=[{uid:'dev',active:true,token},{uid:'dev',active:true,token:otherDevice},{uid:'employee',active:true,token:employeeToken}];
+ const testRecords=new Map(),claims=new Set(),sent=[];
+ const db={
+  doc:path=>({path,get:async()=>({data:()=>path.startsWith('users/')?people[path.slice(6)]:testRecords.get(path)}),create:async()=>{if(claims.has(path))throw Object.assign(new Error('already exists'),{code:6});claims.add(path);}}),
+  collection:name=>({uid:null,where(_field,_op,value){this.uid=value;return this;},async get(){return {docs:name==='users'?Object.entries(people).map(([id,p])=>({id,data:()=>p})):name==='employeePushDevices'?devices.filter(d=>d.uid===this.uid).map(d=>({data:()=>d})):[]};}}),
+  runTransaction:async fn=>fn({get:ref=>ref.get(),set:(ref,value)=>testRecords.set(ref.path,value)}),
+ };
+ class HttpsError extends Error{constructor(code,message){super(message);this.code=code;}}
+ const stub={
+  'firebase-functions/v2/https':{onCall:(_o,f)=>f,HttpsError},
+  'firebase-functions/v2/scheduler':{onSchedule:(_o,f)=>f},
+  'firebase-functions/v2/firestore':{onDocumentWritten:()=>{}},
+  'firebase-admin/app':{initializeApp:()=>{}},
+  'firebase-admin/firestore':{getFirestore:()=>db,FieldValue:{serverTimestamp:()=>{const at=now;return {toMillis:()=>at};}}},
+  'firebase-admin/messaging':{getMessaging:()=>({sendEachForMulticast:async message=>{sent.push(message);return {successCount:message.tokens.length,responses:message.tokens.map(()=>({success:true}))};}})},
+  'firebase-admin/storage':{getStorage:()=>({})},
+ };
+ const request=(uid,deviceToken)=>({auth:{uid,token:{email_verified:true,firebase:{sign_in_provider:'google.com'}}},data:{token:deviceToken,uid:'employee'}});
+ Module._load=function(name,...args){return Object.hasOwn(stub,name)?stub[name]:originalLoad.call(this,name,...args);};
+ delete require.cache[modulePath];Date.now=()=>now;
+ try{
+  const {testNewYearPush,employeeAttendanceReminders}=require(modulePath);
+  await assert.rejects(()=>testNewYearPush({data:{token}}),{code:'unauthenticated'});
+  await assert.rejects(()=>testNewYearPush(request('employee',token)),{code:'permission-denied'});
+  await assert.rejects(()=>testNewYearPush(request('inactive',token)),{code:'permission-denied'});
+  await assert.rejects(()=>testNewYearPush(request('dev','invalid')),{code:'invalid-argument'});
+  assert.equal(sent.length,0);
+  assert.equal((await testNewYearPush(request('dev',employeeToken))).sent,0);
+  assert.equal(sent.length,0);
+  now+=60000;
+  assert.deepEqual(await testNewYearPush(request('dev',token)),{sent:1,devices:1,errors:[]});
+  assert.deepEqual(sent[0].tokens,[token]);
+  assert.match(sent[0].data.tag,/^test-new-year-\d+$/);
+  const preview=sent[0].notification;
+  assert.equal(preview.title,'🎉 สวัสดีปีใหม่ 2027!');
+  assert.equal(claims.size,0);
+  await assert.rejects(()=>testNewYearPush(request('dev',token)),{code:'resource-exhausted'});
+  now=Date.parse('2026-12-31T17:00:00Z');
+  await employeeAttendanceReminders({scheduleTime:new Date(now).toISOString()});
+  const live=sent.filter(m=>m.data.tag==='new-year-2027');
+  assert.equal(live.length,2);
+  assert.deepEqual(live.flatMap(m=>m.tokens).sort(),[token,otherDevice,employeeToken].sort());
+  assert.ok(live.every(m=>m.notification.title===preview.title&&m.notification.body===preview.body));
+  assert.equal(claims.size,2);
+ }finally{Module._load=originalLoad;Date.now=originalNow;delete require.cache[modulePath];}
+});
